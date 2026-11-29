@@ -41,7 +41,7 @@ RUN mkdir -p crates/template/src crates/core/src crates/server/src crates/cli/sr
     && rm -rf crates/*/src
 COPY crates ./crates
 # The missing-font report reads the image's font aliases at compile time.
-COPY deploy/fonts.conf deploy/fonts.conf
+COPY deploy/fonts.conf deploy/fonts-class.conf deploy/
 # Touch so cargo sees the real sources as newer than the placeholders.
 RUN find crates -name '*.rs' -exec touch {} + \
     && cargo build --release --locked -p rusticdoc \
@@ -65,7 +65,7 @@ LABEL org.opencontainers.image.title="rusticdoc" \
 COPY deploy/dpkg-excludes /etc/dpkg/dpkg.cfg.d/rusticdoc
 RUN groupadd --gid 1001 rusticdoc \
     && useradd --uid 1001 --gid rusticdoc --shell /usr/sbin/nologin --home /home/rusticdoc --no-create-home rusticdoc \
-    && mkdir -p /home/rusticdoc /fonts /assets \
+    && mkdir -p /home/rusticdoc /fonts /font-rules /assets \
     && echo "deb http://deb.debian.org/debian trixie-backports main" >> /etc/apt/sources.list \
     && apt-get update -qq \
     && apt-get upgrade -yqq \
@@ -82,14 +82,15 @@ RUN groupadd --gid 1001 rusticdoc \
     && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* \
     # Arbitrary user IDs, as on OpenShift: group 0 owns the home directory.
     && usermod -aG root rusticdoc \
-    && chgrp -R 0 /home/rusticdoc /fonts /assets \
-    && chmod -R g=u /home/rusticdoc /fonts /assets
+    && chgrp -R 0 /home/rusticdoc /fonts /font-rules /assets \
+    && chmod -R g=u /home/rusticdoc /fonts /font-rules /assets
 
 # LibreOffice has no setting that stops its HTML loader fetching stylesheets, so
 # beside the dead proxy in its profile, its HTTP, WebDAV and CMIS providers go.
 RUN rm -f /usr/lib/libreoffice/program/libucpdav1.so /usr/lib/libreoffice/program/libucpcmis1lo.so
 
 COPY deploy/fonts.conf /etc/fonts/conf.d/100-rusticdoc.conf
+COPY deploy/fonts-class.conf /etc/fonts/conf.d/101-rusticdoc-class.conf
 COPY --from=pdfcpu /out/pdfcpu /usr/bin/pdfcpu
 COPY --from=build /rusticdoc /usr/bin/rusticdoc
 COPY LICENSE /usr/share/doc/rusticdoc/LICENSE
@@ -98,6 +99,7 @@ ENV RUSTICDOC_LIBREOFFICE_BIN=/usr/lib/libreoffice/program/soffice.bin \
     RUSTICDOC_QPDF_BIN=/usr/bin/qpdf \
     RUSTICDOC_PDFCPU_BIN=/usr/bin/pdfcpu \
     RUSTICDOC_FONTS_DIR=/fonts \
+    RUSTICDOC_FONT_RULES_DIR=/font-rules \
     RUSTICDOC_ASSETS_DIR=/assets \
     RUSTICDOC_LOG_FORMAT=json
 

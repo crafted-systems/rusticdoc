@@ -14,7 +14,7 @@
 //! little-endian. The first blob of a frame is JSON; the rest are raw.
 
 use std::io::{Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -430,24 +430,31 @@ impl Renderer {
     /// system's, through a fontconfig file of its own: the workers start with no
     /// environment, so this is the one setting they are given. In-process, the
     /// process's own fontconfig applies.
-    pub fn with_font_dirs(self, dirs: &[PathBuf]) -> Result<Self> {
+    pub fn with_font_dirs(self, dirs: &[PathBuf], rules: Option<&Path>) -> Result<Self> {
         let Some(isolation) = &self.isolation else {
             return Ok(self);
         };
-        if dirs.is_empty() {
+        if dirs.is_empty() && rules.is_none() {
             return Ok(self);
         }
+        let escape = |path: &Path| {
+            path.display()
+                .to_string()
+                .replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;")
+        };
         let mut conf = String::from(
             "<?xml version=\"1.0\"?>\n<fontconfig>\n<include ignore_missing=\"yes\">/etc/fonts/fonts.conf</include>\n",
         );
         for dir in dirs {
-            let shown = dir
-                .display()
-                .to_string()
-                .replace('&', "&amp;")
-                .replace('<', "&lt;")
-                .replace('>', "&gt;");
-            conf.push_str(&format!("<dir>{shown}</dir>\n"));
+            conf.push_str(&format!("<dir>{}</dir>\n", escape(dir)));
+        }
+        if let Some(rules) = rules {
+            conf.push_str(&format!(
+                "<include ignore_missing=\"yes\">{}</include>\n",
+                escape(rules)
+            ));
         }
         conf.push_str("</fontconfig>\n");
         let mut file = tempfile::Builder::new()

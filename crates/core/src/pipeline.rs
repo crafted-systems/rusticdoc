@@ -37,6 +37,10 @@ impl Engines {
                     .with_max_disk(config.libreoffice_max_disk)
                     .with_memory(config.engine_memory)
                     .with_fonts_dir(config.fonts_dir.clone());
+                let pool = match &config.font_rules_dir {
+                    Some(dir) => pool.with_rules_dir(dir.clone()),
+                    None => pool,
+                };
                 if config.store.is_some() {
                     pool.with_fonts_dir(config.font_cache_dir.clone())
                 } else {
@@ -115,6 +119,8 @@ pub struct Pipeline {
     /// Where template code runs.
     renderer: Renderer,
     assets: rusticdoc_template::assets::AssetDirs,
+    /// The fonts and stand-in rules, for HTML layout's stand-ins.
+    fonts: Option<crate::fonts::FontCatalog>,
 }
 
 impl Pipeline {
@@ -125,7 +131,15 @@ impl Pipeline {
             max_output: crate::limits::DEFAULT_MAX_RENDER_BYTES,
             renderer: Renderer::in_process(),
             assets: Default::default(),
+            fonts: None,
         }
+    }
+
+    /// Gives HTML layout the stand-ins LibreOffice would draw with, for fonts
+    /// a page names that the service lacks.
+    pub fn with_fonts(mut self, fonts: crate::fonts::FontCatalog) -> Self {
+        self.fonts = Some(fonts);
+        self
     }
 
     pub fn with_max_output(mut self, bytes: usize) -> Self {
@@ -321,6 +335,16 @@ impl Pipeline {
                     .map(|(name, bytes)| Document::new(name.clone(), bytes.clone())),
             )
             .collect();
+        let stand_ins = match &self.fonts {
+            Some(fonts) => match fonts.get().await {
+                Ok(catalog) => catalog.stand_ins.clone(),
+                Err(e) => {
+                    tracing::warn!(error = %e, "HTML layout runs without stand-in fonts");
+                    Vec::new()
+                }
+            },
+            None => Vec::new(),
+        };
         let html_options = crate::html::HtmlOptions {
             landscape: options.landscape,
             pdfua,
@@ -328,6 +352,7 @@ impl Pipeline {
                 sent: options.sent_assets.clone(),
                 ..self.assets.clone()
             },
+            stand_ins,
         };
         let pdf = self
             .renderer

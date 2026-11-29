@@ -21,9 +21,10 @@ pub struct AppState {
     pub jobs: crate::jobs::JobLimiter,
     /// Room for request bodies held in memory.
     pub admission: crate::admission::Admission,
-    /// The loaded fonts, scanned on first use and on reload.
-    pub fonts: Arc<tokio::sync::RwLock<Option<Arc<Vec<rusticdoc_core::fonts::FontInfo>>>>>,
-    /// The fonts directory's signature and when a reload last ran.
+    /// The loaded fonts and stand-in rules, scanned on first use and again on
+    /// a reload or a change to the stored fonts. HTML layout shares it.
+    pub fonts: rusticdoc_core::fonts::FontCatalog,
+    /// The signature of the fonts and rules directories, and when a reload last ran.
     pub fonts_reload: Arc<tokio::sync::Mutex<Option<(String, Instant)>>>,
     /// Uploaded templates and fonts, when `RUSTICDOC_STORE` names a place.
     pub store: Option<Arc<rusticdoc_core::store::Store>>,
@@ -73,7 +74,10 @@ impl AppState {
         if config.store.is_some() {
             font_dirs.push(config.font_cache_dir.clone());
         }
-        let renderer = match renderer.clone().with_font_dirs(&font_dirs) {
+        let renderer = match renderer
+            .clone()
+            .with_font_dirs(&font_dirs, config.font_rules_dir.as_deref())
+        {
             Ok(renderer) => renderer,
             Err(e) => {
                 tracing::warn!(error = %e, "HTML layout uses the system fonts only");
@@ -87,8 +91,10 @@ impl AppState {
             tracing::error!(dir = %dir.display(), error = %e, "stored assets are not used");
             assets.stored = None;
         }
+        let fonts = rusticdoc_core::fonts::FontCatalog::new(config.catalog_dirs());
         let pipeline = Pipeline::new(engines.clone(), config.api_timeout)
             .with_max_output(config.max_render_bytes)
+            .with_fonts(fonts.clone())
             .with_renderer(renderer)
             .with_assets(assets.clone());
         Self {
@@ -125,7 +131,7 @@ impl AppState {
                 metrics
             }),
             started: Instant::now(),
-            fonts: Default::default(),
+            fonts,
             fonts_reload: Default::default(),
         }
     }

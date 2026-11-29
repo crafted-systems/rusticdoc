@@ -5,6 +5,8 @@ edition = "2024"
 license.workspace = true
 
 [dependencies]
+# Finds which stand-in fonts a page names, in one pass however many there are.
+aho-corasick = "1.1.5"
 async-trait = "0.1.92"
 # The private-key operations of PDF signing. RustCrypto's `rsa` has an unpatched
 # timing advisory (RUSTSEC-2023-0071), and the server already builds aws-lc-rs.

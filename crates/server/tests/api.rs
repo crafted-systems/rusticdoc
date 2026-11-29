@@ -1999,6 +1999,44 @@ async fn font_reload_is_rate_limited_and_skips_an_unchanged_directory() {
 }
 
 #[tokio::test]
+async fn a_changed_rules_directory_counts_as_a_change_and_skipped_files_are_named() {
+    let (fonts, rules) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let mut c = config();
+    c.fonts_dir = fonts.path().to_path_buf();
+    c.font_rules_dir = Some(rules.path().to_path_buf());
+    let state = AppState::new(c);
+    let router = app(state.clone());
+    let reload = |router: axum::Router| async move {
+        let res = router
+            .oneshot(Request::post("/fonts/reload").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        serde_json::from_str::<serde_json::Value>(&text(res).await).unwrap()
+    };
+    let body = reload(router.clone()).await;
+    assert_eq!(body["ignored_rules"], serde_json::json!([]));
+    let rule = r#"<fontconfig><alias><family>Aptos</family><accept><family>Carlito</family></accept></alias></fontconfig>"#;
+    std::fs::write(rules.path().join("stand-ins.conf"), rule).unwrap();
+    std::fs::write(rules.path().join("10-aptos.conf"), rule).unwrap();
+    if let Some((_, at)) = state.fonts_reload.lock().await.as_mut() {
+        *at -= Duration::from_secs(60);
+    }
+    let body = reload(router).await;
+    assert_eq!(body["changed"], true, "{body}");
+    assert_eq!(body["ignored_rules"], serde_json::json!(["stand-ins.conf"]));
+    let catalog = state.fonts.get().await.unwrap();
+    assert!(
+        catalog
+            .rules
+            .aliases
+            .iter()
+            .any(|a| a.family == "Aptos" && a.stand_ins == ["Carlito"]),
+        "the reload read the new rule"
+    );
+}
+
+#[tokio::test]
 async fn html_converts_with_fulgur_and_its_assets() {
     let router = app(AppState::new(config()));
     // A 1x1 PNG.
@@ -2169,6 +2207,10 @@ async fn validation_reports_fonts_the_service_lacks() {
             .contains("Nonexistent Grotesque 9"),
         "{warning}"
     );
+    let substitute = &report["font_substitutes"][0];
+    assert_eq!(substitute["family"], "Nonexistent Grotesque 9", "{report}");
+    assert_eq!(substitute["source"], "fallback");
+    assert_eq!(substitute["metric_compatible"], false);
 }
 
 #[tokio::test]

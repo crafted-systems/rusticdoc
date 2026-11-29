@@ -95,6 +95,7 @@ use crate::routes::{
         fonts::SkippedSchema,
         render::RenderForm,
         render::Validation,
+        render::FontSubstituteSchema,
         convert::ConvertForm,
         pdf::MergeForm,
         pdf::EncryptForm,

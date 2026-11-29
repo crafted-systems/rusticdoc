@@ -3926,6 +3926,7 @@ dependencies = [
 name = "rusticdoc-core"
 version = "0.3.1"
 dependencies = [
+ "aho-corasick",
  "async-trait",
  "aws-lc-rs",
  "bytes",

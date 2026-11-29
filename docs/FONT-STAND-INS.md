@@ -1,6 +1,16 @@
 # Font stand-ins: assessment of the SmartCollect suggestion
 
-An assessment of "rusticdoc feature suggestion: control over font stand-ins" (SmartCollect, 2026-11-26, after moving 37 servers to 0.3.1). It checks each claim against the code and the stock `ghcr.io/crafted-systems/rusticdoc:0.3.1` image, scores it, and picks a solution. This is a document only. Nothing is built yet.
+An assessment of "rusticdoc feature suggestion: control over font stand-ins" (SmartCollect, 2026-11-26, after moving 37 servers to 0.3.1). It checks each claim against the code and the stock `ghcr.io/crafted-systems/rusticdoc:0.3.1` image, scores it, and picks a solution.
+
+## What was built
+
+| # | Status | Where it differs from the plan below |
+|---|---|---|
+| F1 | Built: `RUSTICDOC_FONT_RULES_DIR` (`/font-rules` in the image), read by LibreOffice workers, HTML render workers and validation, and part of the reload signature. Reload returns `ignored_rules` and logs them, and startup logs them too | None |
+| F2 | Built, on by default | No Fulgur change was needed. The service gives Fulgur a copy of each stand-in face with its `name` table rewritten to the missing family (`crates/core/src/sfnt.rs`), through the font-asset API Fulgur already has. Only families the page or its stylesheets name are copied, found in one pass. There is no `RUSTICDOC_HTML_FONT_ALIASES` switch |
+| F3 | Built as same-style stand-ins in `deploy/fonts-class.conf` (`101-rusticdoc-class.conf` in the image) | Calibri Light goes to Carlito and Arial Narrow and Microsoft Sans Serif to Liberation Sans, which are closer than Noto Sans. Arial MT is a metric alias to Liberation Sans. Segoe UI and the CJK aliases moved to the same-style file, because none of them keep widths, so validation now lists them in `missing_fonts`. The LibreOffice default-font spike was not done |
+| F4 | Built: `font_substitutes` in the validation result, warnings that name the stand-in, rules reloaded with the catalog | The fallback differs by application, measured in the image: Word follows its font table (`swiss` gives Noto Sans, else Noto Serif), Calc follows each Excel font's `family` the other way round (`1`, serif, gives Noto Serif, else Noto Sans), and Impress gives Noto Sans whatever the file says. OpenDocument fallbacks weren't measured, so `drawn_with` is absent for them |
+| F5 | Not built | Optional, as recommended |
 
 ## Scores
 

@@ -1,10 +1,10 @@
 ---
 title: Fonts
-description: Add fonts by uploading them, mounting them or sending them with one request, and check which fonts a document used.
+description: Add fonts by uploading them, mounting them or sending them with one request, choose what stands in for a font the service lacks, and check which fonts a document used.
 sidebar: { order: 5 }
 ---
 
-When a document names a font the service doesn't have, it comes out in a fallback font and you get no error. Its line and page breaks can move. Word's default font, Aptos, isn't in the image, so a document set in it needs Aptos added or a font the image has.
+When a document names a font the service doesn't have, another font stands in for it and you get no error. Its line and page breaks can move. Word's default font, Aptos, isn't in the image, so a document set in it comes out in Noto Sans unless you add Aptos or [choose a stand-in](#map-a-font-to-a-stand-in) for it.
 
 There are three ways to add a font, and none of them needs a rebuild.
 
@@ -72,12 +72,66 @@ curl -X POST -H "X-Api-Key: $KEY" http://localhost:9027/v1/fonts/reload
 ```
 
 ```json
-{ "families": 218, "faces": 346, "changed": true }
+{ "families": 218, "faces": 346, "changed": true, "ignored_rules": [] }
 ```
 
-`changed` is `false` when the directories haven't changed, and then no LibreOffice worker restarts. Otherwise idle workers restart on the new set, and busy ones finish their current job first.
+`changed` is `false` when neither the font directories nor the [stand-in rules](#map-a-font-to-a-stand-in) have changed, and then no LibreOffice worker restarts. Otherwise idle workers restart on the new set, and busy ones finish their current job first. `ignored_rules` lists any file in the rules directory that fontconfig skips.
 
 The route acts at most once every 10 seconds. A second call inside that gets `429 too_many_requests`, so retry after a few seconds. With a store, it also syncs stored fonts on this replica.
+
+## Map a font to a stand-in
+
+When you can't add a font, for its licence or because no one has it, you can say what draws it instead. Both engines follow the same rules: LibreOffice for Word, Excel and PowerPoint, and Fulgur for HTML. Validation reads them too.
+
+Put fontconfig rule files in a directory, mount it at `/font-rules`, or wherever `RUSTICDOC_FONT_RULES_DIR` points, and call reload. A change to the directory counts as a change, so workers restart on the new rules.
+
+```xml title="/font-rules/10-stand-ins.conf"
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<fontconfig>
+  <alias binding="same"><family>Aptos</family><accept><family>Carlito</family></accept></alias>
+  <alias binding="same"><family>Maven Pro</family><accept><family>Noto Sans</family></accept></alias>
+</fontconfig>
+```
+
+- **Name files with a leading digit and `.conf`, like `10-stand-ins.conf`.** fontconfig reads nothing else in the directory. A file named `stand-ins.conf` is skipped, and reload names it under `ignored_rules`.
+- **Use `<accept>`, not `<prefer>`.** An accepted stand-in comes after the font it replaces, so the real font wins as soon as someone uploads or mounts it. Your rules come ahead of the image's, so `Calibri` to something else beats the image's Carlito.
+- **Mount the directory, not a single file.** A container keeps reading the file it started with when a deploy replaces a single-file mount, so the change is never seen. A Kubernetes ConfigMap mounted as a directory works.
+
+Validation counts a font with one of your stand-ins as served, so it leaves `missing_fonts`, and reports the stand-in under `font_substitutes` with `"source": "operator"`.
+
+## Stand-ins in the image
+
+The image maps the Microsoft fonts that have free fonts with the same widths, so documents that name them keep their line and page breaks:
+
+| A document names | It gets |
+|---|---|
+| Arial, Arial MT, Helvetica | Liberation Sans |
+| Times New Roman | Liberation Serif |
+| Courier New | Liberation Mono |
+| Calibri | Carlito |
+| Cambria | Caladea |
+
+Other common fonts get a stand-in of the same style, so a sans-serif letter stays sans-serif. These don't share the original's widths, so validation still lists them in `missing_fonts`, naming the stand-in:
+
+| A document names | It gets |
+|---|---|
+| Calibri Light | Carlito |
+| Arial Narrow, Microsoft Sans Serif | Liberation Sans |
+| Aptos, Aptos Display, Aptos Narrow, Trebuchet MS, Tahoma, Verdana, Segoe UI, Century Gothic, Franklin Gothic Book, Gill Sans MT, Lucida Sans, Corbel, Candara | Noto Sans |
+| Consolas, Lucida Console, Cascadia Code, Cascadia Mono | Liberation Mono |
+| Georgia, Garamond, Book Antiqua, Palatino Linotype, Bookman Old Style, Century Schoolbook, Constantia | Noto Serif |
+
+A font with no rule at all falls back to the engine's own choice:
+
+| Document | Falls back to |
+|---|---|
+| Word | Noto Sans if the file's font table marks the font sans-serif (`swiss`), otherwise Noto Serif, monospace included |
+| Excel | Noto Serif if the file marks the font serif, otherwise Noto Sans |
+| PowerPoint | Noto Sans |
+| HTML | Noto Sans |
+
+Word marks the fonts it knows, but templates made or edited by other tools often don't, and then a sans-serif font comes out serif. A [stand-in rule](#map-a-font-to-a-stand-in) settles it.
 
 ## Fonts for one request
 
@@ -129,24 +183,37 @@ The image has Noto Sans CJK but not Noto Serif CJK, which would add 53 MB. Windo
 | Batang, BatangChe, Gungsuh | Noto Sans CJK KR | Noto Serif CJK KR |
 | SimHei, Microsoft YaHei, Microsoft JhengHei, MS Gothic, Meiryo, Malgun Gothic, Gulim, Dotum | The Noto Sans CJK variant for its script | No change |
 
-The names match in their own scripts too, like 宋体 and ＭＳ 明朝. None of these keep the original's line breaks, because no free font matches their widths.
+The names match in their own scripts too, like 宋体 and ＭＳ 明朝, in Office documents and HTML pages alike. None of these keep the original's line breaks, because no free font matches their widths, so validation lists them in `missing_fonts`.
 
 To get the serif faces back, add `NotoSerifCJK-Regular.ttc` and `NotoSerifCJK-Bold.ttc` in any of the three ways above. They're under the SIL Open Font License, from the [Noto CJK releases](https://github.com/notofonts/noto-cjk/releases) or Debian's `fonts-noto-cjk`. Each is about 27 MB, under the 128 MB limit for one font. Nothing else needs to change, because the serif names above ask for Noto Serif CJK first.
 
 ## Find fonts a template needs
 
-[Validation](/docs/templates/validate/) reports the fonts that a DOCX, XLSX, PPTX, ODT, ODS or ODP template names but the service can neither find nor substitute. They're listed in `missing_fonts`, with a warning for each:
+[Validation](/docs/templates/validate/) reports the fonts that a DOCX, XLSX, PPTX, ODT, ODS or ODP template names but the service hasn't loaded, and what draws each one instead:
 
 ```bash
 curl -F template=@letter.docx \
-  http://localhost:9027/v1/templates/validate | jq .missing_fonts
+  http://localhost:9027/v1/templates/validate | jq '{missing_fonts, font_substitutes}'
 ```
 
 ```json
-["Aptos"]
+{
+  "missing_fonts": ["Aptos"],
+  "font_substitutes": [
+    { "family": "Aptos", "drawn_with": "Noto Sans", "metric_compatible": false, "source": "image" },
+    { "family": "Calibri", "drawn_with": "Carlito", "metric_compatible": true, "source": "image" }
+  ]
+}
 ```
 
-A name counts as found when a loaded font has that family, or when the image maps it to a font with the same metrics, like Calibri to Carlito. The mapping is the image's fontconfig file, so the report agrees with what a conversion does. Text in a missing font still renders, but in a fallback font, so its line and page breaks can move. To fix that, upload or mount the font.
+| Field | Meaning |
+|---|---|
+| `family` | The font the template names |
+| `drawn_with` | The font that draws it. Absent when that isn't known: outside the image, and for a fallback in OpenDocument files |
+| `metric_compatible` | `true` when the stand-in has the same widths, so line breaks hold |
+| `source` | `image` or `operator` for a stand-in in those rules, `fallback` when no rule names one |
+
+`missing_fonts` lists the fonts whose text can move: those on a fallback or on one of the image's same-style stand-ins. A font with a same-width stand-in, like Calibri, isn't in it, and neither is one you [mapped yourself](#map-a-font-to-a-stand-in). Each missing font also gets a warning that names what draws it. The rules are the same files a conversion uses, so the report agrees with the PDF. To keep the line breaks, upload or mount the font.
 
 Validation reads the fonts named by the document's text, styles and theme. A font used only in an embedded object or a chart isn't checked.
 
@@ -160,4 +227,4 @@ curl -F template=@report.docx -F steps=convert \
 grep -qi "^x-fonts-used: .*Carlito" headers.txt
 ```
 
-The service doesn't report a template that names a font it lacks, so compare this header against the font you expected. If a font fell back, the fallback's name is what appears here. The header is absent on results that aren't PDFs, on PDFs over 32 MB, and when no names were found.
+A conversion doesn't fail or warn when a template names a font the service lacks, so compare this header against the font you expected, or validate the template first. If a font fell back, the fallback's name is what appears here. The header is absent on results that aren't PDFs, on PDFs over 32 MB, and when no names were found.

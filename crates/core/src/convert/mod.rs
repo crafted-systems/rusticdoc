@@ -125,6 +125,8 @@ struct Settings {
     memory: u64,
     /// Added to every worker's fontconfig.
     font_dirs: Vec<PathBuf>,
+    /// Directories of fontconfig rules, read after the system's.
+    rule_dirs: Vec<PathBuf>,
 }
 
 struct Inner {
@@ -197,6 +199,7 @@ impl LibreOffice {
             max_disk: crate::limits::DEFAULT_LIBREOFFICE_MAX_DISK,
             memory: 0,
             font_dirs: Vec::new(),
+            rule_dirs: Vec::new(),
         })
     }
 
@@ -257,6 +260,12 @@ impl LibreOffice {
     /// Adds a directory of fonts to every worker's fontconfig.
     pub fn with_fonts_dir(self, dir: PathBuf) -> Self {
         self.rebuild(|s| s.font_dirs.push(dir))
+    }
+
+    /// Adds a directory of fontconfig rules to every worker's fontconfig, read
+    /// after the system's, so its stand-ins come ahead of the image's.
+    pub fn with_rules_dir(self, dir: PathBuf) -> Self {
+        self.rebuild(|s| s.rule_dirs.push(dir))
     }
 
     /// Makes workers see a changed fonts directory: idle workers go now and
@@ -583,6 +592,7 @@ impl LibreOffice {
                         seed_profile,
                         memory: settings.memory,
                         font_dirs: settings.font_dirs.clone(),
+                        rule_dirs: settings.rule_dirs.clone(),
                         extra_fonts: Vec::new(),
                     },
                     _dir: dir,

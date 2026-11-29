@@ -830,7 +830,7 @@
           "fonts"
         ],
         "summary": "Reload fonts",
-        "description": "Rescans the fonts directory and restarts idle LibreOffice workers, so a\nnew font needs no container restart. Busy workers restart after their\ncurrent job.",
+        "description": "Rescans the fonts and font rules directories and restarts idle\nLibreOffice workers, so a new font or stand-in rule needs no container\nrestart. Busy workers restart after their current job.",
         "operationId": "reload",
         "responses": {
           "200": {
@@ -3927,6 +3927,37 @@
           }
         }
       },
+      "FontSubstituteSchema": {
+        "type": "object",
+        "description": "A font a template names that is not loaded, and what draws it.",
+        "required": [
+          "family",
+          "metric_compatible",
+          "source"
+        ],
+        "properties": {
+          "drawn_with": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The family that draws it. Absent when that isn't known."
+          },
+          "family": {
+            "type": "string",
+            "description": "The family the template names."
+          },
+          "metric_compatible": {
+            "type": "boolean",
+            "description": "True when the stand-in keeps the font's widths, and so its line breaks."
+          },
+          "source": {
+            "type": "string",
+            "description": "`image` or `operator` for a stand-in in those rules, `fallback` when no\nrule names one.",
+            "example": "image"
+          }
+        }
+      },
       "FontUploadForm": {
         "type": "object",
         "description": "The multipart form `POST /v1/fonts` accepts.",
@@ -4333,12 +4364,13 @@
         "required": [
           "families",
           "faces",
-          "changed"
+          "changed",
+          "ignored_rules"
         ],
         "properties": {
           "changed": {
             "type": "boolean",
-            "description": "False when the directory has not changed, so no worker restarted."
+            "description": "False when neither the fonts nor the rules directory changed, so no\nworker restarted."
           },
           "faces": {
             "type": "integer",
@@ -4347,6 +4379,13 @@
           "families": {
             "type": "integer",
             "minimum": 0
+          },
+          "ignored_rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Files in `RUSTICDOC_FONT_RULES_DIR` that fontconfig skips, because only\nnames that start with a digit and end in `.conf` are read."
           }
         }
       },
@@ -5313,7 +5352,8 @@
           "format",
           "engine",
           "diagnostics",
-          "missing_fonts"
+          "missing_fonts",
+          "font_substitutes"
         ],
         "properties": {
           "diagnostics": {
@@ -5333,6 +5373,13 @@
               "null"
             ],
             "description": "The first error, when `ok` is false."
+          },
+          "font_substitutes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FontSubstituteSchema"
+            },
+            "description": "Every font the template names that the service has not loaded, and\nwhat draws it instead: a stand-in from the image's or the operator's\nrules, or LibreOffice's own fallback."
           },
           "format": {
             "type": "string"

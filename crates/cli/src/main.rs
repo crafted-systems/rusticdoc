@@ -442,6 +442,9 @@ fn pipeline(config: &Config) -> Pipeline {
     Pipeline::new(std::sync::Arc::new(engines), config.api_timeout)
         .with_max_output(config.max_render_bytes)
         .with_assets(translate::asset_dirs(config))
+        .with_fonts(rusticdoc_core::fonts::FontCatalog::new(
+            config.catalog_dirs(),
+        ))
 }
 
 fn read_doc(path: &std::path::Path) -> anyhow::Result<Document> {
