@@ -352,32 +352,43 @@ pub fn to_pdf(html: &[u8], assets: &[Document], options: &HtmlOptions) -> Result
 mod tests {
     use super::*;
 
-    /// A face on this machine, in a font file of its own, that is not the
-    /// face a page falls back to: a monospaced one, as most systems have.
-    fn some_monospaced_face() -> Option<(std::path::PathBuf, String)> {
+    /// A monospaced Latin face on this machine, which is never the face a page
+    /// falls back to, from a few that common systems have. Any monospaced face
+    /// will not do: Noto Color Emoji is one, and draws no letters.
+    fn some_monospaced_face() -> Option<(std::path::PathBuf, u32, String)> {
+        const KNOWN: &[&str] = &[
+            "DejaVu Sans Mono",
+            "Liberation Mono",
+            "Noto Sans Mono",
+            "Ubuntu Mono",
+            "Menlo",
+            "Courier New",
+        ];
         let mut db = fontdb::Database::new();
         db.load_system_fonts();
-        db.faces().find_map(|face| match &face.source {
-            fontdb::Source::File(path)
-                if face.monospaced
-                    && face.index == 0
-                    && path.extension().is_some_and(|e| e == "ttf") =>
-            {
-                Some((path.clone(), face.post_script_name.clone()))
-            }
-            _ => None,
+        KNOWN.iter().find_map(|wanted| {
+            db.faces().find_map(|face| match &face.source {
+                fontdb::Source::File(path)
+                    if face.families.iter().any(|(name, _)| name == wanted)
+                        && face.weight == fontdb::Weight::NORMAL
+                        && face.style == fontdb::Style::Normal =>
+                {
+                    Some((path.clone(), face.index, face.post_script_name.clone()))
+                }
+                _ => None,
+            })
         })
     }
 
     #[test]
     fn a_page_naming_a_font_it_lacks_gets_the_stand_in() {
-        let Some((path, postscript)) = some_monospaced_face() else {
-            eprintln!("no monospaced TrueType font on this machine; skipped");
+        let Some((path, index, postscript)) = some_monospaced_face() else {
+            eprintln!("no known monospaced font on this machine; skipped");
             return;
         };
         let plan = vec![StandIn {
             family: "Nowhere Grotesk".into(),
-            faces: vec![crate::fonts::FaceFile { path, index: 0 }],
+            faces: vec![crate::fonts::FaceFile { path, index }],
         }];
         let options = HtmlOptions {
             stand_ins: plan.clone(),
