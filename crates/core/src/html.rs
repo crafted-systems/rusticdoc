@@ -256,9 +256,11 @@ fn stand_in_fonts(texts: &[&str], sent: &[Document], plan: &[StandIn]) -> Vec<Ve
         .flatten()
         .map(|face| face.family.to_lowercase())
         .collect();
+    // The files read count against the same budget as the copies, and a file
+    // is read only when its size, taken first, still fits in it.
     let mut files: std::collections::BTreeMap<&std::path::Path, Option<Vec<u8>>> =
         Default::default();
-    let (mut out, mut total) = (Vec::new(), 0usize);
+    let (mut out, mut total, mut read) = (Vec::new(), 0usize, 0usize);
     for stand_in in named
         .into_iter()
         .map(|i| &plan[i])
@@ -266,9 +268,15 @@ fn stand_in_fonts(texts: &[&str], sent: &[Document], plan: &[StandIn]) -> Vec<Ve
         .take(MAX_STAND_INS)
     {
         for face in &stand_in.faces {
-            let data = files
-                .entry(face.path.as_path())
-                .or_insert_with(|| std::fs::read(&face.path).ok());
+            let data = files.entry(face.path.as_path()).or_insert_with(|| {
+                let size = std::fs::metadata(&face.path).ok()?.len() as usize;
+                if size > crate::sfnt::MAX_INPUT || read + size > MAX_STAND_IN_BYTES {
+                    return None;
+                }
+                let bytes = std::fs::read(&face.path).ok()?;
+                read += bytes.len();
+                Some(bytes)
+            });
             let Some(font) = data
                 .as_deref()
                 .and_then(|data| crate::sfnt::renamed(data, face.index, &stand_in.family))

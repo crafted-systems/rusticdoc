@@ -5,7 +5,7 @@
 //! collection comes out as a font file of its own.
 
 /// Largest font read. CJK collections, the largest common files, are under this.
-const MAX_INPUT: usize = 128 * 1024 * 1024;
+pub const MAX_INPUT: usize = 128 * 1024 * 1024;
 /// Most tables one face may have. Real fonts have under 40.
 const MAX_TABLES: usize = 256;
 
@@ -60,12 +60,20 @@ pub fn renamed(data: &[u8], index: u32, family: &str) -> Option<Vec<u8>> {
     }
     let mut tables: Vec<([u8; 4], Vec<u8>)> = Vec::with_capacity(count);
     let mut name = None;
+    // A face's tables do not overlap, so together they fit in the file. A
+    // directory that points many entries at the same bytes would otherwise
+    // copy far more than the file holds.
+    let mut copied = 0usize;
     for i in 0..count {
         let record = directory + 12 + 16 * i;
         let tag: [u8; 4] = data.get(record..record + 4)?.try_into().ok()?;
         let offset = u32_at(data, record + 8)? as usize;
         let length = u32_at(data, record + 12)? as usize;
         let bytes = data.get(offset..offset.checked_add(length)?)?;
+        copied = copied.checked_add(length)?;
+        if copied > data.len() {
+            return None;
+        }
         match &tag {
             b"name" => name = Some(bytes),
             b"DSIG" => {}
@@ -264,6 +272,40 @@ mod tests {
         let out = renamed(&ttc, 1, "Alias").unwrap();
         assert_eq!(names(&out), vec![(1, "Alias".into()), (2, "Bold".into())]);
         assert!(renamed(&ttc, 2, "Alias").is_none());
+    }
+
+    #[test]
+    fn tables_that_alias_the_same_bytes_are_refused() {
+        // The name table, then twenty directory entries that all point at it:
+        // copied, they would come to many times the file.
+        let good = font("A");
+        let count = u16_at(&good, 4).unwrap() as usize;
+        let name = (0..count)
+            .map(|i| 12 + 16 * i)
+            .find(|at| &good[*at..*at + 4] == b"name")
+            .unwrap();
+        let (offset, length) = (
+            u32_at(&good, name + 8).unwrap(),
+            u32_at(&good, name + 12).unwrap(),
+        );
+        let entries = 21u16;
+        let shift = 16 * (entries as u32 - count as u32);
+        let mut out = good[..4].to_vec();
+        out.extend_from_slice(&entries.to_be_bytes());
+        out.extend_from_slice(&[0; 6]);
+        out.extend_from_slice(b"name");
+        out.extend_from_slice(&[0; 4]);
+        out.extend_from_slice(&(offset + shift).to_be_bytes());
+        out.extend_from_slice(&length.to_be_bytes());
+        for i in 0..entries - 1 {
+            out.extend_from_slice(&[b'a', b'a', b'a', b'a' + i as u8]);
+            out.extend_from_slice(&[0; 4]);
+            out.extend_from_slice(&(offset + shift).to_be_bytes());
+            out.extend_from_slice(&length.to_be_bytes());
+        }
+        out.extend_from_slice(&good[12 + 16 * count..]);
+        assert!(renamed(&out, 0, "B").is_none());
+        assert!(renamed(&good, 0, "B").is_some(), "a real font still passes");
     }
 
     #[test]
