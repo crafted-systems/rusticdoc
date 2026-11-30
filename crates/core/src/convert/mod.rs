@@ -40,7 +40,7 @@ const EXIT_RESTART_REQUESTED: i32 = 81;
 
 /// Jobs a worker serves before it is replaced, unless
 /// `RUSTICDOC_LIBREOFFICE_MAX_JOBS` says otherwise.
-const DEFAULT_MAX_JOBS: u64 = 10;
+pub const DEFAULT_MAX_JOBS: u64 = 10;
 
 /// How long a worker may take to start and accept its first connection.
 const DEFAULT_START_TIMEOUT: Duration = Duration::from_secs(60);
@@ -180,17 +180,13 @@ impl fmt::Debug for LibreOffice {
 }
 
 impl LibreOffice {
-    /// A pool of `workers` LibreOffice processes started from `bin`. Reads
-    /// `RUSTICDOC_LIBREOFFICE_MAX_JOBS` (jobs per worker before a restart,
-    /// default 10) and `RUSTICDOC_PYTHON` (the interpreter that runs the
-    /// bridge, default `python3`) from the environment.
+    /// A pool of `workers` LibreOffice processes started from `bin`, each
+    /// replaced after [`DEFAULT_MAX_JOBS`] jobs unless
+    /// [`LibreOffice::with_max_jobs`] says otherwise. Reads `RUSTICDOC_PYTHON`
+    /// (the interpreter that runs the bridge, default `python3`) from the
+    /// environment.
     pub fn new(bin: PathBuf, workers: usize) -> Self {
         let workers = workers.max(1);
-        let max_jobs = std::env::var("RUSTICDOC_LIBREOFFICE_MAX_JOBS")
-            .ok()
-            .and_then(|v| v.trim().parse::<u64>().ok())
-            .filter(|n| *n > 0)
-            .unwrap_or(DEFAULT_MAX_JOBS);
         let python = std::env::var_os("RUSTICDOC_PYTHON")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("python3"));
@@ -199,7 +195,7 @@ impl LibreOffice {
             python,
             bridge: None,
             workers,
-            max_jobs,
+            max_jobs: DEFAULT_MAX_JOBS,
             start_timeout: DEFAULT_START_TIMEOUT,
             max_disk: crate::limits::DEFAULT_LIBREOFFICE_MAX_DISK,
             memory: 0,

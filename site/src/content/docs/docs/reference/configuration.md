@@ -20,12 +20,10 @@ These stop the service from starting, with a message that names the problem:
 
 - A number, size, duration or boolean the service can't parse. The message names the variable, the value and what it expects, like `RUSTICDOC_RENDER_MEMORY=2g: expected bytes or a size like 2GB`.
 - A bad value in `RUSTICDOC_STORE`, `RUSTICDOC_API_KEY` or `RUSTICDOC_RENDER_MODE`.
-- `0` in `RUSTICDOC_JOB_TTL`, `RUSTICDOC_STORE_SYNC_INTERVAL`, `RUSTICDOC_MAX_TEMPLATE_BYTES`, `RUSTICDOC_MAX_TEMPLATES`, `RUSTICDOC_MAX_TEMPLATE_STORAGE`, `RUSTICDOC_MAX_JOB_STORAGE`, `RUSTICDOC_MAX_STORED_FONTS`, `RUSTICDOC_MAX_FONT_STORAGE`, `RUSTICDOC_MAX_STORED_ASSETS`, `RUSTICDOC_MAX_ASSET_STORAGE` or `RUSTICDOC_MAX_ASSET_LIBRARY_SPACE`.
+- `0` in `RUSTICDOC_LIBREOFFICE_MAX_JOBS`, `RUSTICDOC_JOB_TTL`, `RUSTICDOC_STORE_SYNC_INTERVAL`, `RUSTICDOC_MAX_TEMPLATE_BYTES`, `RUSTICDOC_MAX_TEMPLATES`, `RUSTICDOC_MAX_TEMPLATE_STORAGE`, `RUSTICDOC_MAX_JOB_STORAGE`, `RUSTICDOC_MAX_STORED_FONTS`, `RUSTICDOC_MAX_FONT_STORAGE`, `RUSTICDOC_MAX_STORED_ASSETS`, `RUSTICDOC_MAX_ASSET_STORAGE` or `RUSTICDOC_MAX_ASSET_LIBRARY_SPACE`.
 - A [removed setting](#removed-settings).
 - A `RUSTICDOC_PDF_ENGINES_*` list that names an unknown engine.
 - An invalid regular expression in an allow or deny list.
-
-Three settings don't follow this yet. `RUSTICDOC_LIBREOFFICE_MAX_JOBS` ignores a value it can't parse and keeps the default, and `RUSTICDOC_SIGNING_TSA_ALLOW_HTTP` and `RUSTICDOC_SIGNING_OUTBOUND_ALLOW_PRIVATE` are on only for `1`, `true` or `yes`, and off for anything else.
 
 The image sets `RUSTICDOC_LIBREOFFICE_BIN`, `RUSTICDOC_QPDF_BIN`, `RUSTICDOC_PDFCPU_BIN`, `RUSTICDOC_FONTS_DIR`, `RUSTICDOC_FONT_RULES_DIR`, `RUSTICDOC_ASSETS_DIR` and `RUSTICDOC_LOG_FORMAT` for you, along with `TZ=UTC`, `LANG=C.UTF-8` and `LC_ALL=C.UTF-8`.
 

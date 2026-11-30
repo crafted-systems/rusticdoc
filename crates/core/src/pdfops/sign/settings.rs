@@ -13,7 +13,7 @@ use super::keys::Signer;
 use super::pkcs11::{Pkcs11Settings, TokenKeySpec};
 use super::revocation::Limits;
 use super::tsa::Tsa;
-use crate::config::{parse_bytes, parse_duration};
+use crate::config::{FLAG_EXPECTED, parse_bytes, parse_duration, parse_flag};
 
 /// A key besides the default one, chosen with `signingKey=<name>`.
 #[derive(Debug, Clone, PartialEq)]
@@ -88,6 +88,18 @@ impl Settings {
     pub fn from_vars(vars: &dyn Fn(&str) -> Option<String>, problems: &mut Vec<String>) -> Self {
         let get = |name: &str| vars(name).filter(|v| !v.trim().is_empty());
         let mut s = Settings::default();
+        // Off when unset. A value that is neither on nor off is refused, not
+        // taken for off.
+        let flag = |name: &str, problems: &mut Vec<String>| {
+            let v = get(name)?;
+            let parsed = parse_flag(&v);
+            if parsed.is_none() {
+                problems.push(format!("{name}={v}: expected {FLAG_EXPECTED}"));
+            }
+            parsed
+        };
+        // Read with or without a URL here: the CLI's `--tsa-url` follows it too.
+        s.tsa_allow_http = flag("RUSTICDOC_SIGNING_TSA_ALLOW_HTTP", problems).unwrap_or(false);
 
         // A list that kept a caller from a key no longer does.
         let no_allow_list = |variable: &str, problems: &mut Vec<String>| {
@@ -145,8 +157,6 @@ impl Settings {
 
         if let Some(url) = get("RUSTICDOC_SIGNING_TSA_URL") {
             let mut tsa = Tsa::new(url.trim(), Duration::from_secs(10));
-            s.tsa_allow_http = get("RUSTICDOC_SIGNING_TSA_ALLOW_HTTP")
-                .is_some_and(|v| matches!(v.trim(), "1" | "true" | "yes"));
             if let Err(problem) = check_tsa_url(&url, s.tsa_allow_http) {
                 problems.push(format!("RUSTICDOC_SIGNING_TSA_URL: {problem}"));
             }
@@ -253,8 +263,8 @@ impl Settings {
                 }
             }
         }
-        s.outbound_allow_private = get("RUSTICDOC_SIGNING_OUTBOUND_ALLOW_PRIVATE")
-            .is_some_and(|v| matches!(v.trim(), "1" | "true" | "yes"));
+        s.outbound_allow_private =
+            flag("RUSTICDOC_SIGNING_OUTBOUND_ALLOW_PRIVATE", problems).unwrap_or(false);
         s
     }
 }
@@ -280,6 +290,34 @@ mod tests {
         };
         let s = Settings::from_vars(&lookup, &mut problems);
         (s, problems)
+    }
+
+    #[test]
+    fn signing_switches_are_booleans_and_refuse_anything_else() {
+        let (s, problems) = read(&[
+            ("RUSTICDOC_SIGNING_TSA_ALLOW_HTTP", "TRUE"),
+            ("RUSTICDOC_SIGNING_OUTBOUND_ALLOW_PRIVATE", "On"),
+        ]);
+        assert!(problems.is_empty(), "{problems:?}");
+        assert!(s.tsa_allow_http && s.outbound_allow_private);
+        let (s, problems) = read(&[
+            ("RUSTICDOC_SIGNING_TSA_ALLOW_HTTP", "off"),
+            ("RUSTICDOC_SIGNING_OUTBOUND_ALLOW_PRIVATE", "0"),
+        ]);
+        assert!(problems.is_empty(), "{problems:?}");
+        assert!(!s.tsa_allow_http && !s.outbound_allow_private);
+        for name in [
+            "RUSTICDOC_SIGNING_TSA_ALLOW_HTTP",
+            "RUSTICDOC_SIGNING_OUTBOUND_ALLOW_PRIVATE",
+        ] {
+            let (_, problems) = read(&[(name, "y")]);
+            assert_eq!(
+                problems,
+                [format!(
+                    "{name}=y: expected 1, true, yes or on, or 0, false, no or off"
+                )]
+            );
+        }
     }
 
     #[test]

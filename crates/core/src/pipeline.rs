@@ -34,6 +34,7 @@ impl Engines {
         Self {
             libreoffice: config.libreoffice_bin.clone().map(|bin| {
                 let pool = LibreOffice::new(bin, config.workers)
+                    .with_max_jobs(config.libreoffice_max_jobs)
                     .with_max_disk(config.libreoffice_max_disk)
                     .with_memory(config.engine_memory)
                     .with_sandbox(!config.libreoffice_sandbox_disabled)
