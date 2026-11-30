@@ -41,6 +41,8 @@ README corrections the docs already reflect: webhooks make 3 attempts in total r
 
 Output is static. It is hosted as a Cloudflare Worker that serves the built files: `site/wrangler.jsonc` names the Worker `rusticdoc`, serves `dist/` with `public/_headers` applied, and attaches `rusticdoc.com`. In Cloudflare's Workers setup for the repository, set the root directory to `site`, the build command to `npm ci && npm run build` and the deploy command to `npx wrangler deploy`. `site/.node-version` pins Node 24 and `package.json` pins Wrangler.
 
+One setting lives only in the Cloudflare dashboard, not in this repository: a redirect rule on the `rusticdoc.com` zone (Rules, then Redirect Rules), named "Redirect www to rusticdoc.com". It matches `http.host eq "www.rusticdoc.com"`, so it catches `http://` and `https://` alike, and answers 301 with the dynamic target `concat("https://rusticdoc.com", http.request.uri.path)` and the query string preserved. Every `www` address then reaches its page in one hop. A rule that matched only `https://www.rusticdoc.com/*` would leave `http://www` to Always Use HTTPS first, adding a second hop. Moved pages on the site itself redirect in `public/_redirects`.
+
 Other hosts that would also work:
 
 - **Netlify:** root `site`, build `npm ci && npm run build`, output `dist`. It applies `public/_headers`, which carries the Content-Security-Policy and other security headers.
