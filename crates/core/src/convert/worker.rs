@@ -30,6 +30,8 @@ pub(super) struct Launch {
     /// Fonts for this worker alone, written to its private directory. A
     /// worker with these serves one job and is thrown away.
     pub extra_fonts: Vec<(String, Vec<u8>)>,
+    /// Confine the worker with Landlock where the kernel has it.
+    pub sandbox: bool,
 }
 
 /// One conversion request, as the bridge reads it.
@@ -127,6 +129,23 @@ async fn write_fontconfig(dir: &Path, launch: &Launch) -> Result<Option<PathBuf>
     Ok(Some(path))
 }
 
+/// What a worker reads beyond the system directories: the fonts and their
+/// rules, the bridge script, and the interpreter and LibreOffice wherever
+/// they are installed.
+fn readable_paths(launch: &Launch) -> Vec<PathBuf> {
+    let mut paths: Vec<PathBuf> = launch.font_dirs.clone();
+    paths.extend(launch.rule_dirs.iter().cloned());
+    paths.push(launch.script.clone());
+    if launch.python.is_absolute() {
+        paths.push(launch.python.clone());
+    }
+    // soffice.bin sits in program/ under the installation, which it reads.
+    if let Some(install) = launch.soffice.parent().and_then(Path::parent) {
+        paths.push(install.to_path_buf());
+    }
+    paths
+}
+
 fn xml_escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -158,6 +177,10 @@ impl Worker {
             std::process::id(),
             uuid::Uuid::new_v4().simple()
         );
+        let readable = readable_paths(launch);
+        let readable: Vec<&Path> = readable.iter().map(PathBuf::as_path).collect();
+        let sandbox = super::sandbox::Sandbox::new(launch.sandbox, dir.path(), &readable)
+            .map_err(|e| engine(format!("cannot build the worker's sandbox: {e}")))?;
         let mut cmd = Command::new(&launch.python);
         crate::process::clean_env(&mut cmd);
         if let Some(conf) = write_fontconfig(dir.path(), launch).await? {
@@ -178,36 +201,47 @@ impl Worker {
             .stderr(Stdio::piped())
             .process_group(0)
             .kill_on_drop(true);
-        // Cap the worker's address space. soffice, launched by the bridge,
-        // inherits it. Linux enforces RLIMIT_AS; macOS accepts but ignores it.
+        // Cap the worker's address space and confine it with Landlock. soffice,
+        // launched by the bridge, inherits both. Linux enforces RLIMIT_AS; macOS
+        // accepts but ignores it, and has no Landlock.
         #[cfg(target_os = "linux")]
-        if launch.memory > 0 {
+        {
             let memory = launch.memory;
-            // SAFETY: the closure only calls setrlimit, which is
-            // async-signal-safe, and allocates nothing.
-            unsafe {
-                cmd.pre_exec(move || {
-                    let limit = libc::rlimit {
-                        rlim_cur: memory as _,
-                        rlim_max: memory as _,
-                    };
-                    if libc::setrlimit(libc::RLIMIT_AS, &limit) == 0 {
+            let landlock = sandbox.raw_fd();
+            if memory > 0 || landlock.is_some() {
+                // SAFETY: the closure only calls setrlimit, prctl and
+                // landlock_restrict_self, which are async-signal-safe, and
+                // allocates nothing. The ruleset stays open until spawn returns.
+                unsafe {
+                    cmd.pre_exec(move || {
+                        if memory > 0 {
+                            let limit = libc::rlimit {
+                                rlim_cur: memory as _,
+                                rlim_max: memory as _,
+                            };
+                            if libc::setrlimit(libc::RLIMIT_AS, &limit) != 0 {
+                                return Err(std::io::Error::last_os_error());
+                            }
+                        }
+                        if let Some(fd) = landlock {
+                            super::sandbox::enter(fd)?;
+                        }
                         Ok(())
-                    } else {
-                        Err(std::io::Error::last_os_error())
-                    }
-                });
+                    });
+                }
             }
         }
-        // macOS does not enforce the cap; keep the field read so it is not dead.
+        // macOS does not enforce the cap; keep the fields read so they are not dead.
         #[cfg(not(target_os = "linux"))]
-        let _ = launch.memory;
+        let _ = (launch.memory, &sandbox);
         let mut child = cmd.spawn().map_err(|e| {
             engine(format!(
                 "cannot start the bridge {}: {e}",
                 launch.python.display()
             ))
         })?;
+        #[cfg(target_os = "linux")]
+        drop(sandbox);
         if let Some(stderr) = child.stderr.take() {
             tokio::spawn(log_stderr(id, stderr));
         }

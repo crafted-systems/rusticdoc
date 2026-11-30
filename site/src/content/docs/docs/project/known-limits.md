@@ -62,7 +62,7 @@ Read this list before you depend on rusticdoc. These are the things that don't w
 - The disk limit on a conversion is measured every 100 ms and per conversion. A conversion can go past it by a little before it stops, and several together can use `RUSTICDOC_WORKERS` times the limit.
 - The service doesn't rate limit. Many clients together can fill the connection and memory budgets for as long as the timeouts allow.
 - The service speaks plain HTTP, with no TLS.
-- A compromised LibreOffice runs as the service's user. It can see other requests' temporary files, and anything else that user can read.
+- LibreOffice workers are confined only where the kernel has Landlock, Linux 5.13 or newer. Elsewhere a compromised LibreOffice can see other requests' temporary files and anything else the service's user can read. See [Security](/docs/operate/security/#libreoffice).
 - The image has known CVEs in Debian's packages. See [Security](/docs/operate/security/) for the numbers from the last scan.
 
 ## SDKs

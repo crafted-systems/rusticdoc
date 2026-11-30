@@ -21,10 +21,18 @@ rusticdoc contains what a hostile document tries to do, and the [security overvi
 
 ## Where tenants don't trust each other
 
-- Run one container per tenant. The container is the boundary between them: a compromised LibreOffice runs as the service's user, and it can see other requests' temporary files while they exist.
-- Prefer a bucket with keys in the environment. A compromised LibreOffice can read anything else the service's user can, like a `file://` store or a web identity token mounted for a pod's S3 role.
+- Run one container per tenant. The container is the boundary between them.
+- Prefer a bucket with keys in the environment. Where [Landlock](#libreoffice) is unavailable, a compromised LibreOffice can read anything the service's user can, like a `file://` store or a web identity token mounted for a pod's S3 role.
 - Give each tenant's container its own key. A service has one key, and webhooks are signed per key. See [authentication](/docs/guides/authentication/).
 - Give each tenant its own store or prefix. Templates, aliases and fonts are one set per store, and anyone with a key to a service on it can read and delete them.
+
+## LibreOffice
+
+Each LibreOffice worker is confined with [Landlock](https://landlock.io). It can read the system and the fonts, read and write its own directory, and create its pipes in `/tmp`. It can't read or list other requests' files, the store's directory, mounted tokens or `/proc`. On Linux 6.12 or newer it also can't signal processes outside it.
+
+- It needs Linux 5.13 or newer with Landlock enabled. Docker's default seccomp profile allows it. At start the service logs `LibreOffice workers are confined with Landlock` with the ABI version, or a warning that it's unavailable.
+- A confined worker can still connect to another worker's pipe if it learns its name. The names are random, and a worker can't list `/tmp` or read other processes' command lines.
+- `RUSTICDOC_LIBREOFFICE_SANDBOX_DISABLED=yes` turns it off. macOS has no Landlock.
 
 ## Templates and files
 
@@ -46,7 +54,7 @@ make disk IMAGE=rusticdoc:local
 
 - `make outbound` sends crafted documents through the conversion routes: remote images, linked sections, `WEBSERVICE()`, external cell links and `file://` references, in DOCX, PPTX, XLSX, ODP, the flat ODF formats, HTML, XHTML, SVG and RTF. It sends them through both HTML engines, sends them again as templates with and without `keep`, sends a picture that names outside files as a template's data, and sends a PDF that names files and URLs through the PDF routes. Before that it checks that the container can reach its listener and that it can find a leaked line inside a PDF, because otherwise the run would prove nothing. It fails if any document makes a request or leaks a local file.
 - `make disk` converts documents that make LibreOffice write without stopping, and checks that the disk limit stops them, frees the space and leaves other conversions running.
-- `make isolation` checks that the environments of `soffice`, its bridge and a render worker hold no secrets, and that the service's own `/proc/<pid>/environ`, `mem` and `maps` are closed to that user.
+- `make isolation` checks that the environments of `soffice`, its bridge and a render worker hold no secrets, that the service's own `/proc/<pid>/environ`, `mem` and `maps` are closed to that user, and that `soffice` and its bridge run confined.
 
 To see a limit hold, send a template that doubles a variable 40 times. It fails with `413`, and the next request works:
 

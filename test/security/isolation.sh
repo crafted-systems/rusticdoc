@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Proves that what runs beside the service cannot read its secrets: the environment
 # of soffice, its bridge and a render worker hold none of them, and the service's
-# own /proc/<pid>/environ and mem are closed to that user.
+# own /proc/<pid>/environ and mem are closed to that user, and that soffice and its
+# bridge run confined.
 # Usage: test/security/isolation.sh [image]
 set -u
 IMAGE=${1:-rusticdoc:local}

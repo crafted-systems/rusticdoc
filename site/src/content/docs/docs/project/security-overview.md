@@ -33,7 +33,7 @@ The [security guide](/docs/operate/security/) goes through each of these.
 
 ## Where protection stops
 
-- A compromised LibreOffice runs as the service's user. It can't read the service's secrets or memory, but it can see other requests' temporary files while they exist. Treat the container as the boundary between tenants that don't trust each other, and run one per tenant if that matters.
+- A compromised LibreOffice can't read the service's secrets or memory. Where the kernel has Landlock, it's [confined](/docs/operate/security/#libreoffice) to its own files. Elsewhere it runs as the service's user and can see other requests' temporary files while they exist. Treat the container as the boundary between tenants that don't trust each other, and run one per tenant if that matters.
 - Escaping covers text and quoted attributes. It doesn't make a value safe in a `<script>` or `<style>` block, in an unquoted attribute or as a URL, and `.csv` and `.md` templates aren't escaped at all. Check values like those in your application.
 - A file sent to a conversion route is converted as it is. Only rendering takes macros, objects and outside links out.
 - Anyone who can `docker exec` into the container can read its environment.

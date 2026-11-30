@@ -9,8 +9,11 @@
 
 mod options;
 pub mod protection;
+mod sandbox;
 mod sheets;
 mod worker;
+
+pub use sandbox::Status as SandboxStatus;
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -127,6 +130,8 @@ struct Settings {
     font_dirs: Vec<PathBuf>,
     /// Directories of fontconfig rules, read after the system's.
     rule_dirs: Vec<PathBuf>,
+    /// Confine workers with Landlock where the kernel has it.
+    sandbox: bool,
 }
 
 struct Inner {
@@ -200,6 +205,7 @@ impl LibreOffice {
             memory: 0,
             font_dirs: Vec::new(),
             rule_dirs: Vec::new(),
+            sandbox: true,
         })
     }
 
@@ -266,6 +272,16 @@ impl LibreOffice {
     /// after the system's, so its stand-ins come ahead of the image's.
     pub fn with_rules_dir(self, dir: PathBuf) -> Self {
         self.rebuild(|s| s.rule_dirs.push(dir))
+    }
+
+    /// Confines workers with Landlock where the kernel has it; on by default.
+    pub fn with_sandbox(self, on: bool) -> Self {
+        self.rebuild(|s| s.sandbox = on)
+    }
+
+    /// Whether workers started now are confined, and with which Landlock ABI.
+    pub fn sandbox_status(&self) -> SandboxStatus {
+        sandbox::status(self.inner.settings.sandbox)
     }
 
     /// Makes workers see a changed fonts directory: idle workers go now and
@@ -605,6 +621,18 @@ impl LibreOffice {
                         (script, Some(profile))
                     }
                 };
+                match sandbox::status(settings.sandbox) {
+                    SandboxStatus::On(abi) => {
+                        tracing::info!(abi, "LibreOffice workers are confined with Landlock")
+                    }
+                    SandboxStatus::Unavailable if cfg!(target_os = "linux") => tracing::warn!(
+                        "Landlock is unavailable, so LibreOffice workers can read what the service's user can"
+                    ),
+                    SandboxStatus::Unavailable => {}
+                    SandboxStatus::Disabled => tracing::warn!(
+                        "RUSTICDOC_LIBREOFFICE_SANDBOX_DISABLED is set, so LibreOffice workers can read what the service's user can"
+                    ),
+                }
                 Ok::<_, Error>(Seed {
                     launch: Launch {
                         python: settings.python.clone(),
@@ -615,6 +643,7 @@ impl LibreOffice {
                         font_dirs: settings.font_dirs.clone(),
                         rule_dirs: settings.rule_dirs.clone(),
                         extra_fonts: Vec::new(),
+                        sandbox: settings.sandbox,
                     },
                     _dir: dir,
                 })
@@ -642,10 +671,15 @@ async fn init_profile(bin: &Path, dir: &Path, timeout: Duration) -> Result<()> {
         "--terminate_after_init".into(),
     ];
     let env = [("HOME", dir.display().to_string())];
-    match process::run("libreoffice", bin, &args, dir, &env, timeout).await {
-        Ok(()) => {}
-        Err(Error::Engine { message, .. }) if is_restart_request(&message) => {}
-        Err(e) => return Err(e),
+    // A first start can ask to be restarted. Start it once more then, so the
+    // profile is finished here: a confined worker that restarted couldn't
+    // remove the pipe its first start left in /tmp.
+    for _ in 0..2 {
+        match process::run("libreoffice", bin, &args, dir, &env, timeout).await {
+            Ok(()) => break,
+            Err(Error::Engine { message, .. }) if is_restart_request(&message) => {}
+            Err(e) => return Err(e),
+        }
     }
     tracing::info!(path = %dir.display(), "LibreOffice profile initialised");
     Ok(())

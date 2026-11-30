@@ -26,6 +26,12 @@ for pid in filter(str.isdigit, os.listdir('/proc')):
     except OSError as e:
         print(f'{label} {pid}: environ unreadable: {e.strerror}')
         continue
+    # The service sets no_new_privs only as it confines a worker with Landlock, and
+    # this test runs without --security-opt no-new-privileges.
+    if label in ('soffice.bin', 'python3'):
+        confined = 'NoNewPrivs:\t1' in open(f'/proc/{pid}/status').read()
+        print(f'{"ok" if confined else "FAIL"}: {label} {pid}: {"confined" if confined else "not confined"}')
+        status |= not confined
     leaked = b'marker' in env
     print(f'{"FAIL" if leaked else "ok"}: {label} {pid}: {len(env.split(bytes(1)))} variables, secrets {"PRESENT" if leaked else "absent"}')
     status |= leaked
