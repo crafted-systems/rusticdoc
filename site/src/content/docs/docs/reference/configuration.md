@@ -25,7 +25,7 @@ A bad value doesn't always stop the service. These do stop it from starting, wit
 
 Any other number, size or duration that the service can't parse is ignored without a warning, and the default stays in place. `RUSTICDOC_RENDER_MEMORY=2g`, for example, leaves the limit at 1 GiB.
 
-The image sets `RUSTICDOC_LIBREOFFICE_BIN`, `RUSTICDOC_QPDF_BIN`, `RUSTICDOC_PDFCPU_BIN`, `RUSTICDOC_FONTS_DIR`, `RUSTICDOC_ASSETS_DIR` and `RUSTICDOC_LOG_FORMAT` for you, along with `TZ=UTC`, `LANG=C.UTF-8` and `LC_ALL=C.UTF-8`.
+The image sets `RUSTICDOC_LIBREOFFICE_BIN`, `RUSTICDOC_QPDF_BIN`, `RUSTICDOC_PDFCPU_BIN`, `RUSTICDOC_FONTS_DIR`, `RUSTICDOC_FONT_RULES_DIR`, `RUSTICDOC_ASSETS_DIR` and `RUSTICDOC_LOG_FORMAT` for you, along with `TZ=UTC`, `LANG=C.UTF-8` and `LC_ALL=C.UTF-8`.
 
 [`deploy/compose.yaml`](https://github.com/crafted-systems/rusticdoc/blob/main/deploy/compose.yaml) has variables of its own that shape the container. They're listed under [Docker](/docs/operate/docker/).
 
@@ -112,6 +112,7 @@ See [sizing](/docs/operate/sizing/) for how these add up.
 | `RUSTICDOC_PDFCPU_BIN` | The first of `/usr/bin/pdfcpu`, `/opt/homebrew/bin/pdfcpu`, `/usr/local/bin/pdfcpu` | Path to pdfcpu. `none` disables it |
 | `RUSTICDOC_PDFTOPPM_BIN` | The first of `/usr/bin/pdftoppm`, `/opt/homebrew/bin/pdftoppm`, `/usr/local/bin/pdftoppm` | Path to poppler's pdftoppm, which draws template previews. `none` disables previews |
 | `RUSTICDOC_FONTS_DIR` | `/fonts` | Mounted fonts, which LibreOffice picks up |
+| `RUSTICDOC_FONT_RULES_DIR` | Unset, and `/font-rules` in the image | fontconfig rules naming what stands in for fonts the service lacks. Both engines and validation follow them, and a change counts at reload. See [stand-ins](/docs/guides/fonts/#map-a-font-to-a-stand-in) |
 | `RUSTICDOC_ASSETS_DIR` | `/assets` | Mounted images and stylesheets that templates and HTML pages name. It need not exist, and changes in it need no reload. See [assets](/docs/guides/assets/) |
 | `RUSTICDOC_MAX_ASSET_LIBRARY_SPACE` | `512MB` | Maximum disk the [asset libraries](/docs/guides/assets/#send-a-library) sent with requests take in the temp directory, the ones kept for `assetLibraryHash` included |
 

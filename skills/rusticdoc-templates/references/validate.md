@@ -26,7 +26,8 @@ jq -e '.ok == true and .diagnostics == []' result.json
   "engine": "office",
   "error": null,
   "diagnostics": [],
-  "missing_fonts": []
+  "missing_fonts": [],
+  "font_substitutes": []
 }
 ```
 
@@ -42,7 +43,8 @@ The status is `200` whatever it finds, so check `ok` instead. A `400` means the 
 | `engine` | `office`, `text` or `none` |
 | `error` | The first error on one line, or `null` |
 | `diagnostics` | Every finding |
-| `missing_fonts` | Fonts the template names that the service doesn't have, as in [fonts](https://rusticdoc.com/docs/guides/fonts/#find-fonts-a-template-needs) |
+| `missing_fonts` | Fonts the template names that the service doesn't have and that no same-width or operator stand-in serves, as in [fonts](https://rusticdoc.com/docs/guides/fonts/#find-fonts-a-template-needs) |
+| `font_substitutes` | Every font the template names that isn't loaded, with the font that draws it instead |
 
 Each finding has these fields:
 

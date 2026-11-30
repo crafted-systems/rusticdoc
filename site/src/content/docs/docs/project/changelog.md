@@ -11,9 +11,21 @@ rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. 
 
 ## Unreleased
 
+Fonts the service lacks get the same stand-in in Word and HTML documents, and you can choose the stand-in. These change output, so documents that name these fonts look different:
+
+- HTML pages follow the stand-ins LibreOffice uses. A page that names Times New Roman, Arial, Calibri or a Chinese, Japanese or Korean Windows font now gets Liberation Serif, Liberation Sans, Carlito or the right Noto CJK variant, where it got Noto Sans.
+- More common fonts get a [stand-in of the same style](/docs/guides/fonts/#stand-ins-in-the-image): Aptos, Trebuchet MS, Verdana and other sans-serif fonts get Noto Sans or Liberation Sans, Consolas and other monospace fonts get Liberation Mono, and Georgia, Garamond and other serif fonts get Noto Serif. Before, LibreOffice drew most of them in Noto Serif.
+- Validation lists Segoe UI and the Chinese, Japanese and Korean Windows fonts in `missing_fonts`, because their stand-ins don't keep their widths. Arial MT maps to Liberation Sans.
+
+An HTML template or page converted to `html` or `eml` changes too: it no longer goes through LibreOffice, which rewrote its markup. It comes back as written, with its assets inside it, and `htmlEngine` doesn't apply.
+
+It also adds:
+
 - [`to=eml`](/docs/guides/email/) turns a document or an HTML template into an email ready to send: a MIME message with the HTML, its images attached by `cid:`, a plain-text part, and the page's `<title>` as the subject. It works on `/v1/convert`, in a `convert` step and in the CLI.
 - `to=html` returns one file with its images inside as `data:` URIs. Before, the pictures of a document LibreOffice exported were lost, because only the page came back.
-- An HTML template or page converted to `html` or `eml` no longer goes through LibreOffice, which rewrote its markup. It comes back as written, with its assets inside it, and `htmlEngine` doesn't apply.
+- `RUSTICDOC_FONT_RULES_DIR`, `/font-rules` in the image: a directory of fontconfig rules that [map a font to a stand-in](/docs/guides/fonts/#map-a-font-to-a-stand-in). Both engines and validation follow it, and reload sees a change to it.
+- `POST /v1/fonts/reload` returns `ignored_rules`, the files in that directory fontconfig skips because their names don't start with a digit or end in `.conf`.
+- Validation returns `font_substitutes`: each font a template names that isn't loaded, what draws it, whether it keeps the widths, and whose rule chose it.
 
 ## 0.3.1
 

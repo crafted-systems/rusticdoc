@@ -871,6 +871,27 @@ pub struct Validation {
     /// in a fallback font, which moves line and page breaks. Each also appears
     /// in `diagnostics` as a warning.
     pub missing_fonts: Vec<String>,
+    /// Every font the template names that the service has not loaded, and
+    /// what draws it instead: a stand-in from the image's or the operator's
+    /// rules, or LibreOffice's own fallback.
+    #[schema(value_type = Vec<FontSubstituteSchema>)]
+    pub font_substitutes: Vec<rusticdoc_core::fonts::Substitute>,
+}
+
+/// A font a template names that is not loaded, and what draws it.
+#[derive(Serialize, ToSchema)]
+#[allow(dead_code)]
+pub struct FontSubstituteSchema {
+    /// The family the template names.
+    pub family: String,
+    /// The family that draws it. Absent when that isn't known.
+    pub drawn_with: Option<String>,
+    /// True when the stand-in keeps the font's widths, and so its line breaks.
+    pub metric_compatible: bool,
+    /// `image` or `operator` for a stand-in in those rules, `fallback` when no
+    /// rule names one.
+    #[schema(example = "image")]
+    pub source: String,
 }
 
 /// Validate a template
@@ -923,18 +944,29 @@ pub async fn validate(
         .await?;
     let mut diagnostics = diagnostics;
     let wanted = rusticdoc_core::fonts::referenced(&template);
-    let missing_fonts = if wanted.is_empty() {
+    let font_substitutes = if wanted.is_empty() {
         Vec::new()
     } else {
-        let loaded = crate::routes::fonts::loaded(&state).await?;
-        rusticdoc_core::fonts::missing(&wanted, &loaded)
+        let catalog = crate::routes::fonts::loaded(&state).await?;
+        let hints = rusticdoc_core::fonts::family_hints(&template);
+        rusticdoc_core::fonts::substitutes(&wanted, &format, &hints, &catalog)
     };
-    for family in &missing_fonts {
+    let missing_fonts: Vec<String> = font_substitutes
+        .iter()
+        .filter(|s| s.is_missing())
+        .map(|s| s.family.clone())
+        .collect();
+    for substitute in font_substitutes.iter().filter(|s| s.is_missing()) {
+        let family = &substitute.family;
+        let instead = match &substitute.drawn_with {
+            Some(face) => format!("it will be drawn in {face}"),
+            None => "another font will stand in".to_string(),
+        };
         diagnostics.push(rusticdoc_template::Diagnostic {
             severity: rusticdoc_template::Severity::Warning,
             message: format!(
                 "the template uses the font '{family}', which the service does not have; \
-                 another font will stand in, which can move line and page breaks. \
+                 {instead}, which can move line and page breaks. \
                  Upload it to /v1/fonts or mount it in the fonts directory"
             ),
             location: None,
@@ -958,5 +990,6 @@ pub async fn validate(
             .map(|d| serde_json::to_value(d).unwrap_or_default())
             .collect(),
         missing_fonts,
+        font_substitutes,
     }))
 }

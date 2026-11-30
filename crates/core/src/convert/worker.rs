@@ -25,6 +25,8 @@ pub(super) struct Launch {
     /// Directories of fonts added to the worker's fontconfig: the mounted one,
     /// and the copy of the stored fonts.
     pub font_dirs: Vec<PathBuf>,
+    /// Directories of fontconfig rules, included after the system's.
+    pub rule_dirs: Vec<PathBuf>,
     /// Fonts for this worker alone, written to its private directory. A
     /// worker with these serves one job and is thrown away.
     pub extra_fonts: Vec<(String, Vec<u8>)>,
@@ -88,7 +90,7 @@ pub(super) struct Worker {
 /// mounted directory and any fonts for this worker alone. File names are
 /// generated, never taken from the upload.
 async fn write_fontconfig(dir: &Path, launch: &Launch) -> Result<Option<PathBuf>> {
-    if launch.font_dirs.is_empty() && launch.extra_fonts.is_empty() {
+    if launch.font_dirs.is_empty() && launch.rule_dirs.is_empty() && launch.extra_fonts.is_empty() {
         return Ok(None);
     }
     let mut conf = String::from(
@@ -109,6 +111,14 @@ async fn write_fontconfig(dir: &Path, launch: &Launch) -> Result<Option<PathBuf>
         conf.push_str(&format!(
             "<dir>{}</dir>\n",
             xml_escape(&extra.display().to_string())
+        ));
+    }
+    // Last, so an operator's stand-in comes ahead of the image's: an `<accept>`
+    // read later is put directly after the family it names.
+    for rules in &launch.rule_dirs {
+        conf.push_str(&format!(
+            "<include ignore_missing=\"yes\">{}</include>\n",
+            xml_escape(&rules.display().to_string())
         ));
     }
     conf.push_str("</fontconfig>\n");

@@ -2,7 +2,7 @@
 //! used. Mounted fonts live in `RUSTICDOC_FONTS_DIR`; LibreOffice workers
 //! see them through a generated fontconfig file.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read as _;
 use std::path::Path;
 
@@ -35,12 +35,20 @@ pub struct FontInfo {
 /// Every face fontconfig would find: the system's, the mounted directory's, and
 /// those in the copy of the stored fonts, if there is one.
 pub fn list(fonts_dir: &Path, stored_dir: Option<&Path>) -> Vec<FontInfo> {
+    faces_in(&database(fonts_dir, stored_dir), fonts_dir, stored_dir)
+}
+
+fn database(fonts_dir: &Path, stored_dir: Option<&Path>) -> fontdb::Database {
     let mut db = fontdb::Database::new();
     db.load_system_fonts();
     db.load_fonts_dir(fonts_dir);
     if let Some(dir) = stored_dir {
         db.load_fonts_dir(dir);
     }
+    db
+}
+
+fn faces_in(db: &fontdb::Database, fonts_dir: &Path, stored_dir: Option<&Path>) -> Vec<FontInfo> {
     let mut out: Vec<FontInfo> = db
         .faces()
         .map(|face| {
@@ -349,9 +357,15 @@ fn collect(xml: &str, needle: &str, out: &mut BTreeSet<String>) {
     }
 }
 
-/// The image's fontconfig rules, compiled in so the report below agrees with
-/// what LibreOffice and the PDF stage will actually substitute.
+/// The image's stand-ins that keep a font's widths, so a document keeps its line
+/// breaks: Calibri to Carlito and the like. Compiled in so the report below
+/// agrees with what LibreOffice will substitute.
 const FONTS_CONF: &str = include_str!("../../../deploy/fonts.conf");
+
+/// The image's stand-ins that only keep a font's style, sans-serif for a
+/// sans-serif font and so on. Its widths differ, so a font served by one of
+/// these still counts as missing.
+const CLASS_CONF: &str = include_str!("../../../deploy/fonts-class.conf");
 
 /// fontconfig's own metric aliases (Helvetica, Times and Courier to their
 /// Liberation equivalents, and the like), where the host has them. They are
@@ -362,20 +376,162 @@ const SYSTEM_ALIAS_FILES: &[&str] = &[
     "/usr/share/fontconfig/conf.avail/30-metric-aliases.conf",
 ];
 
-/// Each aliased family in the image's fontconfig and the system's metric
-/// aliases, lowercased, with the families it accepts in its place, in order.
-fn aliases() -> &'static [(String, Vec<String>)] {
-    static ALIASES: std::sync::OnceLock<Vec<(String, Vec<String>)>> = std::sync::OnceLock::new();
-    ALIASES.get_or_init(|| {
-        let mut all = parse_aliases(FONTS_CONF);
+/// Most rule files read from the operator's directory, and the largest read.
+const MAX_RULE_FILES: usize = 1_000;
+const MAX_RULE_BYTES: u64 = 1024 * 1024;
+
+/// Generic CSS families. An alias from one of these is never a stand-in for a
+/// named font.
+const GENERIC_FAMILIES: &[&str] = &[
+    "serif",
+    "sans-serif",
+    "monospace",
+    "cursive",
+    "fantasy",
+    "system-ui",
+    "emoji",
+    "math",
+];
+
+/// Where a stand-in rule comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RuleSource {
+    /// The image's fontconfig, or the system's metric aliases.
+    Image,
+    /// A file in `RUSTICDOC_FONT_RULES_DIR`.
+    Operator,
+}
+
+/// One `<alias>`: a family and the families accepted in its place, in order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Alias {
+    pub family: String,
+    pub stand_ins: Vec<String>,
+    /// True when the stand-ins keep the family's widths.
+    pub metric: bool,
+    pub source: RuleSource,
+}
+
+/// The stand-in rules both engines follow, in the order fontconfig reads them.
+#[derive(Debug, Clone, Default)]
+pub struct Rules {
+    pub aliases: Vec<Alias>,
+    /// Files in the operator's directory that fontconfig skips, because only
+    /// names that start with a digit and end in `.conf` are read.
+    pub ignored: Vec<String>,
+}
+
+impl Rules {
+    /// The image's rules, the system's metric aliases, then the files in the
+    /// operator's directory, if one is set.
+    pub fn load(operator_dir: Option<&Path>) -> Self {
+        let mut rules = Self::default();
+        let mut add = |conf: &str, metric: bool, source: RuleSource| {
+            rules
+                .aliases
+                .extend(
+                    parse_aliases(conf)
+                        .into_iter()
+                        .map(|(family, stand_ins)| Alias {
+                            family,
+                            stand_ins,
+                            metric,
+                            source,
+                        }),
+                );
+        };
         if let Some(system) = SYSTEM_ALIAS_FILES
             .iter()
             .find_map(|path| std::fs::read_to_string(path).ok())
         {
-            all.extend(parse_aliases(&system));
+            add(&system, true, RuleSource::Image);
         }
-        all
-    })
+        add(FONTS_CONF, true, RuleSource::Image);
+        add(CLASS_CONF, false, RuleSource::Image);
+        if let Some(dir) = operator_dir {
+            let (files, ignored) = rule_files(dir);
+            for path in files {
+                let Ok(file) = std::fs::File::open(&path) else {
+                    continue;
+                };
+                let mut conf = String::new();
+                if file.take(MAX_RULE_BYTES).read_to_string(&mut conf).is_ok() {
+                    add(&conf, false, RuleSource::Operator);
+                }
+            }
+            rules.ignored = ignored;
+        }
+        rules
+    }
+
+    /// The loaded family that `family` is drawn with through these rules, if
+    /// any, whether the stand-in keeps its widths, and whose rule it is.
+    /// fontconfig puts a later rule's stand-ins ahead of an earlier one's, so
+    /// later rules win here; it follows chains of aliases (Courier to Courier
+    /// New to Liberation Mono), so this does too, a few steps deep and never
+    /// round a loop.
+    fn resolve(
+        &self,
+        family: &str,
+        have: &BTreeMap<String, String>,
+    ) -> Option<(String, bool, RuleSource)> {
+        self.resolve_from(&family.to_lowercase(), have, &mut BTreeSet::new(), 0)
+    }
+
+    fn resolve_from(
+        &self,
+        family: &str,
+        have: &BTreeMap<String, String>,
+        seen: &mut BTreeSet<String>,
+        depth: u8,
+    ) -> Option<(String, bool, RuleSource)> {
+        if depth >= 4 || !seen.insert(family.to_string()) {
+            return None;
+        }
+        for alias in self
+            .aliases
+            .iter()
+            .rev()
+            .filter(|a| a.family.to_lowercase() == family)
+        {
+            for next in &alias.stand_ins {
+                let next = next.to_lowercase();
+                if let Some(name) = have.get(&next) {
+                    return Some((name.clone(), alias.metric, alias.source));
+                }
+                if let Some((name, metric, _)) = self.resolve_from(&next, have, seen, depth + 1) {
+                    return Some((name, alias.metric && metric, alias.source));
+                }
+            }
+        }
+        None
+    }
+}
+
+/// The rule files fontconfig reads from `dir`, in its order, and the names of
+/// the files it skips. Hidden entries, such as a Kubernetes volume's `..data`,
+/// are neither.
+fn rule_files(dir: &Path) -> (Vec<std::path::PathBuf>, Vec<String>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return (Vec::new(), Vec::new());
+    };
+    let (mut read, mut ignored) = (Vec::new(), Vec::new());
+    for entry in entries.flatten().take(MAX_RULE_FILES) {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let is_file = std::fs::metadata(entry.path()).is_ok_and(|m| m.is_file());
+        if name.starts_with('.') || !is_file {
+            continue;
+        }
+        if name.starts_with(|c: char| c.is_ascii_digit()) && name.ends_with(".conf") {
+            read.push(entry.path());
+        } else {
+            ignored.push(name);
+        }
+    }
+    read.sort();
+    ignored.sort();
+    (read, ignored)
 }
 
 /// The `<alias>` rules in a fontconfig file: each one's first family, and the
@@ -385,10 +541,18 @@ fn parse_aliases(conf: &str) -> Vec<(String, Vec<String>)> {
         xml.split("<family>")
             .skip(1)
             .filter_map(|rest| rest.split_once("</family>"))
-            .map(|(name, _)| name.trim().to_lowercase())
+            .map(|(name, _)| {
+                name.trim()
+                    .replace("&amp;", "&")
+                    .replace("&apos;", "'")
+                    .replace("&quot;", "\"")
+            })
+            .filter(|name| !name.is_empty())
             .collect()
     };
-    conf.split("<alias")
+    let without_comments = strip_comments(conf);
+    without_comments
+        .split("<alias")
         .skip(1)
         .filter_map(|rest| rest.split_once("</alias>").map(|(body, _)| body))
         .filter_map(|body| {
@@ -401,39 +565,335 @@ fn parse_aliases(conf: &str) -> Vec<(String, Vec<String>)> {
         .collect()
 }
 
-/// The families in `wanted` that neither a loaded face nor an alias in the
-/// image's fontconfig can serve. Those render in some fallback font, which
-/// changes line breaks and can change page breaks.
-pub fn missing(wanted: &[String], loaded: &[FontInfo]) -> Vec<String> {
-    let have: BTreeSet<String> = loaded.iter().map(|f| f.family.to_lowercase()).collect();
-    wanted
+fn strip_comments(conf: &str) -> String {
+    let mut out = String::with_capacity(conf.len());
+    let mut rest = conf;
+    while let Some(start) = rest.find("<!--") {
+        out.push_str(&rest[..start]);
+        match rest[start..].find("-->") {
+            Some(end) => rest = &rest[start + end + 3..],
+            None => return out,
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// One face of a font file, for reading it again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FaceFile {
+    pub path: std::path::PathBuf,
+    /// The face's index in a collection; 0 for a lone font.
+    pub index: u32,
+}
+
+/// A family the service lacks and the faces that stand in for it. HTML layout
+/// finds fonts by name alone, so these faces are given to it under the
+/// family's name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StandIn {
+    pub family: String,
+    pub faces: Vec<FaceFile>,
+}
+
+/// Where the catalog looks.
+#[derive(Debug, Clone, Default)]
+pub struct CatalogDirs {
+    pub fonts_dir: std::path::PathBuf,
+    /// The copy of the stored fonts, when there is a store.
+    pub stored_dir: Option<std::path::PathBuf>,
+    /// `RUSTICDOC_FONT_RULES_DIR`, when set.
+    pub rules_dir: Option<std::path::PathBuf>,
+}
+
+/// What the service draws with: the loaded faces, the stand-in rules, and the
+/// stand-ins HTML layout needs.
+#[derive(Debug, Default)]
+pub struct Catalog {
+    pub faces: Vec<FontInfo>,
+    pub rules: Rules,
+    pub stand_ins: Vec<StandIn>,
+}
+
+/// Reads the fonts and rules under `dirs`. This is slow: every font file is
+/// opened.
+pub fn scan(dirs: &CatalogDirs) -> Catalog {
+    let db = database(&dirs.fonts_dir, dirs.stored_dir.as_deref());
+    let faces = faces_in(&db, &dirs.fonts_dir, dirs.stored_dir.as_deref());
+    let rules = Rules::load(dirs.rules_dir.as_deref());
+    let have = loaded_names(&faces);
+    let mut files: BTreeMap<String, Vec<FaceFile>> = BTreeMap::new();
+    for face in db.faces() {
+        let (Some((family, _)), fontdb::Source::File(path)) = (face.families.first(), &face.source)
+        else {
+            continue;
+        };
+        let face = FaceFile {
+            path: path.clone(),
+            index: face.index,
+        };
+        let list = files.entry(family.to_lowercase()).or_default();
+        if !list.contains(&face) {
+            list.push(face);
+        }
+    }
+    let mut seen = BTreeSet::new();
+    let mut stand_ins = Vec::new();
+    for alias in &rules.aliases {
+        let lower = alias.family.to_lowercase();
+        if have.contains_key(&lower)
+            || GENERIC_FAMILIES.contains(&lower.as_str())
+            || !seen.insert(lower.clone())
+        {
+            continue;
+        }
+        if let Some((target, _, _)) = rules.resolve(&alias.family, &have)
+            && let Some(faces) = files.get(&target.to_lowercase())
+        {
+            stand_ins.push(StandIn {
+                family: alias.family.clone(),
+                faces: faces.clone(),
+            });
+        }
+    }
+    Catalog {
+        faces,
+        rules,
+        stand_ins,
+    }
+}
+
+/// Each loaded family, lowercased, with its name as the font gives it.
+fn loaded_names(faces: &[FontInfo]) -> BTreeMap<String, String> {
+    faces
         .iter()
-        .filter(|name| {
-            let lower = name.to_lowercase();
-            if have.contains(&lower) {
-                return false;
-            }
-            !served(&lower, &have, &mut BTreeSet::new(), 0)
-        })
-        .cloned()
+        .map(|f| (f.family.to_lowercase(), f.family.clone()))
         .collect()
 }
 
-/// True when `family` is loaded, or an alias leads to one that is. fontconfig
-/// follows aliases in chains (Courier to Courier New to Liberation Mono), so
-/// this does too, a few steps deep and never round a loop.
-fn served(family: &str, have: &BTreeSet<String>, seen: &mut BTreeSet<String>, depth: u8) -> bool {
-    if have.contains(family) {
-        return true;
+/// The catalog, scanned on first use and again when fonts or rules change.
+/// Cheap to clone; clones share it.
+#[derive(Debug, Clone, Default)]
+pub struct FontCatalog {
+    dirs: std::sync::Arc<CatalogDirs>,
+    current: std::sync::Arc<std::sync::RwLock<Option<std::sync::Arc<Catalog>>>>,
+    /// One scan at a time. Readers keep the last catalog while one runs.
+    scanning: std::sync::Arc<tokio::sync::Mutex<()>>,
+}
+
+impl FontCatalog {
+    pub fn new(dirs: CatalogDirs) -> Self {
+        Self {
+            dirs: std::sync::Arc::new(dirs),
+            ..Default::default()
+        }
     }
-    if depth >= 4 || !seen.insert(family.to_string()) {
-        return false;
+
+    pub fn dirs(&self) -> &CatalogDirs {
+        &self.dirs
     }
-    aliases()
+
+    fn peek(&self) -> Option<std::sync::Arc<Catalog>> {
+        self.current.read().ok().and_then(|c| c.clone())
+    }
+
+    /// The catalog, scanning first if nothing has yet.
+    pub async fn get(&self) -> Result<std::sync::Arc<Catalog>> {
+        if let Some(catalog) = self.peek() {
+            return Ok(catalog);
+        }
+        let _scanning = self.scanning.lock().await;
+        if let Some(catalog) = self.peek() {
+            return Ok(catalog);
+        }
+        self.scan_now().await
+    }
+
+    /// Scans again. Until it ends, readers get the catalog from before.
+    pub async fn refresh(&self) -> Result<std::sync::Arc<Catalog>> {
+        let _scanning = self.scanning.lock().await;
+        self.scan_now().await
+    }
+
+    async fn scan_now(&self) -> Result<std::sync::Arc<Catalog>> {
+        let dirs = self.dirs.clone();
+        let catalog = tokio::task::spawn_blocking(move || scan(&dirs))
+            .await
+            .map_err(|e| Error::Engine {
+                engine: "fonts",
+                message: e.to_string(),
+            })?;
+        let catalog = std::sync::Arc::new(catalog);
+        if let Ok(mut current) = self.current.write() {
+            *current = Some(catalog.clone());
+        }
+        Ok(catalog)
+    }
+}
+
+/// Who decided what a font the service lacks is drawn with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SubstituteSource {
+    /// A stand-in in the image's rules.
+    Image,
+    /// A stand-in in the operator's rules.
+    Operator,
+    /// No rule: LibreOffice's own fallback.
+    Fallback,
+}
+
+/// A font a template names that is not loaded, and what draws it instead.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Substitute {
+    pub family: String,
+    /// The family that draws it, when that is known.
+    pub drawn_with: Option<String>,
+    /// True when the stand-in keeps the font's widths, and so its line breaks.
+    pub metric_compatible: bool,
+    pub source: SubstituteSource,
+}
+
+impl Substitute {
+    /// True when nobody has vouched for the stand-in: the image's metric
+    /// stand-ins and the operator's choices count, a guess at the style or a
+    /// fallback does not.
+    pub fn is_missing(&self) -> bool {
+        !self.metric_compatible && self.source != SubstituteSource::Operator
+    }
+}
+
+/// What LibreOffice in the image draws a font with when no rule names a
+/// stand-in, in a document of `format`, as measured. Writer and Calc read the
+/// style the document gives the font, from a Word font table or an Excel
+/// font's `family`, and lean opposite ways: Writer gives Noto Sans only to a
+/// font marked sans-serif (`swiss`) and Noto Serif to the rest, monospace
+/// included, while Calc gives Noto Serif only to a font marked serif (`roman`)
+/// and Noto Sans to the rest. Impress gives Noto Sans whatever the file says.
+/// `None` where it hasn't been measured.
+pub fn fallback_family(format: &str, hint: Option<&str>) -> Option<&'static str> {
+    match (format, hint) {
+        ("docx", Some("swiss")) => Some("Noto Sans"),
+        ("docx", _) => Some("Noto Serif"),
+        ("xlsx", Some("roman")) => Some("Noto Serif"),
+        ("xlsx" | "pptx", _) => Some("Noto Sans"),
+        _ => None,
+    }
+}
+
+/// The fonts in `wanted` that are not loaded, and what each is drawn with, in
+/// a document of `format`. `hints` holds the style the document gives each
+/// font, lowercased, as [`family_hints`] reads it.
+pub fn substitutes(
+    wanted: &[String],
+    format: &str,
+    hints: &BTreeMap<String, String>,
+    catalog: &Catalog,
+) -> Vec<Substitute> {
+    let have = loaded_names(&catalog.faces);
+    wanted
         .iter()
-        .filter(|(from, _)| from == family)
-        .flat_map(|(_, to)| to.iter())
-        .any(|next| served(next, have, seen, depth + 1))
+        .filter(|name| !have.contains_key(&name.to_lowercase()))
+        .map(|name| match catalog.rules.resolve(name, &have) {
+            Some((drawn_with, metric, source)) => Substitute {
+                family: name.clone(),
+                drawn_with: Some(drawn_with),
+                metric_compatible: metric,
+                source: match source {
+                    RuleSource::Image => SubstituteSource::Image,
+                    RuleSource::Operator => SubstituteSource::Operator,
+                },
+            },
+            None => {
+                let hint = hints.get(&name.to_lowercase()).map(String::as_str);
+                Substitute {
+                    family: name.clone(),
+                    drawn_with: fallback_family(format, hint)
+                        .and_then(|fallback| have.get(&fallback.to_lowercase()).cloned()),
+                    metric_compatible: false,
+                    source: SubstituteSource::Fallback,
+                }
+            }
+        })
+        .collect()
+}
+
+/// The families in `wanted` that neither a loaded face nor a vouched-for
+/// stand-in serves. Those render in some other font, which changes line breaks
+/// and can change page breaks.
+pub fn missing(wanted: &[String], catalog: &Catalog) -> Vec<String> {
+    substitutes(wanted, "", &BTreeMap::new(), catalog)
+        .into_iter()
+        .filter(Substitute::is_missing)
+        .map(|s| s.family)
+        .collect()
+}
+
+/// The style a document gives each font it lists, lowercased by family:
+/// `swiss`, `roman`, `modern`, `script`, `decorative` or `auto`. Word keeps it
+/// in its font table, and Excel as a number in each font in its styles. Empty
+/// for other formats, or a file that cannot be read.
+pub fn family_hints(doc: &Document) -> BTreeMap<String, String> {
+    let mut hints = BTreeMap::new();
+    let ext = doc.extension();
+    let (part, element, end, name_attr, hint_attr) = match ext.as_str() {
+        "docx" => (
+            "word/fontTable.xml",
+            "<w:font ",
+            "</w:font>",
+            "w:name=\"",
+            "<w:family w:val=\"",
+        ),
+        "xlsx" => (
+            "xl/styles.xml",
+            "<font>",
+            "</font>",
+            "<name val=\"",
+            "<family val=\"",
+        ),
+        _ => return hints,
+    };
+    let Ok(mut archive) = zip::ZipArchive::new(std::io::Cursor::new(doc.bytes.as_ref())) else {
+        return hints;
+    };
+    let Ok(file) = archive.by_name(part) else {
+        return hints;
+    };
+    let mut xml = String::new();
+    if file.take(MAX_PART).read_to_string(&mut xml).is_err() {
+        return hints;
+    }
+    for chunk in xml.split(element).skip(1) {
+        let body = chunk.split(end).next().unwrap_or(chunk);
+        let value = |attr: &str| {
+            let at = body.find(attr)? + attr.len();
+            let end = body[at..].find('"')?;
+            Some(
+                body[at..at + end]
+                    .replace("&apos;", "'")
+                    .replace("&quot;", "\"")
+                    .replace("&amp;", "&")
+                    .trim()
+                    .to_string(),
+            )
+        };
+        let (Some(name), Some(hint)) = (value(name_attr), value(hint_attr)) else {
+            continue;
+        };
+        // Excel numbers the same styles Word names.
+        let hint = match hint.as_str() {
+            "1" => "roman".to_string(),
+            "2" => "swiss".to_string(),
+            "3" => "modern".to_string(),
+            "4" => "script".to_string(),
+            "5" => "decorative".to_string(),
+            other => other.to_ascii_lowercase(),
+        };
+        if !name.is_empty() {
+            hints.insert(name.to_lowercase(), hint);
+        }
+    }
+    hints
 }
 
 /// The fonts a PDF names, from `/BaseFont` entries, without subset prefixes.
@@ -521,35 +981,131 @@ mod tests {
         assert!(pdf_font_names(b"%PDF nothing here").is_empty());
     }
 
-    #[test]
-    fn aliases_serve_microsoft_names() {
-        let loaded = vec![face("Liberation Sans"), face("Carlito")];
-        let wanted = vec![
-            "Arial".to_string(),
-            "Calibri".into(),
-            "Comic Sans MS".into(),
-            "carlito".into(),
-        ];
-        assert_eq!(missing(&wanted, &loaded), vec!["Comic Sans MS"]);
+    /// A catalog of `faces` under the image's rules, and the operator's in `dir`.
+    fn catalog(faces: &[&str], dir: Option<&Path>) -> Catalog {
+        Catalog {
+            faces: faces.iter().map(|f| face(f)).collect(),
+            rules: Rules::load(dir),
+            stand_ins: Vec::new(),
+        }
+    }
+
+    fn names(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
     }
 
     #[test]
-    fn the_report_follows_the_image_fontconfig() {
+    fn metric_stand_ins_serve_microsoft_names() {
+        let catalog = catalog(&["Liberation Sans", "Carlito"], None);
+        let wanted = names(&["Arial", "Arial MT", "Calibri", "Comic Sans MS", "carlito"]);
+        assert_eq!(missing(&wanted, &catalog), vec!["Comic Sans MS"]);
+    }
+
+    #[test]
+    fn style_stand_ins_name_the_face_but_still_count_as_missing() {
         // Serif CJK names fall back to Noto Sans CJK when the serif is absent,
-        // as fonts.conf says; Aptos has no alias, so it is reported.
-        let loaded = vec![face("Noto Sans CJK SC"), face("Noto Sans CJK JP")];
-        let wanted = vec![
-            "SimSun".to_string(),
-            "MS Mincho".into(),
-            "Aptos".into(),
-            "Segoe UI".into(),
-        ];
-        assert_eq!(missing(&wanted, &loaded), vec!["Aptos", "Segoe UI"]);
-        assert!(aliases().len() > 40, "{}", aliases().len());
+        // as the rules say. None of these keep the original's widths.
+        let catalog = catalog(
+            &[
+                "Noto Sans CJK SC",
+                "Noto Sans",
+                "Liberation Mono",
+                "Noto Serif",
+            ],
+            None,
+        );
+        let wanted = names(&["SimSun", "Aptos", "Consolas", "Maven Pro"]);
+        let found = substitutes(&wanted, "docx", &BTreeMap::new(), &catalog);
+        let drawn: Vec<(&str, Option<&str>, SubstituteSource)> = found
+            .iter()
+            .map(|s| (s.family.as_str(), s.drawn_with.as_deref(), s.source))
+            .collect();
+        assert_eq!(
+            drawn,
+            vec![
+                ("SimSun", Some("Noto Sans CJK SC"), SubstituteSource::Image),
+                ("Aptos", Some("Noto Sans"), SubstituteSource::Image),
+                ("Consolas", Some("Liberation Mono"), SubstituteSource::Image),
+                ("Maven Pro", Some("Noto Serif"), SubstituteSource::Fallback),
+            ]
+        );
+        assert!(found.iter().all(|s| !s.metric_compatible && s.is_missing()));
+        assert_eq!(missing(&wanted, &catalog), wanted);
     }
 
     #[test]
-    fn fontconfig_metric_aliases_count_as_served() {
+    fn the_fallback_follows_the_style_the_document_gives() {
+        let catalog = catalog(&["Noto Sans", "Noto Serif"], None);
+        let wanted = names(&["Maven Pro", "Old Face"]);
+        let hints: BTreeMap<String, String> =
+            [("maven pro".to_string(), "swiss".to_string())].into();
+        let found = substitutes(&wanted, "docx", &hints, &catalog);
+        assert_eq!(found[0].drawn_with.as_deref(), Some("Noto Sans"));
+        assert_eq!(found[1].drawn_with.as_deref(), Some("Noto Serif"));
+        // Calc leans the other way: only a serif mark gets a serif face.
+        let found = substitutes(&wanted, "xlsx", &hints, &catalog);
+        assert_eq!(found[0].drawn_with.as_deref(), Some("Noto Sans"));
+        assert_eq!(found[1].drawn_with.as_deref(), Some("Noto Sans"));
+        let roman: BTreeMap<String, String> =
+            [("old face".to_string(), "roman".to_string())].into();
+        let found = substitutes(&wanted, "xlsx", &roman, &catalog);
+        assert_eq!(found[1].drawn_with.as_deref(), Some("Noto Serif"));
+        // Impress ignores the style; an unmeasured format claims nothing.
+        let found = substitutes(&wanted, "pptx", &hints, &catalog);
+        assert_eq!(found[1].drawn_with.as_deref(), Some("Noto Sans"));
+        assert_eq!(
+            substitutes(&wanted, "odt", &hints, &catalog)[0].drawn_with,
+            None
+        );
+        // Without the image's fonts, nothing is claimed.
+        let bare = substitutes(&wanted, "docx", &hints, &self::catalog(&[], None));
+        assert_eq!(bare[0].drawn_with, None);
+    }
+
+    #[test]
+    fn operator_rules_count_and_win_over_the_image() {
+        let dir = tempfile::tempdir().unwrap();
+        let rule = |from: &str, to: &str| {
+            format!(
+                "<?xml version=\"1.0\"?><fontconfig><!-- <alias><family>Ignored</family></alias> -->\
+                 <alias binding=\"same\"><family>{from}</family><accept><family>{to}</family></accept></alias></fontconfig>"
+            )
+        };
+        std::fs::write(dir.path().join("10-aptos.conf"), rule("Aptos", "Carlito")).unwrap();
+        std::fs::write(
+            dir.path().join("20-maven.conf"),
+            rule("Maven Pro", "Noto Sans"),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("stand-ins.conf"),
+            rule("Trebuchet MS", "Carlito"),
+        )
+        .unwrap();
+        std::fs::write(dir.path().join(".hidden.conf"), rule("Verdana", "Carlito")).unwrap();
+        std::fs::create_dir(dir.path().join("10-a-directory.conf")).unwrap();
+        let catalog = catalog(&["Carlito", "Noto Sans"], Some(dir.path()));
+        assert_eq!(catalog.rules.ignored, vec!["stand-ins.conf"]);
+        assert!(!catalog.rules.aliases.iter().any(|a| a.family == "Ignored"));
+        let wanted = names(&["Aptos", "Maven Pro", "Trebuchet MS"]);
+        let found = substitutes(&wanted, "docx", &BTreeMap::new(), &catalog);
+        assert_eq!(
+            found[0].drawn_with.as_deref(),
+            Some("Carlito"),
+            "over the image's Noto Sans"
+        );
+        assert_eq!(found[0].source, SubstituteSource::Operator);
+        assert_eq!(found[1].source, SubstituteSource::Operator);
+        assert_eq!(
+            found[2].source,
+            SubstituteSource::Image,
+            "the skipped file does nothing"
+        );
+        assert_eq!(missing(&wanted, &catalog), vec!["Trebuchet MS"]);
+    }
+
+    #[test]
+    fn fontconfig_metric_aliases_are_parsed() {
         // The shape of fontconfig's 30-metric-aliases.conf.
         let conf = r#"<fontconfig>
           <alias binding="same"><family>Courier</family><default><family>Liberation Mono</family></default></alias>
@@ -558,18 +1114,97 @@ mod tests {
         let parsed = parse_aliases(conf);
         assert_eq!(
             parsed[0],
-            ("courier".to_string(), vec!["liberation mono".to_string()])
+            ("Courier".to_string(), vec!["Liberation Mono".to_string()])
         );
-        assert_eq!(parsed[1].0, "helvetica");
+        assert_eq!(parsed[1].0, "Helvetica");
+        assert!(Rules::load(None).aliases.len() > 70);
     }
 
     #[test]
     fn aliases_are_followed_in_chains() {
-        // fonts.conf maps Courier New to Liberation Mono; a chain through it
+        // The rules map Courier New to Liberation Mono; a chain through it
         // counts. A loop of aliases ends without a match.
-        let have: BTreeSet<String> = ["liberation mono".to_string()].into();
-        assert!(served("courier new", &have, &mut BTreeSet::new(), 0));
-        assert!(!served("no such face", &have, &mut BTreeSet::new(), 0));
+        let rules = Rules {
+            aliases: vec![
+                Alias {
+                    family: "Courier".into(),
+                    stand_ins: vec!["Courier New".into()],
+                    metric: true,
+                    source: RuleSource::Image,
+                },
+                Alias {
+                    family: "Courier New".into(),
+                    stand_ins: vec!["Liberation Mono".into(), "Courier".into()],
+                    metric: true,
+                    source: RuleSource::Image,
+                },
+            ],
+            ignored: Vec::new(),
+        };
+        let have: BTreeMap<String, String> =
+            [("liberation mono".to_string(), "Liberation Mono".to_string())].into();
+        assert_eq!(
+            rules.resolve("Courier", &have).map(|r| r.0),
+            Some("Liberation Mono".to_string())
+        );
+        assert_eq!(rules.resolve("no such face", &have), None);
+        assert_eq!(
+            rules.resolve("courier", &BTreeMap::new()),
+            None,
+            "a loop ends"
+        );
+    }
+
+    #[test]
+    fn hints_come_from_the_font_table_and_excel_styles() {
+        use std::io::Write as _;
+        let zip = |part: &str, xml: &str| {
+            let mut out = std::io::Cursor::new(Vec::new());
+            let mut zip = zip::ZipWriter::new(&mut out);
+            zip.start_file(part, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zip.write_all(xml.as_bytes()).unwrap();
+            zip.finish().unwrap();
+            out.into_inner()
+        };
+        let docx = zip(
+            "word/fontTable.xml",
+            r#"<w:fonts><w:font w:name="Maven Pro"><w:panose1 w:val="0"/><w:family w:val="swiss"/></w:font><w:font w:name="Consolas"><w:family w:val="modern"/></w:font><w:font w:name="Bare"/></w:fonts>"#,
+        );
+        let hints = family_hints(&Document::new("a.docx", docx));
+        assert_eq!(hints.get("maven pro").map(String::as_str), Some("swiss"));
+        assert_eq!(hints.get("consolas").map(String::as_str), Some("modern"));
+        assert!(!hints.contains_key("bare"));
+        let xlsx = zip(
+            "xl/styles.xml",
+            r#"<fonts><font><sz val="11"/><name val="Old Face"/><family val="1"/></font><font><name val="Calibri"/><family val="2"/><scheme val="minor"/></font></fonts>"#,
+        );
+        let hints = family_hints(&Document::new("a.xlsx", xlsx));
+        assert_eq!(hints.get("old face").map(String::as_str), Some("roman"));
+        assert_eq!(hints.get("calibri").map(String::as_str), Some("swiss"));
+        assert!(family_hints(&Document::new("a.txt", b"x".to_vec())).is_empty());
+    }
+
+    #[test]
+    fn stand_ins_are_planned_for_families_that_are_not_loaded() {
+        let dir = tempfile::tempdir().unwrap();
+        let catalog = scan(&CatalogDirs {
+            fonts_dir: dir.path().to_path_buf(),
+            ..Default::default()
+        });
+        let have = loaded_names(&catalog.faces);
+        for stand_in in &catalog.stand_ins {
+            let lower = stand_in.family.to_lowercase();
+            assert!(!have.contains_key(&lower), "{} is loaded", stand_in.family);
+            assert!(!GENERIC_FAMILIES.contains(&lower.as_str()));
+            assert!(!stand_in.faces.is_empty());
+        }
+        let families: BTreeSet<String> = catalog
+            .stand_ins
+            .iter()
+            .map(|s| s.family.to_lowercase())
+            .collect();
+        assert_eq!(families.len(), catalog.stand_ins.len(), "one per family");
     }
 
     #[test]

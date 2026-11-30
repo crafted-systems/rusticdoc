@@ -88,54 +88,30 @@ pub struct FontsStored {
 pub struct Reloaded {
     pub families: usize,
     pub faces: usize,
-    /// False when the directory has not changed, so no worker restarted.
+    /// False when neither the fonts nor the rules directory changed, so no
+    /// worker restarted.
     pub changed: bool,
+    /// Files in `RUSTICDOC_FONT_RULES_DIR` that fontconfig skips, because only
+    /// names that start with a digit and end in `.conf` are read.
+    pub ignored_rules: Vec<String>,
 }
 
 /// Restarting workers interrupts nothing but costs warm capacity, so a
 /// reload acts at most this often and only when the directory changed.
 const RELOAD_INTERVAL: Duration = Duration::from_secs(10);
 
-/// The loaded fonts, scanning once and keeping the result until a reload.
-pub async fn loaded(state: &AppState) -> ApiResult<Arc<Vec<FontInfo>>> {
-    if let Some(list) = state.fonts.read().await.clone() {
-        return Ok(list);
-    }
-    scan(state).await
+fn scan_failed(e: rusticdoc_core::error::Error) -> ApiError {
+    ApiError::new(
+        axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+        "io_error",
+        e.to_string(),
+    )
 }
 
-async fn scan(state: &AppState) -> ApiResult<Arc<Vec<FontInfo>>> {
-    let dir = state.config.fonts_dir.clone();
-    let stored = state
-        .store
-        .as_ref()
-        .map(|_| state.config.font_cache_dir.clone());
-    // The copy is named by hash; clients know a font by what it was uploaded as.
-    let names = state
-        .store
-        .as_ref()
-        .map(|s| s.known_fonts())
-        .unwrap_or_default();
-    let list = tokio::task::spawn_blocking(move || {
-        let mut list = fonts::list(&dir, stored.as_deref());
-        for face in &mut list {
-            if let Some(meta) = face.id.as_ref().and_then(|id| names.get(id)) {
-                face.file = meta.file.clone();
-            }
-        }
-        list
-    })
-    .await
-    .map_err(|e| {
-        ApiError::new(
-            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-            "io_error",
-            e.to_string(),
-        )
-    })?;
-    let list = Arc::new(list);
-    *state.fonts.write().await = Some(list.clone());
-    Ok(list)
+/// The loaded fonts and stand-in rules, scanning once and keeping the result
+/// until a reload.
+pub async fn loaded(state: &AppState) -> ApiResult<Arc<fonts::Catalog>> {
+    state.fonts.get().await.map_err(scan_failed)
 }
 
 /// List fonts
@@ -147,14 +123,24 @@ async fn scan(state: &AppState) -> ApiResult<Arc<Vec<FontInfo>>> {
     security(("api_key" = []), ("bearer" = []))
 )]
 pub async fn list(State(state): State<AppState>) -> ApiResult<Json<Vec<FontInfo>>> {
-    Ok(Json(loaded(&state).await?.as_ref().clone()))
+    let mut list = loaded(&state).await?.faces.clone();
+    // The copy is named by hash; clients know a font by what it was uploaded as.
+    if let Some(store) = &state.store {
+        let names = store.known_fonts();
+        for face in &mut list {
+            if let Some(meta) = face.id.as_ref().and_then(|id| names.get(id)) {
+                face.file = meta.file.clone();
+            }
+        }
+    }
+    Ok(Json(list))
 }
 
 /// Reload fonts
 ///
-/// Rescans the fonts directory and restarts idle LibreOffice workers, so a
-/// new font needs no container restart. Busy workers restart after their
-/// current job.
+/// Rescans the fonts and font rules directories and restarts idle
+/// LibreOffice workers, so a new font or stand-in rule needs no container
+/// restart. Busy workers restart after their current job.
 #[utoipa::path(
     post, path = "/v1/fonts/reload", tag = "fonts",
     responses(
@@ -189,16 +175,13 @@ pub async fn reload(State(state): State<AppState>) -> ApiResult<Json<Reloaded>> 
             .await
             .map_err(ApiError::from)?;
     }
-    let dir = state.config.fonts_dir.clone();
-    let stored = state.config.font_cache_dir.clone();
-    let has_store = state.store.is_some();
+    let dirs = state.fonts.dirs().clone();
     let signature = tokio::task::spawn_blocking(move || {
-        let mounted = fonts::directory_signature(&dir);
-        if has_store {
-            format!("{mounted}/{}", fonts::directory_signature(&stored))
-        } else {
-            mounted
+        let mut signature = fonts::directory_signature(&dirs.fonts_dir);
+        for dir in [&dirs.stored_dir, &dirs.rules_dir].into_iter().flatten() {
+            signature = format!("{signature}/{}", fonts::directory_signature(dir));
         }
+        signature
     })
     .await
     .map_err(|e| {
@@ -215,11 +198,12 @@ pub async fn reload(State(state): State<AppState>) -> ApiResult<Json<Reloaded>> 
         *last = Some((signature, at));
         changed
     };
-    let list = if changed {
-        scan(&state).await?
+    let catalog = if changed {
+        state.fonts.refresh().await.map_err(scan_failed)?
     } else {
         loaded(&state).await?
     };
+    let list = &catalog.faces;
     if changed && let Some(lo) = &state.engines.libreoffice {
         lo.reload_fonts().await?;
     }
@@ -232,10 +216,17 @@ pub async fn reload(State(state): State<AppState>) -> ApiResult<Json<Reloaded>> 
         changed,
         "fonts reload"
     );
+    if !catalog.rules.ignored.is_empty() {
+        tracing::warn!(
+            ignored = ?catalog.rules.ignored,
+            "font rule files are skipped: only names that start with a digit and end in .conf are read"
+        );
+    }
     Ok(Json(Reloaded {
         families: families.len(),
         faces: list.len(),
         changed,
+        ignored_rules: catalog.rules.ignored.clone(),
     }))
 }
 

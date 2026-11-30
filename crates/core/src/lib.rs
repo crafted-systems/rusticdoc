@@ -21,6 +21,7 @@ pub mod pdfops;
 pub mod pipeline;
 pub mod process;
 pub mod render;
+pub mod sfnt;
 pub mod store;
 pub mod template;
 

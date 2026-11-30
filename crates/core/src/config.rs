@@ -26,6 +26,9 @@ pub struct Config {
     pub pdfcpu_bin: Option<PathBuf>,
     /// Directory of extra fonts, mounted at runtime.
     pub fonts_dir: PathBuf,
+    /// Directory of fontconfig rules naming stand-ins for fonts the service
+    /// lacks, read by both engines and by validation. Unset by default.
+    pub font_rules_dir: Option<PathBuf>,
     /// Directory of images and stylesheets that templates and pages name,
     /// mounted at runtime. It need not exist.
     pub assets_dir: PathBuf,
@@ -258,6 +261,7 @@ impl Default for Config {
                 "/usr/local/bin/pdfcpu",
             ]),
             fonts_dir: PathBuf::from("/fonts"),
+            font_rules_dir: None,
             assets_dir: PathBuf::from("/assets"),
             translations_dir: None,
             store: None,
@@ -399,6 +403,7 @@ impl Config {
         if let Some(v) = get("FONTS_DIR") {
             c.fonts_dir = PathBuf::from(v);
         }
+        c.font_rules_dir = get("FONT_RULES_DIR").map(PathBuf::from);
         if let Some(v) = get("ASSETS_DIR") {
             c.assets_dir = PathBuf::from(v);
         }
@@ -687,6 +692,16 @@ impl Config {
             _ => return Err("RUSTICDOC_SIGNING_KEY and RUSTICDOC_SIGNING_CERT go together".into()),
         };
         crate::pdfops::sign::Signing::load(default, &self.signing)
+    }
+
+    /// Where the font catalog looks: the mounted fonts, the copy of the stored
+    /// ones when there is a store, and the operator's stand-in rules.
+    pub fn catalog_dirs(&self) -> crate::fonts::CatalogDirs {
+        crate::fonts::CatalogDirs {
+            fonts_dir: self.fonts_dir.clone(),
+            stored_dir: self.store.is_some().then(|| self.font_cache_dir.clone()),
+            rules_dir: self.font_rules_dir.clone(),
+        }
     }
 
     /// Where templates and pages find the assets they name: the mounted

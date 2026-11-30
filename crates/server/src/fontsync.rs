@@ -31,7 +31,9 @@ pub async fn run_once(state: &AppState) -> Result<(), StoreError> {
         }
     };
     if report.changed {
-        *state.fonts.write().await = None;
+        if let Err(e) = state.fonts.refresh().await {
+            tracing::warn!(error = %e, "the font list was not rescanned");
+        }
         if let Some(lo) = &state.engines.libreoffice
             && let Err(e) = lo.reload_fonts().await
         {

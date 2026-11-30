@@ -22,6 +22,7 @@ use bytes::Bytes;
 use regex::Regex;
 
 use crate::error::{Error, Result};
+use crate::fonts::StandIn;
 use crate::job::Document;
 
 /// Extensions sent to Fulgur rather than LibreOffice.
@@ -69,7 +70,18 @@ pub struct HtmlOptions {
     /// were not sent with the request.
     #[serde(default)]
     pub library: AssetDirs,
+    /// Fonts the service lacks and the faces that stand in for them, as
+    /// LibreOffice would draw them. Fulgur finds fonts by name alone, so each
+    /// one the page names is given to it as a copy under the missing name.
+    #[serde(default)]
+    pub stand_ins: Vec<StandIn>,
 }
+
+/// Most stand-in families given to one page, and most bytes of copies. A CJK
+/// face is about 20 MB, so this covers a few of those within the render
+/// worker's memory.
+const MAX_STAND_INS: usize = 24;
+const MAX_STAND_IN_BYTES: usize = 128 * 1024 * 1024;
 
 /// What kind of asset a file is, by its extension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -212,6 +224,75 @@ fn from_library(
     Ok(found)
 }
 
+/// The stand-ins in `plan` for families that `texts` (the page and its
+/// stylesheets) name, as copies of their faces under the family's name. A
+/// family a font sent with the request already has is left alone, and so is a
+/// face that cannot be read. One pass over the text finds every name, however
+/// many there are; a name that turns up somewhere other than a `font-family`
+/// costs only an unused font.
+fn stand_in_fonts(texts: &[&str], sent: &[Document], plan: &[StandIn]) -> Vec<Vec<u8>> {
+    if plan.is_empty() {
+        return Vec::new();
+    }
+    let Ok(finder) = aho_corasick::AhoCorasick::builder()
+        .ascii_case_insensitive(true)
+        .build(plan.iter().map(|s| s.family.as_str()))
+    else {
+        return Vec::new();
+    };
+    let mut named = BTreeSet::new();
+    for text in texts {
+        for found in finder.find_overlapping_iter(*text) {
+            named.insert(found.pattern().as_usize());
+        }
+    }
+    if named.is_empty() {
+        return Vec::new();
+    }
+    let sent: BTreeSet<String> = sent
+        .iter()
+        .filter(|doc| kind_of(doc) == Some(AssetKind::Font))
+        .filter_map(|doc| crate::fonts::faces_of(&doc.bytes))
+        .flatten()
+        .map(|face| face.family.to_lowercase())
+        .collect();
+    // The files read count against the same budget as the copies, and a file
+    // is read only when its size, taken first, still fits in it.
+    let mut files: std::collections::BTreeMap<&std::path::Path, Option<Vec<u8>>> =
+        Default::default();
+    let (mut out, mut total, mut read) = (Vec::new(), 0usize, 0usize);
+    for stand_in in named
+        .into_iter()
+        .map(|i| &plan[i])
+        .filter(|s| !sent.contains(&s.family.to_lowercase()))
+        .take(MAX_STAND_INS)
+    {
+        for face in &stand_in.faces {
+            let data = files.entry(face.path.as_path()).or_insert_with(|| {
+                let size = std::fs::metadata(&face.path).ok()?.len() as usize;
+                if size > crate::sfnt::MAX_INPUT || read + size > MAX_STAND_IN_BYTES {
+                    return None;
+                }
+                let bytes = std::fs::read(&face.path).ok()?;
+                read += bytes.len();
+                Some(bytes)
+            });
+            let Some(font) = data
+                .as_deref()
+                .and_then(|data| crate::sfnt::renamed(data, face.index, &stand_in.family))
+            else {
+                continue;
+            };
+            total += font.len();
+            if total > MAX_STAND_IN_BYTES {
+                return out;
+            }
+            out.push(font);
+        }
+    }
+    out
+}
+
 /// Lays out `html` and writes it as a PDF. Images are found by the file name
 /// in `src`; every stylesheet applies to the whole document; fonts join the
 /// system's. What the page names and the request did not send comes from the
@@ -242,6 +323,18 @@ pub fn to_pdf(html: &[u8], assets: &[Document], options: &HtmlOptions) -> Result
             None => unreachable!("checked above"),
         }
     }
+    let held_sheets: Vec<String> = held
+        .iter()
+        .filter(|doc| kind_of(doc) == Some(AssetKind::Css))
+        .map(|doc| String::from_utf8_lossy(&doc.bytes).into_owned())
+        .collect();
+    let mut texts: Vec<&str> = vec![html];
+    texts.extend(sheets.iter().copied());
+    texts.extend(held_sheets.iter().map(String::as_str));
+    // A stand-in Fulgur refuses only loses the page its stand-in, never its PDF.
+    for font in stand_in_fonts(&texts, assets, &options.stand_ins) {
+        let _ = bundle.add_font_bytes(font);
+    }
     let engine = Engine::builder()
         .assets(bundle)
         .system_fonts(true)
@@ -258,6 +351,71 @@ pub fn to_pdf(html: &[u8], assets: &[Document], options: &HtmlOptions) -> Result
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A monospaced Latin face on this machine, which is never the face a page
+    /// falls back to, from a few that common systems have. Any monospaced face
+    /// will not do: Noto Color Emoji is one, and draws no letters.
+    fn some_monospaced_face() -> Option<(std::path::PathBuf, u32, String)> {
+        const KNOWN: &[&str] = &[
+            "DejaVu Sans Mono",
+            "Liberation Mono",
+            "Noto Sans Mono",
+            "Ubuntu Mono",
+            "Menlo",
+            "Courier New",
+        ];
+        let mut db = fontdb::Database::new();
+        db.load_system_fonts();
+        KNOWN.iter().find_map(|wanted| {
+            db.faces().find_map(|face| match &face.source {
+                fontdb::Source::File(path)
+                    if face.families.iter().any(|(name, _)| name == wanted)
+                        && face.weight == fontdb::Weight::NORMAL
+                        && face.style == fontdb::Style::Normal =>
+                {
+                    Some((path.clone(), face.index, face.post_script_name.clone()))
+                }
+                _ => None,
+            })
+        })
+    }
+
+    #[test]
+    fn a_page_naming_a_font_it_lacks_gets_the_stand_in() {
+        let Some((path, index, postscript)) = some_monospaced_face() else {
+            eprintln!("no known monospaced font on this machine; skipped");
+            return;
+        };
+        let plan = vec![StandIn {
+            family: "Nowhere Grotesk".into(),
+            faces: vec![crate::fonts::FaceFile { path, index }],
+        }];
+        let options = HtmlOptions {
+            stand_ins: plan.clone(),
+            ..HtmlOptions::default()
+        };
+        let page = br#"<p style="font: 14pt 'nowhere grotesk'">Hamburgefonstiv</p>"#;
+        let used = crate::fonts::pdf_font_names(&to_pdf(page, &[], &options).unwrap());
+        assert!(used.contains(&postscript), "{used:?} lacks {postscript}");
+        // A page that names none of them gets none of them.
+        assert!(stand_in_fonts(&["<p>plain</p>"], &[], &plan).is_empty());
+        // A stylesheet counts as much as the page.
+        assert_eq!(
+            stand_in_fonts(
+                &["<p>x</p>", "p { font-family: Nowhere Grotesk }"],
+                &[],
+                &plan
+            )
+            .len(),
+            1
+        );
+        let without =
+            crate::fonts::pdf_font_names(&to_pdf(page, &[], &HtmlOptions::default()).unwrap());
+        assert!(
+            !without.contains(&postscript),
+            "the stand-in made the difference"
+        );
+    }
 
     #[test]
     fn engines_parse_and_assets_are_checked() {

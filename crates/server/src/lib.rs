@@ -247,6 +247,19 @@ pub async fn serve(state: AppState) -> std::io::Result<()> {
     tracing::info!(%bind, version = rusticdoc_core::VERSION, engines = %state.engines.describe(), "rusticdoc listening");
     // Start the LibreOffice workers now rather than on the first request,
     // so the first conversions are as fast as the rest.
+    // Scan the fonts and rules now, so the first HTML page and validation need
+    // not wait, and say which rule files fontconfig will skip.
+    let catalog = state.fonts.clone();
+    tokio::spawn(async move {
+        match catalog.get().await {
+            Ok(catalog) if !catalog.rules.ignored.is_empty() => tracing::warn!(
+                ignored = ?catalog.rules.ignored,
+                "font rule files are skipped: only names that start with a digit and end in .conf are read"
+            ),
+            Ok(_) => {}
+            Err(e) => tracing::warn!(error = %e, "the fonts were not scanned"),
+        }
+    });
     let fonts_first = state.clone();
     if state.store.is_some() {
         fontsync::spawn(state.clone());

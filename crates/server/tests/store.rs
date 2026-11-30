@@ -1710,9 +1710,10 @@ fn async_render(body: serde_json::Value, key: Option<&str>) -> Request<Body> {
     req
 }
 
-/// Asks for a job until it ends.
+/// Asks for a job until it ends. An HTML job on a fresh service first scans
+/// the fonts for its stand-ins, which takes seconds in a debug build.
 async fn job_until_ended(router: &Router, location: &str, key: Option<&str>) -> serde_json::Value {
-    for _ in 0..200 {
+    for _ in 0..750 {
         let res = router
             .clone()
             .oneshot(call("GET", location, key))
