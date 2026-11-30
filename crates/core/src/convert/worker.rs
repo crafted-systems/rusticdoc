@@ -129,10 +129,21 @@ async fn write_fontconfig(dir: &Path, launch: &Launch) -> Result<Option<PathBuf>
     Ok(Some(path))
 }
 
+/// What [`check_sandbox`] found.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Check {
+    /// A confined worker reads everything it needs.
+    Readable,
+    /// A confined worker can't read this path: the check named it, or the
+    /// interpreter couldn't be run for lack of permission.
+    Unreadable(String),
+    /// The check couldn't run, for another reason.
+    Failed(String),
+}
+
 /// Checks that a worker confined as `launch` says can read everything it needs:
-/// the interpreter, the bridge, LibreOffice and the fonts. `Err` names the first
-/// path it can't read.
-pub(super) async fn check_sandbox(launch: &Launch) -> std::result::Result<(), String> {
+/// the interpreter, the bridge, LibreOffice and the fonts.
+pub(super) async fn check_sandbox(launch: &Launch) -> Check {
     const CHECK: &str = r#"
 import os, sys
 for p in sys.argv[1:]:
@@ -143,17 +154,21 @@ for p in sys.argv[1:]:
             open(p, "rb").close()
     except OSError:
         print(p)
-        sys.exit(1)
+        sys.exit(3)
 "#;
-    let python = launch.python.display().to_string();
-    let dir = tempfile::Builder::new()
+    let dir = match tempfile::Builder::new()
         .prefix("rusticdoc-check-")
         .tempdir()
-        .map_err(|_| python.clone())?;
+    {
+        Ok(dir) => dir,
+        Err(e) => return Check::Failed(e.to_string()),
+    };
     let paths = readable_paths(launch);
     let readable: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();
-    let sandbox =
-        super::sandbox::Sandbox::new(true, dir.path(), &readable).map_err(|_| python.clone())?;
+    let sandbox = match super::sandbox::Sandbox::new(true, dir.path(), &readable) {
+        Ok(sandbox) => sandbox,
+        Err(e) => return Check::Failed(e.to_string()),
+    };
     let mut cmd = Command::new(&launch.python);
     crate::process::clean_env(&mut cmd);
     cmd.arg("-I")
@@ -175,16 +190,20 @@ for p in sys.argv[1:]:
     }
     #[cfg(not(target_os = "linux"))]
     let _ = &sandbox;
-    let run = cmd.output();
-    let out = match tokio::time::timeout(Duration::from_secs(20), run).await {
+    let out = match tokio::time::timeout(Duration::from_secs(20), cmd.output()).await {
         Ok(Ok(out)) => out,
-        _ => return Err(python),
+        Ok(Err(e)) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+            return Check::Unreadable(launch.python.display().to_string());
+        }
+        Ok(Err(e)) => return Check::Failed(e.to_string()),
+        Err(_) => return Check::Failed("timed out".into()),
     };
-    if out.status.success() {
-        return Ok(());
-    }
     let named = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    Err(if named.is_empty() { python } else { named })
+    match out.status.code() {
+        Some(0) => Check::Readable,
+        Some(3) if !named.is_empty() => Check::Unreadable(named),
+        _ => Check::Failed(format!("the check exited with {}", out.status)),
+    }
 }
 
 /// What a worker reads beyond the system directories: the fonts and their

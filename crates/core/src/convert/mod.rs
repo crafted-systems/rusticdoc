@@ -634,19 +634,25 @@ impl LibreOffice {
                 };
                 match sandbox::status(settings.sandbox) {
                     SandboxStatus::On(abi) => match worker::check_sandbox(&launch).await {
-                        Ok(()) => {
+                        worker::Check::Readable => {
                             tracing::info!(abi, "LibreOffice workers are confined with Landlock")
                         }
                         // Landlock can't follow some file systems, such as Docker
                         // Desktop's bind mounts from macOS. A worker that can't read
-                        // its fonts would be worse than one that isn't confined.
-                        Err(path) => {
+                        // its fonts would be worse than one that isn't confined, so
+                        // only a path the check names turns confinement off.
+                        worker::Check::Unreadable(path) => {
                             launch.sandbox = false;
                             tracing::warn!(
                                 path,
                                 "a confined LibreOffice worker can't read this, so workers aren't confined and can read what the service's user can"
                             )
                         }
+                        worker::Check::Failed(reason) => tracing::warn!(
+                            abi,
+                            reason,
+                            "LibreOffice workers are confined with Landlock, but the check that they can read their fonts didn't run"
+                        ),
                     },
                     SandboxStatus::Unavailable if cfg!(target_os = "linux") => tracing::warn!(
                         "Landlock is unavailable, so LibreOffice workers can read what the service's user can"
