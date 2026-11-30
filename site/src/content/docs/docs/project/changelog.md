@@ -9,6 +9,15 @@ sidebar:
 
 rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. A new minor number, like 0.2.0, may change behaviour you rely on, and its entry here says what changed. A new patch number, like 0.1.1, fixes faults and may add features, without changing what works. Pin the exact version, and read the entry before you move to a new minor one.
 
+## Unreleased
+
+A setting with a value the service can't parse now stops it from starting, where before the default stayed in place without a word. This changes what starts:
+
+- A number, size or duration that doesn't parse, like `RUSTICDOC_RENDER_MEMORY=2g` or `RUSTICDOC_API_TIMEOUT=1m30s`, stops the service. The message names the variable, the value and the form it expects.
+- Booleans accept `1`, `true`, `yes` or `on`, and `0`, `false`, `no` or `off`, in any case. `RUSTICDOC_DOWNLOAD_FROM_DISABLED=TRUE` now turns `downloadFrom` off, where it left it on. Any other value, like `y` or `enabled`, stops the service.
+
+Check your settings against the [configuration reference](/docs/reference/configuration/#how-values-are-read) before you upgrade.
+
 ## 0.4.0
 
 Released on 30 November 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.4.0`, for amd64 and arm64.

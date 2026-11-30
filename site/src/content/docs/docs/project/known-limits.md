@@ -36,11 +36,6 @@ Read this list before you depend on rusticdoc. These are the things that don't w
 
 - The CLI renders in its own process, with no worker and no memory limit.
 
-## Configuration
-
-- Many settings ignore a value they can't parse, without any warning. `RUSTICDOC_RENDER_MEMORY=2g`, `RUSTICDOC_BODY_LIMIT=1.5GB` and `RUSTICDOC_API_TIMEOUT=1m30s` all leave the default in place. The [configuration reference](/docs/reference/configuration/) says which settings stop the service instead.
-- A boolean setting is on only for `1`, `true` or `yes`. `TRUE` turns it off.
-
 ## Security
 
 - Escaping in `.html`, `.xml` and `.svg` templates covers text and quoted attributes. It doesn't make a value safe in a `<script>` or `<style>` block, in an unquoted attribute or as a URL. See [escaping](/docs/templates/syntax/#escaping).
