@@ -53,7 +53,7 @@ curl -F files=@invoice.html -F assets=@invoice.css -F assets=@logo.png \
   http://localhost:9027/v1/convert -o invoice.pdf
 ```
 
-That suits HTML you write to be printed, such as invoices and statements, and keeps documents from reaching the network. It doesn't suit pages built for the web. Fulgur hasn't reached version 1.0, text in `@page` margin boxes ignores its alignment, and an image in a flex row needs both its width and height. The [known limits](/docs/project/known-limits/#pdf-output) list these.
+That suits HTML you write to be printed, such as invoices and statements, and keeps documents from reaching the network. It doesn't suit pages built for the web. Text in `@page` margin boxes ignores its alignment, and an image in a flex row needs both its width and height. The [known limits](/docs/project/known-limits/#pdf-output) list these.
 
 ### PDF operations
 
