@@ -217,9 +217,15 @@ fn readable_paths(launch: &Launch) -> Vec<PathBuf> {
         paths.push(launch.python.clone());
     }
     // soffice.bin sits in program/ under the installation, which it reads.
-    if let Some(install) = launch.soffice.parent().and_then(Path::parent) {
+    if let Some(dir) = launch.soffice.parent() {
+        let install = match dir.file_name() {
+            Some(name) if name == "program" => dir.parent().unwrap_or(dir),
+            _ => dir,
+        };
         paths.push(install.to_path_buf());
     }
+    // Never the whole file system.
+    paths.retain(|p| p.parent().is_some());
     paths
 }
 
@@ -487,5 +493,46 @@ fn engine(message: impl Into<String>) -> Error {
     Error::Engine {
         engine: "libreoffice",
         message: message.into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn launch(soffice: &str) -> Launch {
+        Launch {
+            python: PathBuf::from("python3"),
+            script: PathBuf::from("/tmp/seed/unobridge.py"),
+            soffice: PathBuf::from(soffice),
+            seed_profile: None,
+            memory: 0,
+            font_dirs: vec![PathBuf::from("/fonts")],
+            rule_dirs: Vec::new(),
+            extra_fonts: Vec::new(),
+            sandbox: true,
+        }
+    }
+
+    #[test]
+    fn a_worker_reads_the_installation_and_never_the_whole_file_system() {
+        let paths = readable_paths(&launch("/usr/lib/libreoffice/program/soffice.bin"));
+        assert!(
+            paths.contains(&PathBuf::from("/usr/lib/libreoffice")),
+            "{paths:?}"
+        );
+        let paths = readable_paths(&launch("/nonexistent/soffice"));
+        assert!(paths.contains(&PathBuf::from("/nonexistent")), "{paths:?}");
+        for soffice in ["/soffice", "soffice", "/program/soffice.bin"] {
+            let paths = readable_paths(&launch(soffice));
+            assert!(
+                !paths.iter().any(|p| p == Path::new("/")),
+                "{soffice}: {paths:?}"
+            );
+            assert!(
+                !paths.iter().any(|p| p.as_os_str().is_empty()),
+                "{soffice}: {paths:?}"
+            );
+        }
     }
 }
