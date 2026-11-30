@@ -9,7 +9,9 @@ sidebar:
 
 rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. A new minor number, like 0.2.0, may change behaviour you rely on, and its entry here says what changed. A new patch number, like 0.1.1, fixes faults and may add features, without changing what works. Pin the exact version, and read the entry before you move to a new minor one.
 
-## Unreleased
+## 0.4.0
+
+Released on 30 November 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.4.0`, for amd64 and arm64.
 
 Fonts the service lacks get the same stand-in in Word and HTML documents, and you can choose the stand-in. These change output, so documents that name these fonts look different:
 
@@ -26,6 +28,7 @@ It also adds:
 - `RUSTICDOC_FONT_RULES_DIR`, `/font-rules` in the image: a directory of fontconfig rules that [map a font to a stand-in](/docs/guides/fonts/#map-a-font-to-a-stand-in). Both engines and validation follow it, and reload sees a change to it.
 - `POST /v1/fonts/reload` returns `ignored_rules`, the files in that directory fontconfig skips because their names don't start with a digit or end in `.conf`.
 - Validation returns `font_substitutes`: each font a template names that isn't loaded, what draws it, whether it keeps the widths, and whose rule chose it.
+- When a check finds an undefined value, it suggests a name that differs only in case, such as `customer.name` for `{{ Customer.Name }}`. Names stay case-sensitive.
 
 ## 0.3.1
 
