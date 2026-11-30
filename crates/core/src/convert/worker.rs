@@ -129,6 +129,64 @@ async fn write_fontconfig(dir: &Path, launch: &Launch) -> Result<Option<PathBuf>
     Ok(Some(path))
 }
 
+/// Checks that a worker confined as `launch` says can read everything it needs:
+/// the interpreter, the bridge, LibreOffice and the fonts. `Err` names the first
+/// path it can't read.
+pub(super) async fn check_sandbox(launch: &Launch) -> std::result::Result<(), String> {
+    const CHECK: &str = r#"
+import os, sys
+for p in sys.argv[1:]:
+    try:
+        if os.path.isdir(p):
+            os.listdir(p)
+        elif os.path.exists(p):
+            open(p, "rb").close()
+    except OSError:
+        print(p)
+        sys.exit(1)
+"#;
+    let python = launch.python.display().to_string();
+    let dir = tempfile::Builder::new()
+        .prefix("rusticdoc-check-")
+        .tempdir()
+        .map_err(|_| python.clone())?;
+    let paths = readable_paths(launch);
+    let readable: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();
+    let sandbox =
+        super::sandbox::Sandbox::new(true, dir.path(), &readable).map_err(|_| python.clone())?;
+    let mut cmd = Command::new(&launch.python);
+    crate::process::clean_env(&mut cmd);
+    cmd.arg("-I")
+        .arg("-c")
+        .arg(CHECK)
+        .args(&paths)
+        .env("HOME", dir.path())
+        .current_dir(dir.path())
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    #[cfg(target_os = "linux")]
+    if let Some(fd) = sandbox.raw_fd() {
+        // SAFETY: the closure only calls prctl and landlock_restrict_self.
+        unsafe {
+            cmd.pre_exec(move || super::sandbox::enter(fd));
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = &sandbox;
+    let run = cmd.output();
+    let out = match tokio::time::timeout(Duration::from_secs(20), run).await {
+        Ok(Ok(out)) => out,
+        _ => return Err(python),
+    };
+    if out.status.success() {
+        return Ok(());
+    }
+    let named = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    Err(if named.is_empty() { python } else { named })
+}
+
 /// What a worker reads beyond the system directories: the fonts and their
 /// rules, the bridge script, and the interpreter and LibreOffice wherever
 /// they are installed.

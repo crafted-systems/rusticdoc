@@ -31,6 +31,7 @@ rusticdoc contains what a hostile document tries to do, and the [security overvi
 Each LibreOffice worker is confined with [Landlock](https://landlock.io). It can read the system and the fonts, read and write its own directory, and create its pipes in `/tmp`. It can't read or list other requests' files, the store's directory, mounted tokens or `/proc`. On Linux 6.12 or newer it also can't signal processes outside it.
 
 - It needs Linux 5.13 or newer with Landlock enabled. Docker's default seccomp profile allows it. At start the service logs `LibreOffice workers are confined with Landlock` with the ABI version, or a warning that it's unavailable.
+- If a confined worker can't read LibreOffice or the fonts, the service logs a warning naming the path and runs workers unconfined. Landlock can't follow Docker Desktop's bind mounts from macOS, so mount fonts there as a named volume to keep workers confined.
 - A confined worker can still connect to another worker's pipe if it learns its name. The names are random, and a worker can't list `/tmp` or read other processes' command lines.
 - `RUSTICDOC_LIBREOFFICE_SANDBOX_DISABLED=yes` turns it off. macOS has no Landlock.
 
