@@ -1519,7 +1519,10 @@ for line in sys.stdin:
     let mut c = config();
     c.api_timeout = Duration::from_secs(60);
     let mut state = AppState::new(c);
-    let office = LibreOffice::new("/nonexistent/soffice".into(), 1).with_bridge(script);
+    // The script logs beside itself, outside the worker's directory.
+    let office = LibreOffice::new("/nonexistent/soffice".into(), 1)
+        .with_bridge(script)
+        .with_sandbox(false);
     let engines = Arc::new(Engines {
         libreoffice: Some(office.clone()),
         ..Engines::default()

@@ -38,7 +38,7 @@ See [Stored templates](/docs/guides/stored-templates/) for these routes.
 | Works on Kubernetes | Yes, and it's the one to use | Only with `ReadWriteMany`, which many clusters don't offer |
 | Credentials | `AWS_*` variables, or the pod's role. Never in the URL | The file system's permissions |
 | What every replica needs | The same URL and credentials | The same volume. If they don't all mount the same one the service can't tell, and each replica quietly has its own store |
-| Who can read it | Whoever holds the keys | Anything running as the service's user, including a compromised LibreOffice |
+| Who can read it | Whoever holds the keys | Anything running as the service's user, including LibreOffice where [Landlock](/docs/operate/security/#libreoffice) is unavailable |
 
 For a store other than AWS, set `AWS_ENDPOINT`, plus `AWS_ALLOW_HTTP=true` if it's plain HTTP.
 

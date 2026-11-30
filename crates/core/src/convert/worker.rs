@@ -30,6 +30,8 @@ pub(super) struct Launch {
     /// Fonts for this worker alone, written to its private directory. A
     /// worker with these serves one job and is thrown away.
     pub extra_fonts: Vec<(String, Vec<u8>)>,
+    /// Confine the worker with Landlock where the kernel has it.
+    pub sandbox: bool,
 }
 
 /// One conversion request, as the bridge reads it.
@@ -127,6 +129,106 @@ async fn write_fontconfig(dir: &Path, launch: &Launch) -> Result<Option<PathBuf>
     Ok(Some(path))
 }
 
+/// What [`check_sandbox`] found.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Check {
+    /// A confined worker reads everything it needs.
+    Readable,
+    /// A confined worker can't read this path: the check named it, or the
+    /// interpreter couldn't be run for lack of permission.
+    Unreadable(String),
+    /// The check couldn't run, for another reason.
+    Failed(String),
+}
+
+/// Checks that a worker confined as `launch` says can read everything it needs:
+/// the interpreter, the bridge, LibreOffice and the fonts.
+pub(super) async fn check_sandbox(launch: &Launch) -> Check {
+    const CHECK: &str = r#"
+import os, sys
+for p in sys.argv[1:]:
+    try:
+        if os.path.isdir(p):
+            os.listdir(p)
+        elif os.path.exists(p):
+            open(p, "rb").close()
+    except OSError:
+        print(p)
+        sys.exit(3)
+"#;
+    let dir = match tempfile::Builder::new()
+        .prefix("rusticdoc-check-")
+        .tempdir()
+    {
+        Ok(dir) => dir,
+        Err(e) => return Check::Failed(e.to_string()),
+    };
+    let paths = readable_paths(launch);
+    let readable: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();
+    let sandbox = match super::sandbox::Sandbox::new(true, dir.path(), &readable) {
+        Ok(sandbox) => sandbox,
+        Err(e) => return Check::Failed(e.to_string()),
+    };
+    let mut cmd = Command::new(&launch.python);
+    crate::process::clean_env(&mut cmd);
+    cmd.arg("-I")
+        .arg("-c")
+        .arg(CHECK)
+        .args(&paths)
+        .env("HOME", dir.path())
+        .current_dir(dir.path())
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    #[cfg(target_os = "linux")]
+    if let Some(fd) = sandbox.raw_fd() {
+        // SAFETY: the closure only calls prctl and landlock_restrict_self.
+        unsafe {
+            cmd.pre_exec(move || super::sandbox::enter(fd));
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = &sandbox;
+    let out = match tokio::time::timeout(Duration::from_secs(20), cmd.output()).await {
+        Ok(Ok(out)) => out,
+        Ok(Err(e)) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+            return Check::Unreadable(launch.python.display().to_string());
+        }
+        Ok(Err(e)) => return Check::Failed(e.to_string()),
+        Err(_) => return Check::Failed("timed out".into()),
+    };
+    let named = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    match out.status.code() {
+        Some(0) => Check::Readable,
+        Some(3) if !named.is_empty() => Check::Unreadable(named),
+        _ => Check::Failed(format!("the check exited with {}", out.status)),
+    }
+}
+
+/// What a worker reads beyond the system directories: the fonts and their
+/// rules, the bridge script, and the interpreter and LibreOffice wherever
+/// they are installed.
+fn readable_paths(launch: &Launch) -> Vec<PathBuf> {
+    let mut paths: Vec<PathBuf> = launch.font_dirs.clone();
+    paths.extend(launch.rule_dirs.iter().cloned());
+    paths.push(launch.script.clone());
+    if launch.python.is_absolute() {
+        paths.push(launch.python.clone());
+    }
+    // soffice.bin sits in program/ under the installation, which it reads.
+    if let Some(dir) = launch.soffice.parent() {
+        let install = match dir.file_name() {
+            Some(name) if name == "program" => dir.parent().unwrap_or(dir),
+            _ => dir,
+        };
+        paths.push(install.to_path_buf());
+    }
+    // Never the whole file system.
+    paths.retain(|p| p.parent().is_some());
+    paths
+}
+
 fn xml_escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -158,6 +260,10 @@ impl Worker {
             std::process::id(),
             uuid::Uuid::new_v4().simple()
         );
+        let readable = readable_paths(launch);
+        let readable: Vec<&Path> = readable.iter().map(PathBuf::as_path).collect();
+        let sandbox = super::sandbox::Sandbox::new(launch.sandbox, dir.path(), &readable)
+            .map_err(|e| engine(format!("cannot build the worker's sandbox: {e}")))?;
         let mut cmd = Command::new(&launch.python);
         crate::process::clean_env(&mut cmd);
         if let Some(conf) = write_fontconfig(dir.path(), launch).await? {
@@ -178,36 +284,47 @@ impl Worker {
             .stderr(Stdio::piped())
             .process_group(0)
             .kill_on_drop(true);
-        // Cap the worker's address space. soffice, launched by the bridge,
-        // inherits it. Linux enforces RLIMIT_AS; macOS accepts but ignores it.
+        // Cap the worker's address space and confine it with Landlock. soffice,
+        // launched by the bridge, inherits both. Linux enforces RLIMIT_AS; macOS
+        // accepts but ignores it, and has no Landlock.
         #[cfg(target_os = "linux")]
-        if launch.memory > 0 {
+        {
             let memory = launch.memory;
-            // SAFETY: the closure only calls setrlimit, which is
-            // async-signal-safe, and allocates nothing.
-            unsafe {
-                cmd.pre_exec(move || {
-                    let limit = libc::rlimit {
-                        rlim_cur: memory as _,
-                        rlim_max: memory as _,
-                    };
-                    if libc::setrlimit(libc::RLIMIT_AS, &limit) == 0 {
+            let landlock = sandbox.raw_fd();
+            if memory > 0 || landlock.is_some() {
+                // SAFETY: the closure only calls setrlimit, prctl and
+                // landlock_restrict_self, which are async-signal-safe, and
+                // allocates nothing. The ruleset stays open until spawn returns.
+                unsafe {
+                    cmd.pre_exec(move || {
+                        if memory > 0 {
+                            let limit = libc::rlimit {
+                                rlim_cur: memory as _,
+                                rlim_max: memory as _,
+                            };
+                            if libc::setrlimit(libc::RLIMIT_AS, &limit) != 0 {
+                                return Err(std::io::Error::last_os_error());
+                            }
+                        }
+                        if let Some(fd) = landlock {
+                            super::sandbox::enter(fd)?;
+                        }
                         Ok(())
-                    } else {
-                        Err(std::io::Error::last_os_error())
-                    }
-                });
+                    });
+                }
             }
         }
-        // macOS does not enforce the cap; keep the field read so it is not dead.
+        // macOS does not enforce the cap; keep the fields read so they are not dead.
         #[cfg(not(target_os = "linux"))]
-        let _ = launch.memory;
+        let _ = (launch.memory, &sandbox);
         let mut child = cmd.spawn().map_err(|e| {
             engine(format!(
                 "cannot start the bridge {}: {e}",
                 launch.python.display()
             ))
         })?;
+        #[cfg(target_os = "linux")]
+        drop(sandbox);
         if let Some(stderr) = child.stderr.take() {
             tokio::spawn(log_stderr(id, stderr));
         }
@@ -376,5 +493,46 @@ fn engine(message: impl Into<String>) -> Error {
     Error::Engine {
         engine: "libreoffice",
         message: message.into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn launch(soffice: &str) -> Launch {
+        Launch {
+            python: PathBuf::from("python3"),
+            script: PathBuf::from("/tmp/seed/unobridge.py"),
+            soffice: PathBuf::from(soffice),
+            seed_profile: None,
+            memory: 0,
+            font_dirs: vec![PathBuf::from("/fonts")],
+            rule_dirs: Vec::new(),
+            extra_fonts: Vec::new(),
+            sandbox: true,
+        }
+    }
+
+    #[test]
+    fn a_worker_reads_the_installation_and_never_the_whole_file_system() {
+        let paths = readable_paths(&launch("/usr/lib/libreoffice/program/soffice.bin"));
+        assert!(
+            paths.contains(&PathBuf::from("/usr/lib/libreoffice")),
+            "{paths:?}"
+        );
+        let paths = readable_paths(&launch("/nonexistent/soffice"));
+        assert!(paths.contains(&PathBuf::from("/nonexistent")), "{paths:?}");
+        for soffice in ["/soffice", "soffice", "/program/soffice.bin"] {
+            let paths = readable_paths(&launch(soffice));
+            assert!(
+                !paths.iter().any(|p| p == Path::new("/")),
+                "{soffice}: {paths:?}"
+            );
+            assert!(
+                !paths.iter().any(|p| p.as_os_str().is_empty()),
+                "{soffice}: {paths:?}"
+            );
+        }
     }
 }

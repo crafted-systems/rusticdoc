@@ -30,7 +30,7 @@ cat > bridge-without-fix.sh <<'EOF'
 #!/bin/sh
 # Runs the bridge with the paragraph fix taken out, to reach the disk limit.
 script=$1; shift
-copy=/tmp/unobridge-unfixed-$$.py
+copy=${TMPDIR:-/tmp}/unobridge-unfixed-$$.py
 sed 's/^\( *\)end_with_paragraph(doc)$/\1pass/' "$script" > "$copy"
 exec python3 "$copy" "$@"
 EOF

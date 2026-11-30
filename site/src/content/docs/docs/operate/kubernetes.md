@@ -36,7 +36,7 @@ Then change these in the file:
 | `AWS_REGION` | Your bucket's region |
 | `AWS_ENDPOINT` | Add it for any store other than AWS, along with `AWS_ALLOW_HTTP` if the endpoint is plain HTTP |
 
-On EKS with a service account role you can drop the two AWS key variables, but read the note on tokens under [security](/docs/operate/security/) first, because a compromised LibreOffice runs as the same user and can read a token mounted in the pod.
+On EKS with a service account role you can drop the two AWS key variables, but read the note on tokens under [security](/docs/operate/security/) first: where Landlock is unavailable, a compromised LibreOffice runs as the same user and can read a token mounted in the pod.
 
 ```bash
 kubectl apply -f kubernetes.yaml

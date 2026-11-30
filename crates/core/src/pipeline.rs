@@ -36,6 +36,7 @@ impl Engines {
                 let pool = LibreOffice::new(bin, config.workers)
                     .with_max_disk(config.libreoffice_max_disk)
                     .with_memory(config.engine_memory)
+                    .with_sandbox(!config.libreoffice_sandbox_disabled)
                     .with_fonts_dir(config.fonts_dir.clone());
                 let pool = match &config.font_rules_dir {
                     Some(dir) => pool.with_rules_dir(dir.clone()),
