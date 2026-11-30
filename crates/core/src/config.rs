@@ -92,6 +92,9 @@ pub struct Config {
     pub max_render_bytes: usize,
     /// Most temporary files one LibreOffice conversion may write.
     pub libreoffice_max_disk: u64,
+    /// `RUSTICDOC_LIBREOFFICE_SANDBOX_DISABLED`: LibreOffice workers aren't
+    /// confined with Landlock.
+    pub libreoffice_sandbox_disabled: bool,
     /// Most file parts one form may hold.
     pub max_form_parts: usize,
     /// Webhook and background jobs that may run at once.
@@ -294,6 +297,7 @@ impl Default for Config {
             batch_limit: 100,
             max_render_bytes: crate::limits::DEFAULT_MAX_RENDER_BYTES,
             libreoffice_max_disk: crate::limits::DEFAULT_LIBREOFFICE_MAX_DISK,
+            libreoffice_sandbox_disabled: false,
             max_form_parts: crate::limits::DEFAULT_MAX_FORM_PARTS,
             max_async_jobs: 8,
             batch_timeout: Duration::from_secs(300),
@@ -632,6 +636,9 @@ impl Config {
         }
         if let Some(v) = on("WEBHOOK_DISABLED") {
             c.webhook_disabled = v;
+        }
+        if let Some(v) = on("LIBREOFFICE_SANDBOX_DISABLED") {
+            c.libreoffice_sandbox_disabled = v;
         }
         // Ignored, one of these would change what the service does without a
         // word: a service that relied on basic auth alone would start open.

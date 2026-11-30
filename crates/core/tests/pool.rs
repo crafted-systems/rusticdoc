@@ -79,10 +79,13 @@ for line in sys.stdin:
     path
 }
 
+/// A pool of fake bridges. They write beside their script, outside the worker's
+/// directory, so they run without the sandbox; the sandbox has tests of its own.
 fn pool(dir: &tempfile::TempDir, mode: &str, workers: usize) -> LibreOffice {
     LibreOffice::new(PathBuf::from("/nonexistent/soffice"), workers)
         .with_bridge(fake_bridge(dir, mode))
         .with_start_timeout(Duration::from_secs(20))
+        .with_sandbox(false)
 }
 
 fn docx() -> Document {
@@ -448,4 +451,89 @@ async fn a_large_input_does_not_count_against_the_disk_limit() {
     lo.convert(&big, Format::Pdf, None, Duration::from_secs(10))
         .await
         .unwrap();
+}
+
+/// A bridge that, for each request, tries what a compromised LibreOffice might,
+/// and reports what worked as the "converted" file.
+fn probe_bridge(dir: &tempfile::TempDir, secret: &std::path::Path) -> PathBuf {
+    let script = format!(
+        r#"
+import json, os, sys
+SECRET = {secret:?}
+def attempt(f):
+    try:
+        f()
+        return True
+    except OSError:
+        return False
+print(json.dumps({{"ready": True, "soffice_pid": None}}), flush=True)
+for line in sys.stdin:
+    req = json.loads(line)
+    job = os.path.dirname(req["output"])
+    seen = {{
+        "own_input": attempt(lambda: open(req["input"], "rb").read()),
+        "own_scratch": attempt(lambda: open(os.path.join(os.environ["TMPDIR"], "x"), "w").write("x")),
+        "other_file": attempt(lambda: open(SECRET, "rb").read()),
+        "other_dir": attempt(lambda: os.listdir(os.path.dirname(SECRET))),
+        "list_tmp": attempt(lambda: os.listdir("/tmp")),
+        "write_tmp": attempt(lambda: open("/tmp/rusticdoc-probe-%d" % os.getpid(), "w").write("x")),
+        "proc": attempt(lambda: open("/proc/1/cmdline", "rb").read()),
+        "system": attempt(lambda: open("/etc/passwd", "rb").read()),
+    }}
+    with open(req["output"], "w") as f:
+        json.dump(seen, f)
+    print(json.dumps({{"id": req["id"], "ok": True, "pages": 1, "ms": 1}}), flush=True)
+"#
+    );
+    let path = dir.path().join("bridge-probe.py");
+    std::fs::write(&path, script).unwrap();
+    path
+}
+
+async fn probe(sandbox: bool) -> serde_json::Value {
+    let dir = tempfile::tempdir().unwrap();
+    // Another request's files, under the same temporary directory.
+    let other = tempfile::Builder::new()
+        .prefix("rusticdoc-")
+        .tempdir()
+        .unwrap();
+    let secret = other.path().join("input.docx");
+    std::fs::write(&secret, b"another request").unwrap();
+    let lo = LibreOffice::new(PathBuf::from("/nonexistent/soffice"), 1)
+        .with_bridge(probe_bridge(&dir, &secret))
+        .with_start_timeout(Duration::from_secs(20))
+        .with_sandbox(sandbox);
+    let out = lo
+        .convert(&docx(), Format::Pdf, None, Duration::from_secs(20))
+        .await
+        .unwrap();
+    serde_json::from_slice(&out.bytes).unwrap()
+}
+
+#[tokio::test]
+async fn a_confined_worker_reaches_only_its_own_directory() {
+    let lo = LibreOffice::new(PathBuf::from("/nonexistent/soffice"), 1);
+    let rusticdoc_core::convert::SandboxStatus::On(abi) = lo.sandbox_status() else {
+        eprintln!("skipped: Landlock is unavailable here");
+        return;
+    };
+    let seen = probe(true).await;
+    assert_eq!(seen["own_input"], true, "{seen}");
+    assert_eq!(seen["own_scratch"], true, "{seen}");
+    assert_eq!(seen["system"], true, "{seen}");
+    assert_eq!(seen["other_file"], false, "ABI {abi}: {seen}");
+    assert_eq!(seen["other_dir"], false, "ABI {abi}: {seen}");
+    assert_eq!(seen["list_tmp"], false, "ABI {abi}: {seen}");
+    assert_eq!(seen["write_tmp"], false, "ABI {abi}: {seen}");
+    assert_eq!(seen["proc"], false, "ABI {abi}: {seen}");
+}
+
+#[tokio::test]
+async fn without_the_sandbox_a_worker_reaches_other_files() {
+    if !cfg!(target_os = "linux") {
+        return;
+    }
+    let seen = probe(false).await;
+    assert_eq!(seen["other_file"], true, "{seen}");
+    assert_eq!(seen["list_tmp"], true, "{seen}");
 }

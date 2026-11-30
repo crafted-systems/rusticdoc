@@ -46,7 +46,7 @@ Read this list before you depend on rusticdoc. These are the things that don't w
 - Escaping in `.html`, `.xml` and `.svg` templates covers text and quoted attributes. It doesn't make a value safe in a `<script>` or `<style>` block, in an unquoted attribute or as a URL. See [escaping](/docs/templates/syntax/#escaping).
 - Nothing is escaped in `.csv` and `.md` templates. A value starting with `=` can run as a formula when a spreadsheet opens the file, and Markdown can hold raw HTML.
 - The disk limit on a conversion is measured every 100 ms and per conversion. A conversion can go past it by a little before it stops, and several together can use `RUSTICDOC_WORKERS` times the limit.
-- A compromised LibreOffice runs as the service's user. It can see other requests' temporary files, and anything else that user can read.
+- LibreOffice workers are confined only where the kernel has Landlock, Linux 5.13 or newer. Elsewhere a compromised LibreOffice can see other requests' temporary files and anything else the service's user can read. See [Security](/docs/operate/security/#libreoffice).
 
 ## SDKs
 

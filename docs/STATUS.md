@@ -25,5 +25,5 @@ Open items. [Known limits](https://rusticdoc.com/docs/project/known-limits/) lis
 
 - LibreOffice's PDFs differ between amd64 and arm64 by hundredths of a point, so golden PDFs match byte for byte across the two only for output the service writes itself.
 - A PowerPoint loop across two paragraphs gives four paragraphs instead of three.
-- A compromised LibreOffice runs as the service's user. It can't read the service's secrets or memory, but it can see other requests' temporary files.
+- A confined LibreOffice worker can connect to another worker's UNO pipe if it learns its name. Landlock ABI 9 (Linux 7.1) can close this.
 - Grype reports findings in the image's Debian packages that Debian hasn't fixed. CI fails when a fix ships that the image lacks, and `.grype.yaml` lists the curl findings the backported curl already fixes.

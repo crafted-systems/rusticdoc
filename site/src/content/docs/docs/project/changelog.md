@@ -13,6 +13,8 @@ rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. 
 
 Released on 30 November 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.4.0`, for amd64 and arm64.
 
+LibreOffice workers are [confined with Landlock](/docs/operate/security/#libreoffice) where the kernel has it: each reads and writes only its own directory, so a compromised LibreOffice can't read other requests' files. `RUSTICDOC_LIBREOFFICE_SANDBOX_DISABLED` turns it off.
+
 Fonts the service lacks get the same stand-in in Word and HTML documents, and you can choose the stand-in. These change output, so documents that name these fonts look different:
 
 - HTML pages follow the stand-ins LibreOffice uses. A page that names Times New Roman, Arial, Calibri or a Chinese, Japanese or Korean Windows font now gets Liberation Serif, Liberation Sans, Carlito or the right Noto CJK variant, where it got Noto Sans.
