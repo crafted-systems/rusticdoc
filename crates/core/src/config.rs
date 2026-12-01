@@ -29,6 +29,11 @@ pub struct Config {
     /// Directory of fontconfig rules naming stand-ins for fonts the service
     /// lacks, read by both engines and by validation. Unset by default.
     pub font_rules_dir: Option<PathBuf>,
+    /// `RUSTICDOC_MISSING_FONT_ADVICE`: the sentence that ends the warning
+    /// validation gives for a font the service lacks, `none` for no advice.
+    /// Unset, it says where this service takes fonts: see
+    /// [`Config::missing_font_advice`].
+    pub font_advice: Option<String>,
     /// Directory of images and stylesheets that templates and pages name,
     /// mounted at runtime. It need not exist.
     pub assets_dir: PathBuf,
@@ -265,6 +270,7 @@ impl Default for Config {
             ]),
             fonts_dir: PathBuf::from("/fonts"),
             font_rules_dir: None,
+            font_advice: None,
             assets_dir: PathBuf::from("/assets"),
             translations_dir: None,
             store: None,
@@ -408,6 +414,7 @@ impl Config {
             c.fonts_dir = PathBuf::from(v);
         }
         c.font_rules_dir = get("FONT_RULES_DIR").map(PathBuf::from);
+        c.font_advice = get("MISSING_FONT_ADVICE").map(|v| v.trim().to_string());
         if let Some(v) = get("ASSETS_DIR") {
             c.assets_dir = PathBuf::from(v);
         }
@@ -701,6 +708,23 @@ impl Config {
         crate::pdfops::sign::Signing::load(default, &self.signing)
     }
 
+    /// What a warning about a missing font tells the reader to do, or `None`
+    /// to tell them nothing. A service in front of this one, which takes fonts
+    /// its own way or not at all, sets its own sentence or `none`, so callers
+    /// aren't sent to routes and directories they can't reach. Unset, the
+    /// advice names `/v1/fonts` only when a store is set: without one that
+    /// route answers 501.
+    pub fn missing_font_advice(&self) -> Option<&str> {
+        match self.font_advice.as_deref() {
+            Some(v) if v.eq_ignore_ascii_case("none") => None,
+            Some(v) => Some(v),
+            None if self.store.is_some() => {
+                Some("Upload it to /v1/fonts or mount it in the fonts directory")
+            }
+            None => Some("Mount it in the fonts directory"),
+        }
+    }
+
     /// Where the font catalog looks: the mounted fonts, the copy of the stored
     /// ones when there is a store, and the operator's stand-in rules.
     pub fn catalog_dirs(&self) -> crate::fonts::CatalogDirs {
@@ -830,6 +854,43 @@ pub fn parse_bytes(s: &str) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_font_advice_names_only_what_this_service_offers() {
+        assert_eq!(
+            from(&[]).missing_font_advice(),
+            Some("Mount it in the fonts directory"),
+            "no store, so /v1/fonts answers 501"
+        );
+        assert_eq!(
+            from(&[("RUSTICDOC_STORE", "file:///data")]).missing_font_advice(),
+            Some("Upload it to /v1/fonts or mount it in the fonts directory")
+        );
+        for none in ["none", "NONE", " none "] {
+            assert_eq!(
+                from(&[
+                    ("RUSTICDOC_STORE", "file:///data"),
+                    ("RUSTICDOC_MISSING_FONT_ADVICE", none)
+                ])
+                .missing_font_advice(),
+                None,
+                "{none:?}"
+            );
+        }
+        assert_eq!(
+            from(&[(
+                "RUSTICDOC_MISSING_FONT_ADVICE",
+                " Add it on the Fonts screen "
+            )])
+            .missing_font_advice(),
+            Some("Add it on the Fonts screen")
+        );
+        // Empty is unset, as with every other setting.
+        assert_eq!(
+            from(&[("RUSTICDOC_MISSING_FONT_ADVICE", "")]).missing_font_advice(),
+            Some("Mount it in the fonts directory")
+        );
+    }
 
     fn from(vars: &[(&str, &str)]) -> Config {
         let vars: Vec<(String, String)> = vars

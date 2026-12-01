@@ -114,6 +114,7 @@ See [sizing](/docs/operate/sizing/) for how these add up.
 | `RUSTICDOC_PDFTOPPM_BIN` | The first of `/usr/bin/pdftoppm`, `/opt/homebrew/bin/pdftoppm`, `/usr/local/bin/pdftoppm` | Path to poppler's pdftoppm, which draws template previews. `none` disables previews |
 | `RUSTICDOC_FONTS_DIR` | `/fonts` | Mounted fonts, which LibreOffice picks up |
 | `RUSTICDOC_FONT_RULES_DIR` | Unset, and `/font-rules` in the image | fontconfig rules naming what stands in for fonts the service lacks. Both engines and validation follow them, and a change counts at reload. See [stand-ins](/docs/guides/fonts/#map-a-font-to-a-stand-in) |
+| `RUSTICDOC_MISSING_FONT_ADVICE` | Unset | The sentence that ends validation's warning about a font the service lacks. Unset, it says to upload the font to `/v1/fonts` or mount it, naming `/v1/fonts` only when `RUSTICDOC_STORE` is set. `none` leaves the advice out. Set it when callers reach rusticdoc through a service of your own, which takes fonts another way or not at all. See [find fonts a template needs](/docs/guides/fonts/#find-fonts-a-template-needs) |
 | `RUSTICDOC_ASSETS_DIR` | `/assets` | Mounted images and stylesheets that templates and HTML pages name. It need not exist, and changes in it need no reload. See [assets](/docs/guides/assets/) |
 | `RUSTICDOC_MAX_ASSET_LIBRARY_SPACE` | `512MB` | Maximum disk the [asset libraries](/docs/guides/assets/#send-a-library) sent with requests take in the temp directory, the ones kept for `assetLibraryHash` included |
 

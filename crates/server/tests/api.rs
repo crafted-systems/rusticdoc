@@ -2423,6 +2423,68 @@ async fn validation_reports_fonts_the_service_lacks() {
     assert_eq!(substitute["metric_compatible"], false);
 }
 
+/// The warning validation gives for a DOCX set in a font no service has.
+async fn missing_font_warning(config: Config) -> String {
+    let template = docx_in("Nonexistent Grotesque 9");
+    let mut body = format!(
+        "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"template\"; filename=\"letter.docx\"\r\n\r\n"
+    )
+    .into_bytes();
+    body.extend_from_slice(&template);
+    body.extend_from_slice(
+        format!("\r\n--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"data\"\r\n\r\n{{\"name\":\"Ada\"}}\r\n--{BOUNDARY}--\r\n").as_bytes(),
+    );
+    let req = Request::post("/v1/templates/validate")
+        .header(
+            header::CONTENT_TYPE,
+            format!("multipart/form-data; boundary={BOUNDARY}"),
+        )
+        .body(Body::from(body))
+        .unwrap();
+    let res = app(AppState::new(config)).oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let report: serde_json::Value = serde_json::from_str(&text(res).await).unwrap();
+    report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["severity"] == "warning")
+        .and_then(|d| d["message"].as_str())
+        .unwrap_or_else(|| panic!("a warning: {report}"))
+        .to_string()
+}
+
+#[tokio::test]
+async fn the_missing_font_warning_gives_the_advice_the_operator_chose() {
+    let unset = missing_font_warning(config()).await;
+    assert!(
+        unset.ends_with("line and page breaks. Mount it in the fonts directory"),
+        "without a store /v1/fonts answers 501, so it isn't named: {unset}"
+    );
+    let none = missing_font_warning(Config {
+        font_advice: Some("none".into()),
+        ..config()
+    })
+    .await;
+    assert!(
+        none.ends_with("which can move line and page breaks"),
+        "{none}"
+    );
+    assert!(
+        !none.contains("/v1/fonts") && !none.contains("directory"),
+        "{none}"
+    );
+    let own = missing_font_warning(Config {
+        font_advice: Some("Add it on the Fonts screen".into()),
+        ..config()
+    })
+    .await;
+    assert!(
+        own.ends_with("line and page breaks. Add it on the Fonts screen"),
+        "{own}"
+    );
+}
+
 #[tokio::test]
 async fn the_api_description_covers_json_bodies_aliases_variables_previews_and_jobs() {
     let res = app(AppState::new(config()))
