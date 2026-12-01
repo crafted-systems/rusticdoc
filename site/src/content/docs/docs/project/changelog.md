@@ -9,6 +9,11 @@ sidebar:
 
 rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. A new minor number, like 0.2.0, may change behaviour you rely on, and its entry here says what changed. A new patch number, like 0.1.1, fixes faults and may add features, without changing what works. Pin the exact version, and read the entry before you move to a new minor one.
 
+## Unreleased
+
+- `RUSTICDOC_MISSING_FONT_ADVICE` sets the sentence that ends validation's warning about a font the service lacks, or `none` leaves it out. A service that puts rusticdoc behind its own API can stop sending callers to `/v1/fonts` and a fonts directory they can't reach.
+- Without `RUSTICDOC_STORE`, that warning no longer names `/v1/fonts`, which answers 501 then. It ends "Mount it in the fonts directory".
+
 ## 0.4.0
 
 Released on 30 November 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.4.0`, for amd64 and arm64.
