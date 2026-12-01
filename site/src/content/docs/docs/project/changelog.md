@@ -11,6 +11,15 @@ rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. 
 
 ## Unreleased
 
+A setting with a value the service can't parse now stops it from starting, where before the default stayed in place without a word. This changes what starts:
+
+- A number, size or duration that doesn't parse, like `RUSTICDOC_RENDER_MEMORY=2g` or `RUSTICDOC_API_TIMEOUT=1m30s`, stops the service. The message names the variable, the value and the form it expects.
+- Booleans accept `1`, `true`, `yes` or `on`, and `0`, `false`, `no` or `off`, in any case. `RUSTICDOC_DOWNLOAD_FROM_DISABLED=TRUE` now turns `downloadFrom` off, where it left it on. Any other value, like `y` or `enabled`, stops the service.
+
+Check your settings against the [configuration reference](/docs/reference/configuration/#how-values-are-read) before you upgrade.
+
+Also:
+
 - `RUSTICDOC_MISSING_FONT_ADVICE` sets the sentence that ends validation's warning about a font the service lacks, or `none` leaves it out. A service that puts rusticdoc behind its own API can stop sending callers to `/v1/fonts` and a fonts directory they can't reach.
 - Without `RUSTICDOC_STORE`, that warning no longer names `/v1/fonts`, which answers 501 then. It ends "Mount it in the fonts directory".
 

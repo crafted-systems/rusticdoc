@@ -11,19 +11,21 @@ The service is configured through environment variables, and all of them are opt
 |---|---|---|
 | Size | `512KB`, `64MB`, `1GB` or a bare number of bytes. Case doesn't matter, and each unit is a multiple of 1024 | `2g`, `1.5GB`, `2GiB` |
 | Duration | `500ms`, `30s`, `2m`, `1h`, or a number of seconds like `1.5` | `1m30s` |
-| Boolean | `1`, `true` or `yes` turns it on. Anything else is off, including `TRUE` | |
+| Boolean | `1`, `true`, `yes` or `on` turns it on, and `0`, `false`, `no` or `off` turns it off. Case doesn't matter | `y`, `enabled`, `2` |
 | List | Comma-separated, with spaces trimmed | |
 
 An empty variable counts as unset.
 
-A bad value doesn't always stop the service. These do stop it from starting, with a message that names the problem:
+These stop the service from starting, with a message that names the problem:
 
-- A bad value in `RUSTICDOC_STORE`, `RUSTICDOC_API_KEY`, `RUSTICDOC_JOB_TTL`, `RUSTICDOC_RENDER_MODE`, `RUSTICDOC_MAX_TEMPLATE_BYTES`, `RUSTICDOC_MAX_TEMPLATES`, `RUSTICDOC_MAX_TEMPLATE_STORAGE`, `RUSTICDOC_MAX_JOB_STORAGE`, `RUSTICDOC_MAX_STORED_FONTS`, `RUSTICDOC_MAX_FONT_STORAGE`, `RUSTICDOC_MAX_STORED_ASSETS`, `RUSTICDOC_MAX_ASSET_STORAGE`, `RUSTICDOC_MAX_ASSET_LIBRARY_SPACE` or `RUSTICDOC_STORE_SYNC_INTERVAL`.
+- A number, size, duration or boolean the service can't parse. The message names the variable, the value and what it expects, like `RUSTICDOC_RENDER_MEMORY=2g: expected bytes or a size like 2GB`.
+- A bad value in `RUSTICDOC_STORE`, `RUSTICDOC_API_KEY` or `RUSTICDOC_RENDER_MODE`.
+- `0` in `RUSTICDOC_JOB_TTL`, `RUSTICDOC_STORE_SYNC_INTERVAL`, `RUSTICDOC_MAX_TEMPLATE_BYTES`, `RUSTICDOC_MAX_TEMPLATES`, `RUSTICDOC_MAX_TEMPLATE_STORAGE`, `RUSTICDOC_MAX_JOB_STORAGE`, `RUSTICDOC_MAX_STORED_FONTS`, `RUSTICDOC_MAX_FONT_STORAGE`, `RUSTICDOC_MAX_STORED_ASSETS`, `RUSTICDOC_MAX_ASSET_STORAGE` or `RUSTICDOC_MAX_ASSET_LIBRARY_SPACE`.
 - A [removed setting](#removed-settings).
 - A `RUSTICDOC_PDF_ENGINES_*` list that names an unknown engine.
 - An invalid regular expression in an allow or deny list.
 
-Any other number, size or duration that the service can't parse is ignored without a warning, and the default stays in place. `RUSTICDOC_RENDER_MEMORY=2g`, for example, leaves the limit at 1 GiB.
+Three settings don't follow this yet. `RUSTICDOC_LIBREOFFICE_MAX_JOBS` ignores a value it can't parse and keeps the default, and `RUSTICDOC_SIGNING_TSA_ALLOW_HTTP` and `RUSTICDOC_SIGNING_OUTBOUND_ALLOW_PRIVATE` are on only for `1`, `true` or `yes`, and off for anything else.
 
 The image sets `RUSTICDOC_LIBREOFFICE_BIN`, `RUSTICDOC_QPDF_BIN`, `RUSTICDOC_PDFCPU_BIN`, `RUSTICDOC_FONTS_DIR`, `RUSTICDOC_FONT_RULES_DIR`, `RUSTICDOC_ASSETS_DIR` and `RUSTICDOC_LOG_FORMAT` for you, along with `TZ=UTC`, `LANG=C.UTF-8` and `LC_ALL=C.UTF-8`.
 

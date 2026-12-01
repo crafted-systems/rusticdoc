@@ -351,7 +351,6 @@ impl Config {
     pub fn from_vars(vars: &dyn Fn(&str) -> Option<String>) -> Self {
         let mut c = Self::default();
         let get = |k: &str| vars(&format!("RUSTICDOC_{k}")).filter(|v| !v.is_empty());
-        let on = |k: &str| get(k).map(|v| matches!(v.as_str(), "1" | "true" | "yes"));
         let list = |k: &str| -> Vec<String> {
             get(k)
                 .map(|v| {
@@ -369,16 +368,16 @@ impl Config {
         if let Some(v) = get("ROOT_PATH") {
             c.root_path = normalise_root(&v);
         }
-        if let Some(v) = get("API_TIMEOUT").and_then(|v| parse_duration(&v)) {
+        if let Some(v) = duration(&get, &mut c.problems, "API_TIMEOUT") {
             c.api_timeout = v;
         }
-        if let Some(v) = get("BODY_LIMIT").and_then(|v| parse_bytes(&v)) {
+        if let Some(v) = size(&get, &mut c.problems, "BODY_LIMIT") {
             c.body_limit = v;
         }
-        if let Some(v) = get("MAX_INFLIGHT_BYTES").and_then(|v| parse_bytes(&v)) {
+        if let Some(v) = size(&get, &mut c.problems, "MAX_INFLIGHT_BYTES") {
             c.max_inflight_bytes = v;
         }
-        if let Some(v) = get("WORKERS").and_then(|v| v.parse().ok()) {
+        if let Some(v) = number(&get, &mut c.problems, "WORKERS") {
             c.workers = v;
         }
         if let Some(v) = get("LIBREOFFICE_BIN") {
@@ -419,91 +418,41 @@ impl Config {
             c.assets_dir = PathBuf::from(v);
         }
         c.store = get("STORE");
-        if let Some(v) = get("MAX_TEMPLATE_BYTES") {
-            match parse_bytes(&v) {
-                Some(n) if n > 0 => c.max_template_bytes = n,
-                _ => c
-                    .problems
-                    .push(format!("RUSTICDOC_MAX_TEMPLATE_BYTES: bad size '{v}'")),
-            }
+        if let Some(v) = positive_size(&get, &mut c.problems, "MAX_TEMPLATE_BYTES") {
+            c.max_template_bytes = v;
         }
-        if let Some(v) = get("MAX_TEMPLATES") {
-            match v.parse::<usize>() {
-                Ok(n) if n > 0 => c.max_templates = n,
-                _ => c
-                    .problems
-                    .push(format!("RUSTICDOC_MAX_TEMPLATES: bad count '{v}'")),
-            }
+        if let Some(v) = positive_number(&get, &mut c.problems, "MAX_TEMPLATES") {
+            c.max_templates = v;
         }
-        if let Some(v) = get("MAX_TEMPLATE_STORAGE") {
-            match parse_bytes(&v) {
-                Some(n) if n > 0 => c.max_template_storage = n as u64,
-                _ => c
-                    .problems
-                    .push(format!("RUSTICDOC_MAX_TEMPLATE_STORAGE: bad size '{v}'")),
-            }
+        if let Some(v) = positive_size(&get, &mut c.problems, "MAX_TEMPLATE_STORAGE") {
+            c.max_template_storage = v as u64;
         }
-        if let Some(v) = get("MAX_JOB_STORAGE") {
-            match parse_bytes(&v) {
-                Some(n) if n > 0 => c.max_job_storage = n as u64,
-                _ => c
-                    .problems
-                    .push(format!("RUSTICDOC_MAX_JOB_STORAGE: bad size '{v}'")),
-            }
+        if let Some(v) = positive_size(&get, &mut c.problems, "MAX_JOB_STORAGE") {
+            c.max_job_storage = v as u64;
         }
-        if let Some(v) = get("MAX_STORED_FONTS") {
-            match v.parse::<usize>() {
-                Ok(n) if n > 0 => c.max_stored_fonts = n,
-                _ => c
-                    .problems
-                    .push(format!("RUSTICDOC_MAX_STORED_FONTS: bad count '{v}'")),
-            }
+        if let Some(v) = positive_number(&get, &mut c.problems, "MAX_STORED_FONTS") {
+            c.max_stored_fonts = v;
         }
-        if let Some(v) = get("MAX_FONT_STORAGE") {
-            match parse_bytes(&v) {
-                Some(n) if n > 0 => c.max_font_storage = n as u64,
-                _ => c
-                    .problems
-                    .push(format!("RUSTICDOC_MAX_FONT_STORAGE: bad size '{v}'")),
-            }
+        if let Some(v) = positive_size(&get, &mut c.problems, "MAX_FONT_STORAGE") {
+            c.max_font_storage = v as u64;
         }
         if let Some(v) = get("FONT_CACHE_DIR") {
             c.font_cache_dir = PathBuf::from(v);
         }
-        if let Some(v) = get("MAX_STORED_ASSETS") {
-            match v.parse::<usize>() {
-                Ok(n) if n > 0 => c.max_stored_assets = n,
-                _ => c
-                    .problems
-                    .push(format!("RUSTICDOC_MAX_STORED_ASSETS: bad count '{v}'")),
-            }
+        if let Some(v) = positive_number(&get, &mut c.problems, "MAX_STORED_ASSETS") {
+            c.max_stored_assets = v;
         }
-        if let Some(v) = get("MAX_ASSET_STORAGE") {
-            match parse_bytes(&v) {
-                Some(n) if n > 0 => c.max_asset_storage = n as u64,
-                _ => c
-                    .problems
-                    .push(format!("RUSTICDOC_MAX_ASSET_STORAGE: bad size '{v}'")),
-            }
+        if let Some(v) = positive_size(&get, &mut c.problems, "MAX_ASSET_STORAGE") {
+            c.max_asset_storage = v as u64;
         }
-        if let Some(v) = get("MAX_ASSET_LIBRARY_SPACE") {
-            match parse_bytes(&v) {
-                Some(n) if n > 0 => c.max_asset_library_space = n as u64,
-                _ => c
-                    .problems
-                    .push(format!("RUSTICDOC_MAX_ASSET_LIBRARY_SPACE: bad size '{v}'")),
-            }
+        if let Some(v) = positive_size(&get, &mut c.problems, "MAX_ASSET_LIBRARY_SPACE") {
+            c.max_asset_library_space = v as u64;
         }
         if let Some(v) = get("ASSET_CACHE_DIR") {
             c.asset_cache_dir = PathBuf::from(v);
         }
-        if let Some(v) = get("STORE_SYNC_INTERVAL") {
-            match parse_duration(&v) {
-                Some(d) if !d.is_zero() => c.store_sync_interval = d,
-                _ => c
-                    .problems
-                    .push(format!("RUSTICDOC_STORE_SYNC_INTERVAL: bad duration '{v}'")),
-            }
+        if let Some(v) = positive_duration(&get, &mut c.problems, "STORE_SYNC_INTERVAL") {
+            c.store_sync_interval = v;
         }
         // Left empty is left unset, as compose passes it; a value with no key
         // in it is a mistake that would leave the service open. A list is the
@@ -520,13 +469,8 @@ impl Config {
                 c.api_key = Some(key.to_string());
             }
         }
-        if let Some(v) = get("JOB_TTL") {
-            match parse_duration(&v) {
-                Some(d) if !d.is_zero() => c.job_ttl = d,
-                _ => c
-                    .problems
-                    .push(format!("RUSTICDOC_JOB_TTL: bad duration '{v}'")),
-            }
+        if let Some(v) = positive_duration(&get, &mut c.problems, "JOB_TTL") {
+            c.job_ttl = v;
         }
         c.webhook_secret = get("WEBHOOK_SECRET");
         match (get("SIGNING_KEY"), get("SIGNING_CERT")) {
@@ -542,50 +486,50 @@ impl Config {
                 .push("RUSTICDOC_SIGNING_KEY and RUSTICDOC_SIGNING_CERT go together".into()),
         }
         c.signing = crate::pdfops::sign::Settings::from_vars(vars, &mut c.problems);
-        if let Some(v) = get("WEBHOOK_ALLOW_PRIVATE") {
-            c.webhook_allow_private = matches!(v.as_str(), "1" | "true" | "yes");
+        if let Some(v) = flag(&get, &mut c.problems, "WEBHOOK_ALLOW_PRIVATE") {
+            c.webhook_allow_private = v;
         }
-        if let Some(v) = get("WEBHOOK_ATTEMPTS").and_then(|v| v.parse().ok()) {
+        if let Some(v) = number(&get, &mut c.problems, "WEBHOOK_ATTEMPTS") {
             c.webhook_attempts = v;
         }
-        if let Some(v) = get("HEADER_TIMEOUT").and_then(|v| parse_duration(&v)) {
+        if let Some(v) = duration(&get, &mut c.problems, "HEADER_TIMEOUT") {
             c.header_timeout = v;
         }
-        if let Some(v) = get("MAX_CONNECTIONS").and_then(|v| v.parse().ok()) {
+        if let Some(v) = number(&get, &mut c.problems, "MAX_CONNECTIONS") {
             c.max_connections = v;
         }
-        if let Some(v) = get("MAX_CONNECTIONS_PER_PEER").and_then(|v| v.parse().ok()) {
+        if let Some(v) = number(&get, &mut c.problems, "MAX_CONNECTIONS_PER_PEER") {
             c.max_connections_per_peer = v;
         }
-        if let Some(v) = get("STALL_TIMEOUT").and_then(|v| parse_duration(&v)) {
+        if let Some(v) = duration(&get, &mut c.problems, "STALL_TIMEOUT") {
             c.stall_timeout = v;
         }
-        if let Some(v) = get("RESPONSE_WRITE_TIMEOUT").and_then(|v| parse_duration(&v)) {
+        if let Some(v) = duration(&get, &mut c.problems, "RESPONSE_WRITE_TIMEOUT") {
             c.response_write_timeout = v;
         }
         c.outbound_proxy = get("OUTBOUND_PROXY");
-        if let Some(v) = get("METRICS_PUBLIC") {
-            c.metrics_public = matches!(v.as_str(), "1" | "true" | "yes");
+        if let Some(v) = flag(&get, &mut c.problems, "METRICS_PUBLIC") {
+            c.metrics_public = v;
         }
-        if let Some(v) = get("ENABLE_DOCS") {
-            c.enable_docs = matches!(v.as_str(), "1" | "true" | "yes");
+        if let Some(v) = flag(&get, &mut c.problems, "ENABLE_DOCS") {
+            c.enable_docs = v;
         }
-        if let Some(v) = get("DOWNLOAD_FROM_DISABLED") {
-            c.download_from_disabled = matches!(v.as_str(), "1" | "true" | "yes");
+        if let Some(v) = flag(&get, &mut c.problems, "DOWNLOAD_FROM_DISABLED") {
+            c.download_from_disabled = v;
         }
-        if let Some(v) = get("DOWNLOAD_FROM_MAX_ENTRIES").and_then(|v| v.parse().ok()) {
+        if let Some(v) = number(&get, &mut c.problems, "DOWNLOAD_FROM_MAX_ENTRIES") {
             c.download_from_max_entries = v;
         }
-        if let Some(v) = get("DOWNLOAD_FROM_ALLOW_PRIVATE") {
-            c.download_from_allow_private = matches!(v.as_str(), "1" | "true" | "yes");
+        if let Some(v) = flag(&get, &mut c.problems, "DOWNLOAD_FROM_ALLOW_PRIVATE") {
+            c.download_from_allow_private = v;
         }
-        if let Some(v) = get("BATCH_LIMIT").and_then(|v| v.parse().ok()) {
+        if let Some(v) = number(&get, &mut c.problems, "BATCH_LIMIT") {
             c.batch_limit = v;
         }
-        if let Some(v) = get("MAX_RENDER_BYTES").and_then(|v| parse_bytes(&v)) {
+        if let Some(v) = size(&get, &mut c.problems, "MAX_RENDER_BYTES") {
             c.max_render_bytes = v;
         }
-        if let Some(v) = get("LIBREOFFICE_MAX_DISK").and_then(|v| parse_bytes(&v)) {
+        if let Some(v) = size(&get, &mut c.problems, "LIBREOFFICE_MAX_DISK") {
             c.libreoffice_max_disk = v as u64;
         }
         if let Some(v) = get("RENDER_MODE") {
@@ -604,22 +548,22 @@ impl Config {
         if let Some(v) = get("RENDER_WORKER_BIN") {
             c.render_worker_bin = Some(PathBuf::from(v));
         }
-        if let Some(v) = get("RENDER_MEMORY").and_then(|v| parse_bytes(&v)) {
+        if let Some(v) = size(&get, &mut c.problems, "RENDER_MEMORY") {
             c.render_memory = v as u64;
         }
-        if let Some(v) = get("ENGINE_MEMORY").and_then(|v| parse_bytes(&v)) {
+        if let Some(v) = size(&get, &mut c.problems, "ENGINE_MEMORY") {
             c.engine_memory = v as u64;
         }
-        if let Some(v) = get("RENDER_WORKERS").and_then(|v| v.parse().ok()) {
+        if let Some(v) = number(&get, &mut c.problems, "RENDER_WORKERS") {
             c.render_workers = v;
         }
-        if let Some(v) = get("MAX_ASYNC_JOBS").and_then(|v| v.parse().ok()) {
+        if let Some(v) = number(&get, &mut c.problems, "MAX_ASYNC_JOBS") {
             c.max_async_jobs = v;
         }
-        if let Some(v) = get("BATCH_TIMEOUT").and_then(|v| parse_duration(&v)) {
+        if let Some(v) = duration(&get, &mut c.problems, "BATCH_TIMEOUT") {
             c.batch_timeout = v;
         }
-        if let Some(v) = get("MAX_FORM_PARTS").and_then(|v| v.parse().ok()) {
+        if let Some(v) = number(&get, &mut c.problems, "MAX_FORM_PARTS") {
             c.max_form_parts = v;
         }
         if let Some(v) = get("CORS_ORIGINS") {
@@ -635,16 +579,16 @@ impl Config {
         if let Some(v) = get("LOG_LEVEL") {
             c.log_level = v;
         }
-        if let Some(v) = on("CONVERT_DISABLED") {
+        if let Some(v) = flag(&get, &mut c.problems, "CONVERT_DISABLED") {
             c.convert_disabled = v;
         }
-        if let Some(v) = on("PDF_DISABLED") {
+        if let Some(v) = flag(&get, &mut c.problems, "PDF_DISABLED") {
             c.pdf_disabled = v;
         }
-        if let Some(v) = on("WEBHOOK_DISABLED") {
+        if let Some(v) = flag(&get, &mut c.problems, "WEBHOOK_DISABLED") {
             c.webhook_disabled = v;
         }
-        if let Some(v) = on("LIBREOFFICE_SANDBOX_DISABLED") {
+        if let Some(v) = flag(&get, &mut c.problems, "LIBREOFFICE_SANDBOX_DISABLED") {
             c.libreoffice_sandbox_disabled = v;
         }
         // Ignored, one of these would change what the service does without a
@@ -823,17 +767,21 @@ pub fn parse_duration(s: &str) -> Option<Duration> {
             .trim()
             .parse::<u64>()
             .ok()
-            .map(|m| Duration::from_secs(m * 60));
+            .and_then(|m| m.checked_mul(60))
+            .map(Duration::from_secs);
     }
     if let Some(h) = s.strip_suffix('h') {
         return h
             .trim()
             .parse::<u64>()
             .ok()
-            .map(|h| Duration::from_secs(h * 3600));
+            .and_then(|h| h.checked_mul(3600))
+            .map(Duration::from_secs);
     }
     let secs = s.strip_suffix('s').unwrap_or(s);
-    secs.trim().parse::<f64>().ok().map(Duration::from_secs_f64)
+    // `try_`: a negative, infinite or NaN number of seconds is no duration.
+    let secs = secs.trim().parse::<f64>().ok()?;
+    Duration::try_from_secs_f64(secs).ok()
 }
 
 /// Parses `64MB`, `512KB`, `1GB` or a bare number of bytes.
@@ -848,7 +796,85 @@ pub fn parse_bytes(s: &str) -> Option<usize> {
     } else {
         (s.as_str(), 1)
     };
-    num.trim().parse::<usize>().ok().map(|n| n * mult)
+    num.trim().parse::<usize>().ok()?.checked_mul(mult)
+}
+
+/// Parses `1`, `true`, `yes` or `on` as true and `0`, `false`, `no` or `off`
+/// as false, in any case.
+pub fn parse_flag(s: &str) -> Option<bool> {
+    match s.trim().to_ascii_lowercase().as_str() {
+        "1" | "true" | "yes" | "on" => Some(true),
+        "0" | "false" | "no" | "off" => Some(false),
+        _ => None,
+    }
+}
+
+/// How `get` reads one setting: the variable's name without its prefix.
+type Get<'a> = dyn Fn(&str) -> Option<String> + 'a;
+
+/// `RUSTICDOC_{key}` parsed, or `None` when it is unset. A value that does
+/// not parse is no reason to fall back on the default, which may be the
+/// opposite of what the operator meant: it goes to `problems`, for
+/// [`Config::check`] to refuse, naming the variable, the value and `expected`.
+fn read<T>(
+    get: &Get,
+    problems: &mut Vec<String>,
+    key: &str,
+    expected: &str,
+    parse: impl FnOnce(&str) -> Option<T>,
+) -> Option<T> {
+    let v = get(key)?;
+    let parsed = parse(v.trim());
+    if parsed.is_none() {
+        problems.push(format!("RUSTICDOC_{key}={v}: expected {expected}"));
+    }
+    parsed
+}
+
+fn number<T: std::str::FromStr>(get: &Get, problems: &mut Vec<String>, key: &str) -> Option<T> {
+    read(get, problems, key, "a whole number", |v| v.parse().ok())
+}
+
+fn positive_number(get: &Get, problems: &mut Vec<String>, key: &str) -> Option<usize> {
+    read(get, problems, key, "a whole number above 0", |v| {
+        v.parse().ok().filter(|n| *n > 0)
+    })
+}
+
+fn size(get: &Get, problems: &mut Vec<String>, key: &str) -> Option<usize> {
+    read(get, problems, key, "bytes or a size like 2GB", parse_bytes)
+}
+
+fn positive_size(get: &Get, problems: &mut Vec<String>, key: &str) -> Option<usize> {
+    read(get, problems, key, "a size above 0, like 2GB", |v| {
+        parse_bytes(v).filter(|n| *n > 0)
+    })
+}
+
+fn duration(get: &Get, problems: &mut Vec<String>, key: &str) -> Option<Duration> {
+    read(
+        get,
+        problems,
+        key,
+        "seconds or a duration like 30s, 500ms, 2m or 1h",
+        parse_duration,
+    )
+}
+
+fn positive_duration(get: &Get, problems: &mut Vec<String>, key: &str) -> Option<Duration> {
+    read(get, problems, key, "a duration above 0, like 30s", |v| {
+        parse_duration(v).filter(|d| !d.is_zero())
+    })
+}
+
+fn flag(get: &Get, problems: &mut Vec<String>, key: &str) -> Option<bool> {
+    read(
+        get,
+        problems,
+        key,
+        "1, true, yes or on, or 0, false, no or off",
+        parse_flag,
+    )
 }
 
 #[cfg(test)]
@@ -980,8 +1006,136 @@ mod tests {
             ("RUSTICDOC_WEBHOOK_DISABLED", "yes"),
         ]);
         assert!(c.convert_disabled && c.pdf_disabled && c.webhook_disabled);
-        let c = from(&[("RUSTICDOC_CONVERT_DISABLED", "TRUE")]);
-        assert!(!c.convert_disabled);
+        // In any case, and `on` too: a switch the operator turned off is off.
+        let c = from(&[
+            ("RUSTICDOC_CONVERT_DISABLED", "TRUE"),
+            ("RUSTICDOC_DOWNLOAD_FROM_DISABLED", "On"),
+            ("RUSTICDOC_WEBHOOK_DISABLED", " Yes "),
+        ]);
+        assert!(c.check().is_ok(), "{:?}", c.check());
+        assert!(c.convert_disabled && c.download_from_disabled && c.webhook_disabled);
+        let c = from(&[
+            ("RUSTICDOC_PDF_DISABLED", "0"),
+            ("RUSTICDOC_ENABLE_DOCS", "FALSE"),
+            ("RUSTICDOC_METRICS_PUBLIC", "off"),
+            ("RUSTICDOC_WEBHOOK_ALLOW_PRIVATE", "No"),
+        ]);
+        assert!(c.check().is_ok(), "{:?}", c.check());
+        assert!(!c.pdf_disabled && !c.enable_docs && !c.metrics_public);
+        assert!(!c.webhook_allow_private);
+    }
+
+    #[test]
+    fn a_boolean_that_is_neither_stops_the_service() {
+        for name in [
+            "RUSTICDOC_CONVERT_DISABLED",
+            "RUSTICDOC_PDF_DISABLED",
+            "RUSTICDOC_WEBHOOK_DISABLED",
+            "RUSTICDOC_LIBREOFFICE_SANDBOX_DISABLED",
+            "RUSTICDOC_WEBHOOK_ALLOW_PRIVATE",
+            "RUSTICDOC_METRICS_PUBLIC",
+            "RUSTICDOC_ENABLE_DOCS",
+            "RUSTICDOC_DOWNLOAD_FROM_DISABLED",
+            "RUSTICDOC_DOWNLOAD_FROM_ALLOW_PRIVATE",
+        ] {
+            for bad in ["y", "enabled", "2", "truee"] {
+                let err = from(&[(name, bad)]).check().unwrap_err();
+                assert_eq!(
+                    err,
+                    format!("{name}={bad}: expected 1, true, yes or on, or 0, false, no or off")
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_number_size_or_duration_that_does_not_parse_stops_the_service() {
+        for (name, bad, expected) in [
+            ("RUSTICDOC_WORKERS", "two", "a whole number"),
+            ("RUSTICDOC_MAX_CONNECTIONS", "-1", "a whole number"),
+            (
+                "RUSTICDOC_MAX_CONNECTIONS_PER_PEER",
+                "1.5",
+                "a whole number",
+            ),
+            ("RUSTICDOC_BATCH_LIMIT", "100 items", "a whole number"),
+            ("RUSTICDOC_RENDER_WORKERS", "lots", "a whole number"),
+            ("RUSTICDOC_MAX_ASYNC_JOBS", "8x", "a whole number"),
+            ("RUSTICDOC_MAX_FORM_PARTS", "many", "a whole number"),
+            (
+                "RUSTICDOC_WEBHOOK_ATTEMPTS",
+                "99999999999",
+                "a whole number",
+            ),
+            (
+                "RUSTICDOC_DOWNLOAD_FROM_MAX_ENTRIES",
+                "ten",
+                "a whole number",
+            ),
+            ("RUSTICDOC_RENDER_MEMORY", "2g", "bytes or a size like 2GB"),
+            (
+                "RUSTICDOC_ENGINE_MEMORY",
+                "lots",
+                "bytes or a size like 2GB",
+            ),
+            (
+                "RUSTICDOC_BODY_LIMIT",
+                "64 megs",
+                "bytes or a size like 2GB",
+            ),
+            (
+                "RUSTICDOC_MAX_INFLIGHT_BYTES",
+                "2TB",
+                "bytes or a size like 2GB",
+            ),
+            (
+                "RUSTICDOC_MAX_RENDER_BYTES",
+                "1.5MB",
+                "bytes or a size like 2GB",
+            ),
+            (
+                "RUSTICDOC_LIBREOFFICE_MAX_DISK",
+                "big",
+                "bytes or a size like 2GB",
+            ),
+            (
+                "RUSTICDOC_MAX_TEMPLATE_BYTES",
+                "0",
+                "a size above 0, like 2GB",
+            ),
+            ("RUSTICDOC_MAX_TEMPLATES", "0", "a whole number above 0"),
+            ("RUSTICDOC_JOB_TTL", "0s", "a duration above 0, like 30s"),
+        ] {
+            let err = from(&[(name, bad)]).check().unwrap_err();
+            assert_eq!(err, format!("{name}={bad}: expected {expected}"));
+        }
+        for name in [
+            "RUSTICDOC_API_TIMEOUT",
+            "RUSTICDOC_HEADER_TIMEOUT",
+            "RUSTICDOC_STALL_TIMEOUT",
+            "RUSTICDOC_RESPONSE_WRITE_TIMEOUT",
+            "RUSTICDOC_BATCH_TIMEOUT",
+        ] {
+            for bad in ["soon", "30 secs", "-1", "inf", "1d"] {
+                let err = from(&[(name, bad)]).check().unwrap_err();
+                assert_eq!(
+                    err,
+                    format!(
+                        "{name}={bad}: expected seconds or a duration like 30s, 500ms, 2m or 1h"
+                    )
+                );
+            }
+        }
+        // Good values still read, with space around them allowed.
+        let c = from(&[
+            ("RUSTICDOC_WORKERS", " 3 "),
+            ("RUSTICDOC_RENDER_MEMORY", "2GB"),
+            ("RUSTICDOC_API_TIMEOUT", "1m"),
+        ]);
+        assert!(c.check().is_ok(), "{:?}", c.check());
+        assert_eq!(c.workers, 3);
+        assert_eq!(c.render_memory, 2 * 1024 * 1024 * 1024);
+        assert_eq!(c.api_timeout, Duration::from_secs(60));
     }
 
     #[test]
@@ -991,6 +1145,10 @@ mod tests {
         assert_eq!(parse_duration("2m"), Some(Duration::from_secs(120)));
         assert_eq!(parse_duration("1.5"), Some(Duration::from_secs_f64(1.5)));
         assert_eq!(parse_duration("soon"), None);
+        // No panic on what `Duration` cannot hold.
+        assert_eq!(parse_duration("-1"), None);
+        assert_eq!(parse_duration("NaN"), None);
+        assert_eq!(parse_duration("18446744073709551615h"), None);
     }
 
     #[test]
@@ -1000,10 +1158,11 @@ mod tests {
             from(&[("RUSTICDOC_ENGINE_MEMORY", "256MB")]).engine_memory,
             256 * 1024 * 1024
         );
-        // An unparseable size leaves the default in place.
-        assert_eq!(
-            from(&[("RUSTICDOC_ENGINE_MEMORY", "lots")]).engine_memory,
-            0
+        // An unparseable size stops the service rather than leave it uncapped.
+        assert!(
+            from(&[("RUSTICDOC_ENGINE_MEMORY", "lots")])
+                .check()
+                .is_err()
         );
     }
 
@@ -1144,5 +1303,19 @@ mod tests {
         assert_eq!(parse_bytes("512kb"), Some(512 * 1024));
         assert_eq!(parse_bytes("1000"), Some(1000));
         assert_eq!(parse_bytes("lots"), None);
+        assert_eq!(parse_bytes(&format!("{}GB", usize::MAX)), None);
+    }
+
+    #[test]
+    fn flags() {
+        for on in ["1", "true", "TRUE", "Yes", "on", "ON"] {
+            assert_eq!(parse_flag(on), Some(true), "{on}");
+        }
+        for off in ["0", "false", "False", "NO", "off", "Off"] {
+            assert_eq!(parse_flag(off), Some(false), "{off}");
+        }
+        for neither in ["", "y", "n", "2", "enable", "disabled"] {
+            assert_eq!(parse_flag(neither), None, "{neither}");
+        }
     }
 }

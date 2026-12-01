@@ -114,7 +114,7 @@ If you have to run smaller, lower the ceilings together so that the limit still 
 | `RUSTICDOC_WORKERS=1` | One conversion at a time |
 | `RUSTICDOC_MAX_INFLIGHT_BYTES=512MB` | Less room for request bodies, so uploads wait sooner |
 
-Write sizes as `512MB` or `1GB`. For these settings, a value the service can't parse, like `2g` or `1.5GB`, is ignored without a warning and the default stays in place. See the [configuration reference](/docs/reference/configuration/).
+Write sizes as `512MB` or `1GB`. A value the service can't parse, like `2g` or `1.5GB`, stops it from starting. See the [configuration reference](/docs/reference/configuration/#how-values-are-read).
 
 Then test with your largest documents and your busiest hour before you rely on it.
 
