@@ -215,6 +215,8 @@ curl -F template=@letter.docx \
 
 `missing_fonts` lists the fonts whose text can move: those on a fallback or on one of the image's same-style stand-ins. A font with a same-width stand-in, like Calibri, isn't in it, and neither is one you [mapped yourself](#map-a-font-to-a-stand-in). Each missing font also gets a warning that names what draws it. The rules are the same files a conversion uses, so the report agrees with the PDF. To keep the line breaks, upload or mount the font.
 
+The warning ends by saying where to add the font: `/v1/fonts` or the fonts directory when the service has a store, and the fonts directory alone when it doesn't. If callers reach rusticdoc through a service of your own, they can reach neither, so set `RUSTICDOC_MISSING_FONT_ADVICE` to a sentence of your own, like `Add it on the Fonts screen`, or to `none` to end the warning at what moves.
+
 Validation reads the fonts named by the document's text, styles and theme. A font used only in an embedded object or a chart isn't checked.
 
 ## Check what a document used
