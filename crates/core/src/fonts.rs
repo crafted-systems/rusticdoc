@@ -200,22 +200,42 @@ fn has_font_extension(name: &str) -> bool {
     [".ttf", ".otf", ".ttc"].iter().any(|e| lower.ends_with(e))
 }
 
-/// Reads an upload: one font file, or a ZIP of them. A file named as a font that
-/// is not one fails the upload, so a broken package is noticed; anything else in
-/// a ZIP, such as a licence, is reported as skipped. Names in the archive are used
-/// only as labels, never as paths, and sizes are counted as bytes come out rather
-/// than taken from its headers.
+/// Reads an upload: one font file, or a ZIP of them, as [`each_font_in_zip`]
+/// reads it.
 pub fn unpack_upload(doc: &Document) -> Result<FontUpload> {
-    if doc.bytes.len() as u64 > MAX_FONT_BYTES {
-        return Err(Error::InvalidRequest(format!(
-            "the upload is larger than {MAX_FONT_BYTES} bytes"
-        )));
-    }
     if !doc.bytes.starts_with(b"PK") {
+        if doc.bytes.len() as u64 > MAX_FONT_BYTES {
+            return Err(Error::InvalidRequest(format!(
+                "the upload is larger than {MAX_FONT_BYTES} bytes"
+            )));
+        }
         return Ok(FontUpload {
             fonts: vec![parse_font(&doc.name, doc.bytes.clone())?],
             skipped: Vec::new(),
         });
+    }
+    let mut fonts = Vec::new();
+    let skipped = each_font_in_zip(doc, |font| {
+        fonts.push(font);
+        Ok::<_, Error>(())
+    })?;
+    Ok(FontUpload { fonts, skipped })
+}
+
+/// Hands each font in a ZIP to `take` as it is read, once for each distinct
+/// file. A file named as a font that is not one fails the whole, so a broken
+/// package is noticed; anything else, such as a licence, is returned as skipped.
+/// Names in the archive are used only as labels, never as paths, and sizes are
+/// counted as bytes come out rather than taken from its headers.
+pub fn each_font_in_zip<E: From<Error>>(
+    doc: &Document,
+    mut take: impl FnMut(ParsedFont) -> std::result::Result<(), E>,
+) -> std::result::Result<Vec<SkippedFile>, E> {
+    if doc.bytes.len() as u64 > MAX_FONT_BYTES {
+        return Err(Error::InvalidRequest(format!(
+            "the upload is larger than {MAX_FONT_BYTES} bytes"
+        ))
+        .into());
     }
     let invalid =
         |e: zip::result::ZipError| Error::InvalidRequest(format!("the ZIP cannot be read: {e}"));
@@ -224,9 +244,10 @@ pub fn unpack_upload(doc: &Document) -> Result<FontUpload> {
     if archive.len() > MAX_ZIP_ENTRIES {
         return Err(Error::InvalidRequest(format!(
             "the ZIP has more than {MAX_ZIP_ENTRIES} entries"
-        )));
+        ))
+        .into());
     }
-    let mut upload = FontUpload::default();
+    let mut skipped = Vec::new();
     let mut seen = BTreeSet::new();
     let mut total = 0u64;
     for index in 0..archive.len() {
@@ -242,19 +263,17 @@ pub fn unpack_upload(doc: &Document) -> Result<FontUpload> {
             reason: reason.to_string(),
         };
         if entry.is_symlink() {
-            upload.skipped.push(skip("a link, not a file"));
+            skipped.push(skip("a link, not a file"));
             continue;
         }
         if !has_font_extension(&base) {
             let lower = base.to_ascii_lowercase();
             let web = [".woff", ".woff2", ".eot", ".pfb", ".pfa"];
-            upload
-                .skipped
-                .push(skip(if web.iter().any(|e| lower.ends_with(e)) {
-                    "this font format is not supported; use TTF, OTF or TTC"
-                } else {
-                    "not a font"
-                }));
+            skipped.push(skip(if web.iter().any(|e| lower.ends_with(e)) {
+                "this font format is not supported; use TTF, OTF or TTC"
+            } else {
+                "not a font"
+            }));
             continue;
         }
         let mut bytes = Vec::new();
@@ -267,25 +286,32 @@ pub fn unpack_upload(doc: &Document) -> Result<FontUpload> {
         if bytes.len() as u64 > MAX_FONT_BYTES {
             return Err(Error::InvalidRequest(format!(
                 "'{base}' is larger than {MAX_FONT_BYTES} bytes"
-            )));
+            ))
+            .into());
         }
         total += bytes.len() as u64;
         if total > MAX_UPLOAD_BYTES {
             return Err(Error::InvalidRequest(format!(
                 "the ZIP expands to more than {MAX_UPLOAD_BYTES} bytes"
-            )));
+            ))
+            .into());
         }
         let font = parse_font(&base, bytes.into())?;
         if seen.insert(font.id.clone()) {
-            upload.fonts.push(font);
+            take(font)?;
         }
     }
-    if upload.fonts.is_empty() {
-        return Err(Error::InvalidRequest(
-            "the ZIP holds no TTF, OTF or TTC fonts".into(),
-        ));
+    if seen.is_empty() {
+        return Err(Error::InvalidRequest("the ZIP holds no TTF, OTF or TTC fonts".into()).into());
     }
-    Ok(upload)
+    Ok(skipped)
+}
+
+/// A font a request's library holds: its file, and the faces in it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LibraryFont {
+    pub path: std::path::PathBuf,
+    pub faces: Vec<FontFace>,
 }
 
 /// True for a TrueType, OpenType or collection file, by its magic bytes.
@@ -613,6 +639,44 @@ pub struct Catalog {
     pub faces: Vec<FontInfo>,
     pub rules: Rules,
     pub stand_ins: Vec<StandIn>,
+}
+
+impl Catalog {
+    /// This catalog with the faces of a request's font library loaded as well,
+    /// as they are for that request: a family the library holds is served, and
+    /// needs no stand-in.
+    pub fn with_library(&self, fonts: &[LibraryFont]) -> Catalog {
+        let added: Vec<FontInfo> = fonts
+            .iter()
+            .flat_map(|font| {
+                let file = font
+                    .path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or_default()
+                    .to_string();
+                font.faces.iter().map(move |face| FontInfo {
+                    family: face.family.clone(),
+                    style: face.style.clone(),
+                    weight: face.weight,
+                    file: file.clone(),
+                    mounted: false,
+                    id: None,
+                })
+            })
+            .collect();
+        let held: BTreeSet<String> = added.iter().map(|f| f.family.to_lowercase()).collect();
+        Catalog {
+            faces: self.faces.iter().cloned().chain(added).collect(),
+            rules: self.rules.clone(),
+            stand_ins: self
+                .stand_ins
+                .iter()
+                .filter(|s| !held.contains(&s.family.to_lowercase()))
+                .cloned()
+                .collect(),
+        }
+    }
 }
 
 /// Reads the fonts and rules under `dirs`. This is slow: every font file is
@@ -999,6 +1063,39 @@ mod tests {
         let catalog = catalog(&["Liberation Sans", "Carlito"], None);
         let wanted = names(&["Arial", "Arial MT", "Calibri", "Comic Sans MS", "carlito"]);
         assert_eq!(missing(&wanted, &catalog), vec!["Comic Sans MS"]);
+    }
+
+    #[test]
+    fn a_font_in_the_requests_library_counts_as_loaded() {
+        let mut catalog = catalog(&["Noto Sans"], None);
+        catalog.stand_ins = vec![StandIn {
+            family: "Aptos".into(),
+            faces: Vec::new(),
+        }];
+        let wanted = names(&["Aptos", "Brand Sans", "Maven Pro"]);
+        let before = substitutes(&wanted, "docx", &BTreeMap::new(), &catalog);
+        assert_eq!(before.len(), 3);
+        let library = [LibraryFont {
+            path: "/tmp/lib/0a1b.ttf".into(),
+            faces: ["Aptos", "brand sans"]
+                .iter()
+                .map(|family| FontFace {
+                    family: family.to_string(),
+                    style: "normal".into(),
+                    weight: 400,
+                })
+                .collect(),
+        }];
+        let with = catalog.with_library(&library);
+        let found = substitutes(&wanted, "docx", &BTreeMap::new(), &with);
+        let families: Vec<&str> = found.iter().map(|s| s.family.as_str()).collect();
+        assert_eq!(families, ["Maven Pro"]);
+        assert_eq!(missing(&wanted, &with), ["Maven Pro"]);
+        assert!(with.stand_ins.is_empty(), "Aptos needs no stand-in now");
+        assert_eq!(with.faces.len(), 3);
+        assert_eq!(with.faces[2].file, "0a1b.ttf");
+        // The catalog itself is unchanged.
+        assert_eq!(catalog.faces.len(), 1);
     }
 
     #[test]

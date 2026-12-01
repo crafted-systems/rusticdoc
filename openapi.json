@@ -3485,6 +3485,18 @@
             },
             "description": "One or more documents."
           },
+          "fontLibrary": {
+            "type": "string",
+            "format": "binary",
+            "description": "A ZIP of TTF, OTF and TTC fonts for this request alone, at most 200 of\nthem, as an upload to `/v1/fonts`. Cannot be sent with `fonts`."
+          },
+          "fontLibraryHash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The hex SHA-256 of a `fontLibrary` this caller sent recently, in place of\nthe file."
+          },
           "htmlEngine": {
             "type": [
               "string",
@@ -3582,6 +3594,18 @@
             "format": "int32",
             "description": "Draw at this resolution, from 18 to 300, as large as the page is. An\nimage may not pass 4000 pixels on a side.",
             "minimum": 0
+          },
+          "fontLibrary": {
+            "type": "string",
+            "format": "binary",
+            "description": "A ZIP of fonts the template may use, as on `/v1/render`."
+          },
+          "fontLibraryHash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The hex SHA-256 of a `fontLibrary` this caller sent recently, in place of\nthe file."
           },
           "htmlEngine": {
             "type": [
@@ -4332,6 +4356,18 @@
             "description": "Draw at this resolution, from 18 to 300, as large as the page is. An\nimage may not pass 4000 pixels on a side.",
             "minimum": 0
           },
+          "fontLibrary": {
+            "type": "string",
+            "format": "binary",
+            "description": "A ZIP of fonts the template may use, as on `/v1/render`. Multipart only."
+          },
+          "fontLibraryHash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The hex SHA-256 of a `fontLibrary` this caller sent recently, in place of\nthe file."
+          },
           "htmlEngine": {
             "type": [
               "string",
@@ -4520,13 +4556,25 @@
             ],
             "description": "With a PDF template and data, `true` fixes the filled values into the\npage."
           },
+          "fontLibrary": {
+            "type": "string",
+            "format": "binary",
+            "description": "A ZIP of TTF, OTF and TTC fonts for this request alone, at most 200 of\nthem, as an upload to `/v1/fonts`. LibreOffice and HTML layout draw with\nthem, and validation counts them as loaded. Cannot be sent with `fonts`."
+          },
+          "fontLibraryHash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The hex SHA-256 of a `fontLibrary` this caller sent recently, in place of\nthe file."
+          },
           "fonts": {
             "type": "array",
             "items": {
               "type": "string",
               "format": "binary"
             },
-            "description": "Fonts for this request only."
+            "description": "Fonts for this request only, at most 8, each on a LibreOffice worker of\nits own. A `fontLibrary` is faster."
           },
           "htmlEngine": {
             "type": [
@@ -4887,6 +4935,13 @@
               "type": "object"
             },
             "description": "URLs to fetch as further inputs, as on the multipart form."
+          },
+          "fontLibraryHash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The hex SHA-256 of a `fontLibrary` this caller sent recently in a\nmultipart form."
           },
           "htmlEngine": {
             "type": [
@@ -5379,7 +5434,7 @@
             "items": {
               "$ref": "#/components/schemas/FontSubstituteSchema"
             },
-            "description": "Every font the template names that the service has not loaded, and\nwhat draws it instead: a stand-in from the image's or the operator's\nrules, or LibreOffice's own fallback."
+            "description": "Every font the template names that the service has not loaded, and\nwhat draws it instead: a stand-in from the image's or the operator's\nrules, or LibreOffice's own fallback. A font in the request's\n`fontLibrary` counts as loaded, so it is in neither list."
           },
           "format": {
             "type": "string"

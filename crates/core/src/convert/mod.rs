@@ -18,7 +18,7 @@ pub use sandbox::Status as SandboxStatus;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use serde_json::Map;
@@ -26,6 +26,7 @@ use tokio::sync::{Mutex, OnceCell, OwnedSemaphorePermit, Semaphore};
 
 use crate::error::{Error, Result};
 use crate::job::{Document, Format, PdfaLevel};
+use crate::libraries::SentFonts;
 use crate::process;
 
 pub use options::{ConvertOptions, IMAGE_RESOLUTIONS};
@@ -44,6 +45,10 @@ pub const DEFAULT_MAX_JOBS: u64 = 10;
 
 /// How long a worker may take to start and accept its first connection.
 const DEFAULT_START_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// How long a worker started with a request's font library is kept idle for
+/// the next request that brings the same library.
+const DEFAULT_FONT_LIBRARY_IDLE: Duration = Duration::from_secs(120);
 
 /// How often a running conversion's files are measured. LibreOffice has been seen
 /// writing 90 MB a second, so a conversion passes its limit by little.
@@ -132,6 +137,11 @@ struct Settings {
     rule_dirs: Vec<PathBuf>,
     /// Confine workers with Landlock where the kernel has it.
     sandbox: bool,
+    /// Most idle workers kept with a font library, each for jobs that bring
+    /// the same library.
+    library_workers: usize,
+    /// How long an idle worker with a font library is kept.
+    library_idle: Duration,
 }
 
 struct Inner {
@@ -147,6 +157,8 @@ struct Inner {
     restarts: AtomicU64,
     /// Conversions waiting for a worker.
     queued: AtomicU64,
+    /// True while a task ends idle workers with font libraries.
+    reaping: AtomicBool,
 }
 
 /// One conversion waiting for a worker, counted while it lives.
@@ -202,6 +214,8 @@ impl LibreOffice {
             font_dirs: Vec::new(),
             rule_dirs: Vec::new(),
             sandbox: true,
+            library_workers: (workers / 2).max(1),
+            library_idle: DEFAULT_FONT_LIBRARY_IDLE,
         })
     }
 
@@ -218,6 +232,7 @@ impl LibreOffice {
                 started: AtomicU64::new(0),
                 restarts: AtomicU64::new(0),
                 queued: AtomicU64::new(0),
+                reaping: AtomicBool::new(false),
             }),
         }
     }
@@ -268,6 +283,19 @@ impl LibreOffice {
     /// after the system's, so its stand-ins come ahead of the image's.
     pub fn with_rules_dir(self, dir: PathBuf) -> Self {
         self.rebuild(|s| s.rule_dirs.push(dir))
+    }
+
+    /// Most idle workers kept with a font library, at least one. By default
+    /// half the pool.
+    pub fn with_font_library_workers(self, workers: usize) -> Self {
+        self.rebuild(|s| s.library_workers = workers.max(1))
+    }
+
+    /// How long an idle worker with a font library waits for another job that
+    /// brings the same library before it is ended and a plain worker takes its
+    /// place. Two minutes by default.
+    pub fn with_font_library_idle(self, idle: Duration) -> Self {
+        self.rebuild(|s| s.library_idle = idle)
     }
 
     /// Confines workers with Landlock where the kernel has it; on by default.
@@ -323,6 +351,10 @@ impl LibreOffice {
     /// must finish within `timeout`; a worker that does not answer in time
     /// is killed and [`Error::Timeout`] returned. A document LibreOffice
     /// rejects gives [`Error::Engine`] and keeps the worker.
+    ///
+    /// With a font library, the job runs on a worker started with that
+    /// library's directory as a font directory. It is kept warm for the next
+    /// job with the same library, and never serves any other.
     pub async fn convert_with(
         &self,
         doc: &Document,
@@ -349,7 +381,7 @@ impl LibreOffice {
         let mut worker = if dedicated {
             self.start_dedicated(&options.fonts).await?
         } else {
-            self.checkout().await?
+            self.checkout(options.font_library.as_ref()).await?
         };
 
         let job_dir = worker.dir().join(format!("job-{}", worker.jobs));
@@ -478,10 +510,113 @@ impl LibreOffice {
         } else if worker.jobs >= self.inner.settings.max_jobs {
             self.retire(worker, permit, "served its jobs");
         } else {
-            self.inner.idle.lock().await.push(worker);
-            drop(permit);
+            self.park(worker, permit).await;
         }
         result
+    }
+
+    /// Puts a worker back among the idle ones. Past the most workers kept with
+    /// a font library, the one of those used longest ago gives way to a plain
+    /// worker.
+    async fn park(&self, worker: Worker, permit: OwnedSemaphorePermit) {
+        let with_library = worker.library.is_some();
+        let mut idle = self.inner.idle.lock().await;
+        idle.push(worker);
+        if !with_library {
+            drop(idle);
+            drop(permit);
+            return;
+        }
+        let oldest = idle
+            .iter()
+            .enumerate()
+            .filter(|(_, w)| w.library.is_some())
+            .min_by_key(|(_, w)| w.last_used)
+            .map(|(at, _)| at);
+        let kept = idle.iter().filter(|w| w.library.is_some()).count();
+        match oldest {
+            Some(at) if kept > self.inner.settings.library_workers => {
+                let oldest = idle.remove(at);
+                drop(idle);
+                self.retire(
+                    oldest,
+                    permit,
+                    "more workers with font libraries than are kept",
+                );
+            }
+            _ => {
+                drop(idle);
+                drop(permit);
+                self.reap_later();
+            }
+        }
+    }
+
+    /// Ends idle workers with font libraries once they have waited their time,
+    /// from a task that runs while there are any.
+    fn reap_later(&self) {
+        if self.inner.reaping.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let pool = Arc::downgrade(&self.inner);
+        let every = (self.inner.settings.library_idle / 4)
+            .clamp(Duration::from_millis(20), Duration::from_secs(15));
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(every).await;
+                let Some(inner) = pool.upgrade() else {
+                    return;
+                };
+                let pool = LibreOffice { inner };
+                if pool.reap().await {
+                    continue;
+                }
+                pool.inner.reaping.store(false, Ordering::Release);
+                // One parked since the look above found the flag still set.
+                let left = pool
+                    .inner
+                    .idle
+                    .lock()
+                    .await
+                    .iter()
+                    .any(|w| w.library.is_some());
+                if !left || pool.inner.reaping.swap(true, Ordering::AcqRel) {
+                    return;
+                }
+            }
+        });
+    }
+
+    /// Ends the idle workers with font libraries that have waited their time,
+    /// and starts plain ones in their place. True while any are left.
+    async fn reap(&self) -> bool {
+        let max_idle = self.inner.settings.library_idle;
+        let (expired, left) = {
+            let mut idle = self.inner.idle.lock().await;
+            let (expired, kept): (Vec<Worker>, Vec<Worker>) = idle
+                .drain(..)
+                .partition(|w| w.library.is_some() && w.last_used.elapsed() >= max_idle);
+            *idle = kept;
+            let left = idle.iter().any(|w| w.library.is_some());
+            (expired, left)
+        };
+        if expired.is_empty() {
+            return left;
+        }
+        self.inner
+            .restarts
+            .fetch_add(expired.len() as u64, Ordering::Relaxed);
+        for mut worker in expired {
+            tracing::info!(
+                worker = worker.id,
+                "LibreOffice worker with a font library was idle; ending it"
+            );
+            worker.kill().await;
+        }
+        if let Err(e) = self.warm_up().await {
+            tracing::warn!(error = %e, "LibreOffice workers could not be started");
+        }
+        left
     }
 
     /// Starts every worker that is not running yet, in parallel, so the
@@ -497,7 +632,7 @@ impl LibreOffice {
         let mut starts = tokio::task::JoinSet::new();
         for _ in 0..missing {
             let pool = self.clone();
-            starts.spawn(async move { pool.start_worker().await });
+            starts.spawn(async move { pool.start_worker(None).await });
         }
         let mut first_error = None;
         while let Some(started) = starts.join_next().await {
@@ -530,11 +665,45 @@ impl LibreOffice {
         })
     }
 
-    /// An idle worker, or a new one. The caller holds a permit.
-    async fn checkout(&self) -> Result<Worker> {
+    /// An idle worker with the font library asked for, or with none, or a new
+    /// one. The caller holds a permit. A worker with a library never serves a
+    /// job without it, whose document could then be drawn in another
+    /// caller's fonts. When no idle worker fits and no place is free, one that
+    /// doesn't fit makes way, so the pool never runs more workers than it has
+    /// places: a worker with a library first, the one used longest ago.
+    async fn checkout(&self, library: Option<&SentFonts>) -> Result<Worker> {
+        let fits = |worker: &Worker| match (&worker.library, library) {
+            (None, None) => true,
+            (Some(has), Some(wanted)) => has.hash() == wanted.hash(),
+            _ => false,
+        };
         loop {
-            let Some(mut worker) = self.inner.idle.lock().await.pop() else {
-                return self.start_worker().await;
+            let (found, gives_way) = {
+                let mut idle = self.inner.idle.lock().await;
+                match idle.iter().rposition(fits) {
+                    Some(at) => (Some(idle.remove(at)), None),
+                    // A place is free for a new one.
+                    None if idle.len() <= self.inner.slots.available_permits() => (None, None),
+                    None => {
+                        let other = idle
+                            .iter()
+                            .enumerate()
+                            .min_by_key(|(_, w)| (w.library.is_none(), w.last_used))
+                            .map(|(at, _)| at);
+                        (None, other.map(|at| idle.remove(at)))
+                    }
+                }
+            };
+            if let Some(mut other) = gives_way {
+                tracing::info!(
+                    worker = other.id,
+                    "LibreOffice worker makes way for one with other fonts"
+                );
+                self.inner.restarts.fetch_add(1, Ordering::Relaxed);
+                other.kill().await;
+            }
+            let Some(mut worker) = found else {
+                return self.start_worker(library).await;
             };
             if worker.is_alive() {
                 return Ok(worker);
@@ -554,17 +723,28 @@ impl LibreOffice {
         Worker::start(id, &launch, self.inner.settings.start_timeout).await
     }
 
-    async fn start_worker(&self) -> Result<Worker> {
+    /// A worker with the service's fonts, and the font library's when one is
+    /// given. The library's directory is the one more thing it may read.
+    async fn start_worker(&self, library: Option<&SentFonts>) -> Result<Worker> {
         let seed = self.seed().await?;
         let id = self.inner.next_id.fetch_add(1, Ordering::Relaxed);
         let started = Instant::now();
         let generation = self.inner.generation.load(Ordering::Relaxed);
-        let mut worker = Worker::start(id, &seed.launch, self.inner.settings.start_timeout).await?;
+        let mut launch = std::borrow::Cow::Borrowed(&seed.launch);
+        if let Some(library) = library {
+            launch
+                .to_mut()
+                .font_dirs
+                .insert(0, library.dir().to_path_buf());
+        }
+        let mut worker = Worker::start(id, &launch, self.inner.settings.start_timeout).await?;
         worker.generation = generation;
+        worker.library = library.cloned();
         self.inner.started.fetch_add(1, Ordering::Relaxed);
         tracing::info!(
             worker = id,
             ms = started.elapsed().as_millis(),
+            font_library = library.map(SentFonts::hash),
             "LibreOffice worker started"
         );
         Ok(worker)
@@ -585,7 +765,7 @@ impl LibreOffice {
             worker.kill().await;
             // Frees the worker's files now; a replacement can take seconds to start.
             drop(worker);
-            match pool.start_worker().await {
+            match pool.start_worker(None).await {
                 Ok(fresh) => pool.inner.idle.lock().await.push(fresh),
                 Err(e) => tracing::warn!(error = %e, "LibreOffice worker could not be replaced"),
             }

@@ -86,6 +86,9 @@ pub(super) struct Worker {
     next_request: u64,
     /// The `soffice` the bridge reported, in its own session; killed by pid.
     soffice_pid: Option<u32>,
+    /// The font library this worker was started with, kept on disk while the
+    /// worker lives. Such a worker serves only jobs that bring the same one.
+    pub library: Option<crate::libraries::SentFonts>,
 }
 
 /// A fontconfig file for one worker: the system's configuration, plus the
@@ -341,6 +344,7 @@ impl Worker {
             last_used: Instant::now(),
             next_request: 1,
             soffice_pid: None,
+            library: None,
         };
         let line = match tokio::time::timeout(start_timeout, worker.stdout.next_line()).await {
             Ok(Ok(Some(line))) => line,

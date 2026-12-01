@@ -22,7 +22,7 @@ use bytes::Bytes;
 use regex::Regex;
 
 use crate::error::{Error, Result};
-use crate::fonts::StandIn;
+use crate::fonts::{LibraryFont, StandIn};
 use crate::job::Document;
 
 /// Extensions sent to Fulgur rather than LibreOffice.
@@ -75,6 +75,10 @@ pub struct HtmlOptions {
     /// one the page names is given to it as a copy under the missing name.
     #[serde(default)]
     pub stand_ins: Vec<StandIn>,
+    /// The fonts in the request's font library. Those whose families the page
+    /// or its stylesheets name are given to Fulgur, and stand in for nothing.
+    #[serde(default)]
+    pub library_fonts: Vec<LibraryFont>,
 }
 
 /// Most stand-in families given to one page, and most bytes of copies. A CJK
@@ -224,21 +228,15 @@ fn from_library(
     Ok(found)
 }
 
-/// The stand-ins in `plan` for families that `texts` (the page and its
-/// stylesheets) name, as copies of their faces under the family's name. A
-/// family a font sent with the request already has is left alone, and so is a
-/// face that cannot be read. One pass over the text finds every name, however
-/// many there are; a name that turns up somewhere other than a `font-family`
-/// costs only an unused font.
-fn stand_in_fonts(texts: &[&str], sent: &[Document], plan: &[StandIn]) -> Vec<Vec<u8>> {
-    if plan.is_empty() {
-        return Vec::new();
-    }
+/// The indexes of the `families` that `texts` name, in any case. One pass over
+/// the text finds every name, however many there are; a name that turns up
+/// somewhere other than a `font-family` costs only an unused font.
+fn named_families<'a>(texts: &[&str], families: impl Iterator<Item = &'a str>) -> BTreeSet<usize> {
     let Ok(finder) = aho_corasick::AhoCorasick::builder()
         .ascii_case_insensitive(true)
-        .build(plan.iter().map(|s| s.family.as_str()))
+        .build(families)
     else {
-        return Vec::new();
+        return BTreeSet::new();
     };
     let mut named = BTreeSet::new();
     for text in texts {
@@ -246,6 +244,56 @@ fn stand_in_fonts(texts: &[&str], sent: &[Document], plan: &[StandIn]) -> Vec<Ve
             named.insert(found.pattern().as_usize());
         }
     }
+    named
+}
+
+/// The fonts of the request's library whose families `texts` name, read from
+/// their files, within the same budget as stand-ins. A file that can't be read
+/// is left out.
+fn library_fonts(texts: &[&str], library: &[LibraryFont]) -> Vec<Vec<u8>> {
+    let families: Vec<(usize, &str)> = library
+        .iter()
+        .enumerate()
+        .flat_map(|(at, font)| font.faces.iter().map(move |f| (at, f.family.as_str())))
+        .collect();
+    if families.is_empty() {
+        return Vec::new();
+    }
+    let named: BTreeSet<usize> = named_families(texts, families.iter().map(|(_, f)| *f))
+        .into_iter()
+        .map(|i| families[i].0)
+        .collect();
+    let mut total = 0usize;
+    let mut out = Vec::new();
+    for font in named.into_iter().map(|at| &library[at]) {
+        let Ok(size) = std::fs::metadata(&font.path).map(|m| m.len() as usize) else {
+            continue;
+        };
+        if total + size > MAX_STAND_IN_BYTES {
+            break;
+        }
+        if let Ok(bytes) = std::fs::read(&font.path) {
+            total += bytes.len();
+            out.push(bytes);
+        }
+    }
+    out
+}
+
+/// The stand-ins in `plan` for families that `texts` (the page and its
+/// stylesheets) name, as copies of their faces under the family's name. A
+/// family a font sent with the request or its library already has is left
+/// alone, and so is a face that cannot be read.
+fn stand_in_fonts(
+    texts: &[&str],
+    sent: &[Document],
+    library: &[LibraryFont],
+    plan: &[StandIn],
+) -> Vec<Vec<u8>> {
+    if plan.is_empty() {
+        return Vec::new();
+    }
+    let named = named_families(texts, plan.iter().map(|s| s.family.as_str()));
     if named.is_empty() {
         return Vec::new();
     }
@@ -254,6 +302,7 @@ fn stand_in_fonts(texts: &[&str], sent: &[Document], plan: &[StandIn]) -> Vec<Ve
         .filter(|doc| kind_of(doc) == Some(AssetKind::Font))
         .filter_map(|doc| crate::fonts::faces_of(&doc.bytes))
         .flatten()
+        .chain(library.iter().flat_map(|font| font.faces.iter().cloned()))
         .map(|face| face.family.to_lowercase())
         .collect();
     // The files read count against the same budget as the copies, and a file
@@ -331,8 +380,11 @@ pub fn to_pdf(html: &[u8], assets: &[Document], options: &HtmlOptions) -> Result
     let mut texts: Vec<&str> = vec![html];
     texts.extend(sheets.iter().copied());
     texts.extend(held_sheets.iter().map(String::as_str));
-    // A stand-in Fulgur refuses only loses the page its stand-in, never its PDF.
-    for font in stand_in_fonts(&texts, assets, &options.stand_ins) {
+    // A font Fulgur refuses only loses the page that font, never its PDF.
+    for font in library_fonts(&texts, &options.library_fonts) {
+        let _ = bundle.add_font_bytes(font);
+    }
+    for font in stand_in_fonts(&texts, assets, &options.library_fonts, &options.stand_ins) {
         let _ = bundle.add_font_bytes(font);
     }
     let engine = Engine::builder()
@@ -398,11 +450,12 @@ mod tests {
         let used = crate::fonts::pdf_font_names(&to_pdf(page, &[], &options).unwrap());
         assert!(used.contains(&postscript), "{used:?} lacks {postscript}");
         // A page that names none of them gets none of them.
-        assert!(stand_in_fonts(&["<p>plain</p>"], &[], &plan).is_empty());
+        assert!(stand_in_fonts(&["<p>plain</p>"], &[], &[], &plan).is_empty());
         // A stylesheet counts as much as the page.
         assert_eq!(
             stand_in_fonts(
                 &["<p>x</p>", "p { font-family: Nowhere Grotesk }"],
+                &[],
                 &[],
                 &plan
             )
@@ -414,6 +467,45 @@ mod tests {
         assert!(
             !without.contains(&postscript),
             "the stand-in made the difference"
+        );
+    }
+
+    #[test]
+    fn a_page_naming_a_family_in_its_font_library_is_drawn_with_it() {
+        let Some((path, index, postscript)) = some_monospaced_face() else {
+            eprintln!("no known monospaced font on this machine; skipped");
+            return;
+        };
+        let renamed =
+            crate::sfnt::renamed(&std::fs::read(path).unwrap(), index, "Brand Grotesk").unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("brand.ttf");
+        std::fs::write(&file, &renamed).unwrap();
+        let font = LibraryFont {
+            path: file,
+            faces: crate::fonts::faces_of(&renamed).unwrap(),
+        };
+        // It would be a stand-in's family too: the library's font wins.
+        let options = HtmlOptions {
+            library_fonts: vec![font.clone()],
+            stand_ins: vec![StandIn {
+                family: "Brand Grotesk".into(),
+                faces: Vec::new(),
+            }],
+            ..HtmlOptions::default()
+        };
+        let page = br#"<p style="font: 14pt 'brand grotesk'">Hamburgefonstiv</p>"#;
+        let used = crate::fonts::pdf_font_names(&to_pdf(page, &[], &options).unwrap());
+        assert!(used.contains(&postscript), "{used:?} lacks {postscript}");
+        let texts = [std::str::from_utf8(page).unwrap()];
+        assert!(stand_in_fonts(&texts, &[], &options.library_fonts, &options.stand_ins).is_empty());
+        // A page that doesn't name it carries nothing of it.
+        assert!(library_fonts(&["<p>plain</p>"], &[font]).is_empty());
+        let without =
+            crate::fonts::pdf_font_names(&to_pdf(page, &[], &HtmlOptions::default()).unwrap());
+        assert!(
+            !without.contains(&postscript),
+            "the library made the difference"
         );
     }
 

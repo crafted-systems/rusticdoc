@@ -9,6 +9,16 @@ sidebar:
 
 rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. A new minor number, like 0.2.0, may change behaviour you rely on, and its entry here says what changed. A new patch number, like 0.1.1, fixes faults and may add features, without changing what works. Pin the exact version, and read the entry before you move to a new minor one.
 
+## Unreleased
+
+A request can bring the [fonts](/docs/guides/fonts/#send-a-font-library) its document is set in, as a ZIP of up to 200 TTF, OTF and TTC files in `fontLibrary`, or name one it sent recently with `fontLibraryHash`. No other request sees them, and no store is needed. `/v1/render`, `/v1/render/batch`, `/v1/convert`, `/v1/templates/validate` and the template previews take them.
+
+- LibreOffice converts on a warm worker started with the library's fonts, which serves only requests that bring the same library. Unlike `fonts` files, a request doesn't wait for a worker of its own each time.
+- Fulgur draws the library's families that an HTML page names.
+- Validation counts the library's fonts as loaded, so they leave `missing_fonts` and `font_substitutes` and get no warning.
+- A miss on `fontLibraryHash` gets `404 font_library_not_cached`. `RUSTICDOC_MAX_FONT_LIBRARY_SPACE`, 512 MB by default, bounds the disk the libraries take.
+- A request that sends both `fonts` and `fontLibrary` gets a `400`.
+
 ## 0.5.0
 
 Released on 1 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.5.0`, for amd64 and arm64.

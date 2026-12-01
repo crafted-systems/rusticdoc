@@ -1,18 +1,19 @@
 ---
 title: Fonts
-description: Add fonts by uploading them, mounting them or sending them with one request, choose what stands in for a font the service lacks, and check which fonts a document used.
+description: Add fonts by uploading them, mounting them or sending them with a request, choose what stands in for a font the service lacks, and check which fonts a document used.
 sidebar: { order: 5 }
 ---
 
 When a document names a font the service doesn't have, another font stands in for it and you get no error. Its line and page breaks can move. Word's default font, Aptos, isn't in the image, so a document set in it comes out in Noto Sans unless you add Aptos or [choose a stand-in](#map-a-font-to-a-stand-in) for it.
 
-There are three ways to add a font, and none of them needs a rebuild.
+There are four ways to add a font, and none of them needs a rebuild.
 
 | Way | Needs | Applies to | Survives a restart |
 |---|---|---|---|
 | Upload to the store | `RUSTICDOC_STORE` | Every caller and replica | Yes |
 | Mount at `/fonts` | A volume, then a reload | This replica, for every caller | As long as the mount does |
-| Send with a request | Nothing | That request | No |
+| Send a [library](#send-a-font-library) with a request | Nothing | Requests that bring it | No |
+| Send [`fonts`](#fonts-for-one-request) with a request | Nothing | That request | No |
 
 ## Upload a ZIP
 
@@ -133,6 +134,43 @@ A font with no rule at all falls back to the engine's own choice:
 
 Word marks the fonts it knows, but templates made or edited by other tools often don't, and then a sans-serif font comes out serif. A [stand-in rule](#map-a-font-to-a-stand-in) settles it.
 
+## Send a font library
+
+A request can bring the fonts its document is set in, as a ZIP in `fontLibrary`. No other request sees them, so one service can render for several customers who each have their own brand fonts, and it needs no store to do it.
+
+```bash test
+curl -F files=@report.docx -F fontLibrary=@brand-fonts.zip \
+  http://localhost:9027/v1/convert -o report.pdf
+head -c4 report.pdf | grep -q %PDF
+```
+
+`/v1/render`, `/v1/render/batch`, `/v1/convert`, `/v1/templates/validate` and the template previews take it, and a request can send an [asset library](/docs/guides/assets/#send-a-library) with it. The ZIP follows the rules of an [upload](#upload-a-zip): TTF, OTF and TTC files, in any folder. A file with one of those extensions that isn't a font fails the request with a `400`, and anything else, like a licence or a WOFF file, is left out. It can hold at most 200 fonts of up to 128 MB each, and the request has to fit `RUSTICDOC_BODY_LIMIT`.
+
+To save sending the same ZIP again, send `fontLibraryHash`, the hex SHA-256 of one this caller sent recently, in its place. This works in a JSON body too.
+
+```bash test
+curl -F files=@report.docx -F fontLibrary=@brand-fonts.zip \
+  http://localhost:9027/v1/convert -o first.pdf
+curl -F files=@report.docx \
+  -F "fontLibraryHash=$(openssl dgst -sha256 -r brand-fonts.zip | cut -d' ' -f1)" \
+  http://localhost:9027/v1/convert -o second.pdf
+head -c4 second.pdf | grep -q %PDF
+```
+
+On a miss you get `404 font_library_not_cached` and send the ZIP. A hit is never guaranteed, because each replica remembers only what it was sent, and forgets it on a restart or when it needs the room.
+
+Each engine uses the library this way:
+
+- **LibreOffice** converts on a worker started with the library's fonts. The worker is kept warm for the next request that brings the same library, and never takes any other job. The first request with a library waits for its worker to start, and the ones after it don't. At most half of `RUSTICDOC_WORKERS`, and at least one, are kept with libraries, and one that waits two minutes without a job gives its place to a plain worker. Your [stand-in rules](#map-a-font-to-a-stand-in) still apply.
+- **Fulgur** draws a family the library holds when an HTML page or its stylesheets name it, as in `font-family: "Brand Sans"`.
+- **Validation** counts the library's fonts as loaded. A font the template names that the library holds is in neither `missing_fonts` nor `font_substitutes`, and gets no warning.
+
+Libraries are unpacked to the temp directory, where all of them together take at most `RUSTICDOC_MAX_FONT_LIBRARY_SPACE`, 512 MB by default. The ones nothing uses are removed to make room, the one used longest ago first. A library a warm worker holds is in use. A library that takes more than the limit gets a `400`, and one that finds the room taken by others in use gets `503 busy`.
+
+A request can't send both `fonts` and `fontLibrary`, and gets a `400` if it does. Put the fonts in the library.
+
+A library adds to the image's, mounted and stored fonts and doesn't hide them. Customers who mustn't use each other's fonts should send them only in libraries, and give them family names the service doesn't already have.
+
 ## Fonts for one request
 
 Send `fonts` files with a [`/v1/render`](/docs/guides/pipeline/) or [`/v1/convert`](/docs/guides/convert/) request and they apply to that conversion alone.
@@ -143,7 +181,7 @@ curl -F files=@report.docx -F fonts=@font.ttf \
 head -c4 report.pdf | grep -q %PDF
 ```
 
-A request can send at most 8 fonts of up to 32 MB each, as raw TTF, OTF or TTC files and not as a ZIP. The job runs on a worker of its own that's discarded afterwards, which makes it slower. One example took about 1.4 seconds instead of about 100 ms, so keep this in mind if your `RUSTICDOC_API_TIMEOUT` is short.
+A request can send at most 8 fonts of up to 32 MB each, as raw TTF, OTF or TTC files and not as a ZIP. The job runs on a worker of its own that's discarded afterwards, which makes it slower. One example took about 1.4 seconds instead of about 100 ms, so keep this in mind if your `RUSTICDOC_API_TIMEOUT` is short. A [font library](#send-a-font-library) keeps its worker warm, and validation reads it too.
 
 ## List
 
@@ -214,6 +252,8 @@ curl -F template=@letter.docx \
 | `source` | `image` or `operator` for a stand-in in those rules, `fallback` when no rule names one |
 
 `missing_fonts` lists the fonts whose text can move: those on a fallback or on one of the image's same-style stand-ins. A font with a same-width stand-in, like Calibri, isn't in it, and neither is one you [mapped yourself](#map-a-font-to-a-stand-in). Each missing font also gets a warning that names what draws it. The rules are the same files a conversion uses, so the report agrees with the PDF. To keep the line breaks, upload or mount the font.
+
+A font in the request's [font library](#send-a-font-library) counts as loaded, like an uploaded or mounted one: it's in neither `missing_fonts` nor `font_substitutes`, and gets no warning. `source` keeps its values.
 
 The warning ends by saying where to add the font: `/v1/fonts` or the fonts directory when the service has a store, and the fonts directory alone when it doesn't. If callers reach rusticdoc through a service of your own, they can reach neither, so set `RUSTICDOC_MISSING_FONT_ADVICE` to a sentence of your own, like `Add it on the Fonts screen`, or to `none` to end the warning at what moves.
 

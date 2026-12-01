@@ -60,6 +60,14 @@ pub struct ConvertForm {
     /// the file.
     #[schema(rename = "assetLibraryHash")]
     pub asset_library_hash: Option<String>,
+    /// A ZIP of TTF, OTF and TTC fonts for this request alone, at most 200 of
+    /// them, as an upload to `/v1/fonts`. Cannot be sent with `fonts`.
+    #[schema(rename = "fontLibrary", value_type = String, format = Binary, required = false)]
+    pub font_library: Option<String>,
+    /// The hex SHA-256 of a `fontLibrary` this caller sent recently, in place of
+    /// the file.
+    #[schema(rename = "fontLibraryHash")]
+    pub font_library_hash: Option<String>,
     #[schema(rename = "outputFilename")]
     pub output_filename: Option<String>,
 }

@@ -208,7 +208,8 @@ pub struct RenderForm {
     /// `{"url": "..."}` sent as text. At most 10 entries.
     #[schema(rename = "downloadFrom", value_type = Option<Vec<Object>>)]
     pub download_from: Option<serde_json::Value>,
-    /// Fonts for this request only.
+    /// Fonts for this request only, at most 8, each on a LibreOffice worker of
+    /// its own. A `fontLibrary` is faster.
     #[schema(value_type = Vec<String>, format = Binary, required = false)]
     pub fonts: Option<Vec<String>>,
     /// For `/v1/render/batch`: the array to render once per element.
@@ -238,6 +239,15 @@ pub struct RenderForm {
     /// the file.
     #[schema(rename = "assetLibraryHash")]
     pub asset_library_hash: Option<String>,
+    /// A ZIP of TTF, OTF and TTC fonts for this request alone, at most 200 of
+    /// them, as an upload to `/v1/fonts`. LibreOffice and HTML layout draw with
+    /// them, and validation counts them as loaded. Cannot be sent with `fonts`.
+    #[schema(rename = "fontLibrary", value_type = String, format = Binary, required = false)]
+    pub font_library: Option<String>,
+    /// The hex SHA-256 of a `fontLibrary` this caller sent recently, in place of
+    /// the file.
+    #[schema(rename = "fontLibraryHash")]
+    pub font_library_hash: Option<String>,
     /// For `underlay`: the PDF the document is laid over, page by page, such
     /// as letterhead or a pre-printed form.
     #[schema(value_type = String, format = Binary, required = false)]
@@ -322,6 +332,10 @@ pub struct RenderJson {
     /// multipart form.
     #[schema(rename = "assetLibraryHash")]
     pub asset_library_hash: Option<String>,
+    /// The hex SHA-256 of a `fontLibrary` this caller sent recently in a
+    /// multipart form.
+    #[schema(rename = "fontLibraryHash")]
+    pub font_library_hash: Option<String>,
     /// URLs to fetch as further inputs, as on the multipart form.
     #[schema(rename = "downloadFrom", value_type = Option<Vec<Object>>)]
     pub download_from: Option<serde_json::Value>,
@@ -740,6 +754,7 @@ pub async fn batch(
     }
 
     let count = elements.len();
+    let font_library = form.font_library.clone();
     let limit = state.config.batch_timeout;
     let max_render = state.config.max_render_bytes;
     let st = state.clone();
@@ -792,6 +807,7 @@ pub async fn batch(
             req.templating = false;
             req.steps = steps.clone();
             req.convert_options.sent_assets = render_choices.assets.sent.clone();
+            req.convert_options.font_library = font_library.clone();
             req.output_name = Some(safe_file_name(&name, &(index + 1).to_string()));
             outputs.push(execute(&st, req).await?);
         }
@@ -873,7 +889,8 @@ pub struct Validation {
     pub missing_fonts: Vec<String>,
     /// Every font the template names that the service has not loaded, and
     /// what draws it instead: a stand-in from the image's or the operator's
-    /// rules, or LibreOffice's own fallback.
+    /// rules, or LibreOffice's own fallback. A font in the request's
+    /// `fontLibrary` counts as loaded, so it is in neither list.
     #[schema(value_type = Vec<FontSubstituteSchema>)]
     pub font_substitutes: Vec<rusticdoc_core::fonts::Substitute>,
 }
@@ -947,7 +964,11 @@ pub async fn validate(
     let font_substitutes = if wanted.is_empty() {
         Vec::new()
     } else {
-        let catalog = crate::routes::fonts::loaded(&state).await?;
+        let mut catalog = crate::routes::fonts::loaded(&state).await?;
+        // The request's own fonts are as good as loaded, for this request.
+        if let Some(library) = &form.font_library {
+            catalog = std::sync::Arc::new(catalog.with_library(library.fonts()));
+        }
         let hints = rusticdoc_core::fonts::family_hints(&template);
         rusticdoc_core::fonts::substitutes(&wanted, &format, &hints, &catalog)
     };

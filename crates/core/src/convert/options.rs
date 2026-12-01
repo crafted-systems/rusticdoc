@@ -68,6 +68,10 @@ pub struct ConvertOptions {
     /// Fonts for this conversion alone, as (name, bytes). The job runs on
     /// a dedicated worker that is discarded afterwards, so it is slower.
     pub fonts: Vec<(String, Vec<u8>)>,
+    /// The font library the request brought. LibreOffice converts on a warm
+    /// worker that has these fonts and serves only jobs with the same library;
+    /// HTML layout gets the ones a page names.
+    pub font_library: Option<crate::libraries::SentFonts>,
     /// What turns HTML into PDF. Fulgur unless the request names LibreOffice.
     pub html_engine: crate::html::HtmlEngine,
     /// Images, stylesheets and fonts an HTML page names by file name, for
@@ -152,6 +156,7 @@ impl Default for ConvertOptions {
             max_image_resolution: 300,
             password: None,
             fonts: Vec::new(),
+            font_library: None,
             html_engine: crate::html::HtmlEngine::default(),
             assets: Vec::new(),
             sent_assets: None,
@@ -195,6 +200,11 @@ impl ConvertOptions {
     /// Rejects values LibreOffice would refuse or silently change.
     pub fn validate(&self) -> Result<()> {
         crate::fonts::check_uploads(&self.fonts)?;
+        if !self.fonts.is_empty() && self.font_library.is_some() {
+            return Err(Error::InvalidRequest(
+                "send 'fonts' or a 'fontLibrary', not both".into(),
+            ));
+        }
         if !(1..=100).contains(&self.quality) {
             return Err(Error::InvalidRequest(format!(
                 "quality must be between 1 and 100, not {}",
@@ -319,6 +329,10 @@ impl fmt::Debug for ConvertOptions {
             .field("landscape", &self.landscape)
             .field("password", &self.password.as_ref().map(|_| "<redacted>"))
             .field("fonts", &self.fonts.len())
+            .field(
+                "font_library",
+                &self.font_library.as_ref().map(|l| l.hash().to_string()),
+            )
             .field("html_engine", &self.html_engine)
             .field("assets", &self.assets.len())
             .finish()

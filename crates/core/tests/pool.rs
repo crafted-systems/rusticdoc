@@ -35,6 +35,9 @@ for line in sys.stdin:
     req = json.loads(line)
     req["tmpdir"] = os.environ.get("TMPDIR")
     req["profile"] = profile
+    req["pid"] = os.getpid()
+    conf = os.environ.get("FONTCONFIG_FILE")
+    req["fontconfig"] = open(conf).read() if conf else None
     if MODE == "hang":
         time.sleep(3600)
     if MODE == "slow":
@@ -536,4 +539,179 @@ async fn without_the_sandbox_a_worker_reaches_other_files() {
     let seen = probe(false).await;
     assert_eq!(seen["other_file"], true, "{seen}");
     assert_eq!(seen["list_tmp"], true, "{seen}");
+}
+
+/// The smallest font the parsers accept, with `family` in its name table.
+fn minimal_font(family: &str) -> Vec<u8> {
+    let be16 = |v: u16| v.to_be_bytes().to_vec();
+    let be32 = |v: u32| v.to_be_bytes().to_vec();
+    let head = [
+        be32(0x0001_0000),
+        be32(0x0001_0000),
+        be32(0),
+        be32(0x5F0F_3CF5),
+        be16(0),
+        be16(1000),
+        vec![0; 24],
+        be16(0),
+        be16(8),
+        be16(2),
+        be16(0),
+        be16(0),
+    ]
+    .concat();
+    let hhea = [
+        be32(0x0001_0000),
+        be16(800),
+        be16(0xFF38),
+        vec![0; 26],
+        be16(1),
+    ]
+    .concat();
+    let maxp = [be32(0x0000_5000), be16(1)].concat();
+    let hmtx = [be16(500), be16(0)].concat();
+    let encoded: Vec<u8> = family.encode_utf16().flat_map(u16::to_be_bytes).collect();
+    let mut name = [be16(0), be16(2), be16(6 + 2 * 12)].concat();
+    for id in [1, 6] {
+        for v in [3, 1, 0x0409, id, encoded.len() as u16, 0] {
+            name.extend(be16(v));
+        }
+    }
+    name.extend(encoded);
+    let tables: [(&[u8; 4], Vec<u8>); 5] = [
+        (b"head", head),
+        (b"hhea", hhea),
+        (b"hmtx", hmtx),
+        (b"maxp", maxp),
+        (b"name", name),
+    ];
+    let mut font = [be32(0x0001_0000), be16(tables.len() as u16), vec![0; 6]].concat();
+    let mut offset = 12 + 16 * tables.len() as u32;
+    for (tag, data) in &tables {
+        font.extend_from_slice(*tag);
+        font.extend(be32(0));
+        font.extend(be32(offset));
+        font.extend(be32(data.len() as u32));
+        offset += (data.len() as u32).div_ceil(4) * 4;
+    }
+    for (_, data) in &tables {
+        font.extend_from_slice(data);
+        font.resize(font.len().div_ceil(4) * 4, 0);
+    }
+    font
+}
+
+/// A font library of one font in `family`, as a request would bring it.
+fn font_library(
+    libraries: &rusticdoc_core::libraries::FontLibraries,
+    family: &str,
+) -> rusticdoc_core::libraries::SentFonts {
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    zip.start_file("brand.ttf", zip::write::SimpleFileOptions::default())
+        .unwrap();
+    std::io::Write::write_all(&mut zip, &minimal_font(family)).unwrap();
+    let zip = Document::new("fonts.zip", zip.finish().unwrap().into_inner());
+    let deadline = rusticdoc_core::pdfops::Deadline::new(Duration::from_secs(10));
+    libraries.add("key", &zip, &deadline).unwrap()
+}
+
+async fn convert_with(
+    lo: &LibreOffice,
+    library: Option<&rusticdoc_core::libraries::SentFonts>,
+) -> serde_json::Value {
+    let options = ConvertOptions {
+        font_library: library.cloned(),
+        ..ConvertOptions::default()
+    };
+    let out = lo
+        .convert_with(&docx(), Format::Pdf, &options, Duration::from_secs(10))
+        .await
+        .unwrap();
+    request(&out)
+}
+
+/// The font directory a worker's fontconfig names, if it names one.
+fn has_dir(req: &serde_json::Value, dir: &std::path::Path) -> bool {
+    req["fontconfig"]
+        .as_str()
+        .is_some_and(|conf| conf.contains(&format!("<dir>{}</dir>", dir.display())))
+}
+
+#[tokio::test]
+async fn a_font_library_gets_a_warm_worker_that_serves_no_other_job() {
+    let dir = tempfile::tempdir().unwrap();
+    let lo = pool(&dir, "ok", 2);
+    let libraries = rusticdoc_core::libraries::FontLibraries::new(1024 * 1024);
+    let (a, b) = (
+        font_library(&libraries, "Brand A"),
+        font_library(&libraries, "Brand B"),
+    );
+    let first = convert_with(&lo, Some(&a)).await;
+    assert!(has_dir(&first, a.dir()), "{first}");
+    // The next job with the same library takes the same worker, warm.
+    let again = convert_with(&lo, Some(&a)).await;
+    assert_eq!(again["pid"], first["pid"]);
+    assert_eq!(lo.health().await["started"], 1);
+    // A job without it never gets that worker, nor its fonts.
+    let plain = convert_with(&lo, None).await;
+    assert_ne!(plain["pid"], first["pid"]);
+    assert!(plain["fontconfig"].is_null(), "{plain}");
+    // Nor does a job with another library.
+    let other = convert_with(&lo, Some(&b)).await;
+    assert!(
+        has_dir(&other, b.dir()) && !has_dir(&other, a.dir()),
+        "{other}"
+    );
+    assert_ne!(other["pid"], first["pid"]);
+    // The pool still runs no more workers than it has places: the one used
+    // longest ago made way.
+    let health = lo.health().await;
+    assert_eq!(health["idle"], 2, "{health}");
+    assert_eq!(health["started"], 3, "{health}");
+    assert_eq!(health["restarts"], 1, "{health}");
+}
+
+#[tokio::test]
+async fn workers_with_font_libraries_are_capped_and_reaped_when_idle() {
+    let dir = tempfile::tempdir().unwrap();
+    let lo = pool(&dir, "ok", 3)
+        .with_font_library_workers(1)
+        .with_font_library_idle(Duration::from_millis(300));
+    let libraries = rusticdoc_core::libraries::FontLibraries::new(1024 * 1024);
+    let (a, b) = (
+        font_library(&libraries, "Brand A"),
+        font_library(&libraries, "Brand B"),
+    );
+    let on_a = convert_with(&lo, Some(&a)).await["pid"].as_i64().unwrap() as i32;
+    let on_b = convert_with(&lo, Some(&b)).await["pid"].as_i64().unwrap() as i32;
+    // One is kept, so A's worker, used longest ago, made way for a plain one.
+    assert!(wait_gone(on_a).await, "A's worker outlived the cap");
+    assert!(process_exists(on_b));
+    // B's worker waits its time, then a plain worker takes its place.
+    assert!(wait_gone(on_b).await, "B's idle worker was never ended");
+    settle(&lo, 3).await;
+    let plain = convert_with(&lo, None).await;
+    assert!(plain["fontconfig"].is_null());
+    // Nothing holds the libraries any more, so their room can be taken back.
+    drop((a, b));
+    let reused = font_library(&libraries, "Brand C");
+    assert!(reused.dir().is_dir());
+}
+
+#[tokio::test]
+async fn fonts_and_a_font_library_cannot_come_together() {
+    let dir = tempfile::tempdir().unwrap();
+    let lo = pool(&dir, "ok", 1);
+    let libraries = rusticdoc_core::libraries::FontLibraries::new(1024 * 1024);
+    let options = ConvertOptions {
+        font_library: Some(font_library(&libraries, "Brand A")),
+        fonts: vec![("a.ttf".into(), minimal_font("Brand B"))],
+        ..ConvertOptions::default()
+    };
+    let err = lo
+        .convert_with(&docx(), Format::Pdf, &options, Duration::from_secs(10))
+        .await
+        .unwrap_err();
+    assert!(err.is_client_error(), "{err}");
+    assert!(err.to_string().contains("not both"), "{err}");
 }

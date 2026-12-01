@@ -436,6 +436,7 @@ pub fn convert_options(form: &Form) -> ApiResult<rusticdoc_core::convert::Conver
             .collect();
     }
     o.sent_assets = form.library.clone();
+    o.font_library = form.font_library.clone();
     o.validate()?;
     Ok(o)
 }
