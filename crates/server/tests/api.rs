@@ -2854,3 +2854,466 @@ async fn pdf_form_tags_translate_and_format() {
     assert!(value.starts_with("Summe 1.500,00\u{a0}€"), "{value}");
     assert!(value.contains("01 Mai"), "{value}");
 }
+
+/// The smallest font the parsers accept, with `family` in its name table. It
+/// draws nothing, which validation doesn't need.
+fn minimal_font(family: &str) -> Vec<u8> {
+    let be16 = |v: u16| v.to_be_bytes().to_vec();
+    let be32 = |v: u32| v.to_be_bytes().to_vec();
+    let head = [
+        be32(0x0001_0000),
+        be32(0x0001_0000),
+        be32(0),
+        be32(0x5F0F_3CF5),
+        be16(0),
+        be16(1000),
+        vec![0; 24],
+        be16(0),
+        be16(8),
+        be16(2),
+        be16(0),
+        be16(0),
+    ]
+    .concat();
+    let hhea = [
+        be32(0x0001_0000),
+        be16(800),
+        be16(0xFF38),
+        vec![0; 26],
+        be16(1),
+    ]
+    .concat();
+    let maxp = [be32(0x0000_5000), be16(1)].concat();
+    let hmtx = [be16(500), be16(0)].concat();
+    let encoded: Vec<u8> = family.encode_utf16().flat_map(u16::to_be_bytes).collect();
+    let mut name = [be16(0), be16(2), be16(6 + 2 * 12)].concat();
+    for id in [1, 6] {
+        for v in [3, 1, 0x0409, id, encoded.len() as u16, 0] {
+            name.extend(be16(v));
+        }
+    }
+    name.extend(encoded);
+    let tables: [(&[u8; 4], Vec<u8>); 5] = [
+        (b"head", head),
+        (b"hhea", hhea),
+        (b"hmtx", hmtx),
+        (b"maxp", maxp),
+        (b"name", name),
+    ];
+    let mut font = [be32(0x0001_0000), be16(tables.len() as u16), vec![0; 6]].concat();
+    let mut offset = 12 + 16 * tables.len() as u32;
+    for (tag, data) in &tables {
+        font.extend_from_slice(*tag);
+        font.extend(be32(0));
+        font.extend(be32(offset));
+        font.extend(be32(data.len() as u32));
+        offset += (data.len() as u32).div_ceil(4) * 4;
+    }
+    for (_, data) in &tables {
+        font.extend_from_slice(data);
+        font.resize(font.len().div_ceil(4) * 4, 0);
+    }
+    font
+}
+
+fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    use std::io::Write;
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, content) in entries {
+        zip.start_file(*name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(content).unwrap();
+    }
+    zip.finish().unwrap().into_inner()
+}
+
+fn sha256(bytes: &[u8]) -> String {
+    rusticdoc_core::template::template_hash(bytes)
+}
+
+type Parts<'a> = Vec<(&'a str, Option<&'a str>, Vec<u8>)>;
+
+/// Validates a DOCX set in `font`, with `extra` parts, and answers the status
+/// and the body.
+async fn validate_in(
+    router: &Router,
+    font: &str,
+    extra: Parts<'_>,
+) -> (StatusCode, serde_json::Value) {
+    let mut parts: Parts<'_> = vec![
+        ("template", Some("letter.docx"), docx_in(font)),
+        ("data", None, br#"{"name":"Ada"}"#.to_vec()),
+    ];
+    parts.extend(extra);
+    let res = router
+        .clone()
+        .oneshot(post_binary("/v1/templates/validate", &parts))
+        .await
+        .unwrap();
+    let status = res.status();
+    (
+        status,
+        serde_json::from_slice(&bytes_of(res).await).unwrap_or_default(),
+    )
+}
+
+fn warnings(report: &serde_json::Value) -> Vec<String> {
+    report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["severity"] == "warning")
+        .map(|d| d["message"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[tokio::test]
+async fn a_font_library_counts_as_loaded_and_is_recalled_by_its_hash() {
+    let router = app(AppState::new(config()));
+    let zip = zip_of(&[
+        ("fonts/BrandSans-Regular.ttf", &minimal_font("Brand Sans")),
+        ("OFL.txt", b"licence"),
+    ]);
+    let hash = sha256(&zip);
+    let (_, without) = validate_in(&router, "Brand Sans", vec![]).await;
+    assert_eq!(without["missing_fonts"], serde_json::json!(["Brand Sans"]));
+    assert_eq!(warnings(&without).len(), 1, "{without}");
+
+    // Unknown before it is sent.
+    let by_hash = || vec![("fontLibraryHash", None, hash.clone().into_bytes())];
+    let (status, body) = validate_in(&router, "Brand Sans", by_hash()).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
+    assert_eq!(body["error"], "font_library_not_cached");
+
+    let sent = vec![("fontLibrary", Some("fonts.zip"), zip.clone())];
+    for extra in [sent, by_hash()] {
+        let (status, report) = validate_in(&router, "Brand Sans", extra).await;
+        assert_eq!(status, StatusCode::OK, "{report}");
+        assert_eq!(report["missing_fonts"], serde_json::json!([]), "{report}");
+        assert_eq!(
+            report["font_substitutes"],
+            serde_json::json!([]),
+            "{report}"
+        );
+        assert!(warnings(&report).is_empty(), "{report}");
+    }
+    // A font the library lacks is still reported.
+    let (_, other) = validate_in(&router, "Other Grotesque", by_hash()).await;
+    assert_eq!(
+        other["missing_fonts"],
+        serde_json::json!(["Other Grotesque"])
+    );
+    // It belongs to the request: the service's own list doesn't gain it.
+    let (_, again) = validate_in(&router, "Brand Sans", vec![]).await;
+    assert_eq!(again["missing_fonts"], serde_json::json!(["Brand Sans"]));
+
+    // In a JSON body the hash is read before the template is looked for.
+    let json = |hash: &str| {
+        Request::post("/v1/render")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(
+                serde_json::json!({"templateId": "letter", "fontLibraryHash": hash}).to_string(),
+            ))
+            .unwrap()
+    };
+    let res = router.clone().oneshot(json(&"0".repeat(64))).await.unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    assert!(text(res).await.contains("font_library_not_cached"));
+    let res = router.clone().oneshot(json(&hash)).await.unwrap();
+    assert_eq!(
+        res.status(),
+        StatusCode::NOT_IMPLEMENTED,
+        "no store for the template"
+    );
+    let file = serde_json::json!({"templateId": "letter", "fontLibrary": "fonts.zip"});
+    let res = router
+        .clone()
+        .oneshot(
+            Request::post("/v1/render")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(file.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+
+    // Previews read it as well, before anything is drawn.
+    let preview = app(AppState::new(Config {
+        pdftoppm_bin: Some("/nonexistent/pdftoppm".into()),
+        ..config()
+    }));
+    let draft = |extra: Parts<'static>| {
+        let mut parts: Parts<'static> = vec![("template", Some("t.html"), b"<p>x</p>".to_vec())];
+        parts.extend(extra);
+        post_binary("/v1/templates/preview", &parts)
+    };
+    let res = preview
+        .clone()
+        .oneshot(draft(vec![("fontLibraryHash", None, b"00".to_vec())]))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    let res = preview
+        .clone()
+        .oneshot(draft(vec![("fontLibrary", Some("fonts.zip"), zip.clone())]))
+        .await
+        .unwrap();
+    assert_ne!(res.status(), StatusCode::NOT_FOUND);
+    assert_ne!(res.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn a_font_library_that_is_wrong_or_too_big_is_refused() {
+    let router = app(AppState::new(Config {
+        body_limit: 64 * 1024,
+        ..config()
+    }));
+    let font = minimal_font("Brand Sans");
+    let zip = zip_of(&[("a.ttf", &font)]);
+    let many: Vec<(String, Vec<u8>)> = (0..=200)
+        .map(|i| (format!("f{i}.ttf"), minimal_font(&format!("Brand {i}"))))
+        .collect();
+    let many: Vec<(&str, &[u8])> = many
+        .iter()
+        .map(|(n, b)| (n.as_str(), b.as_slice()))
+        .collect();
+    let many = zip_of(&many);
+    assert!(many.len() < 64 * 1024, "{}", many.len());
+    let file = |zip: &[u8]| ("fontLibrary", Some("fonts.zip"), zip.to_vec());
+    for (extra, why) in [
+        (
+            vec![file(&zip_of(&[
+                ("OFL.txt", b"licence"),
+                ("a.woff2", b"wOF2"),
+            ]))],
+            "no TTF, OTF or TTC",
+        ),
+        (
+            vec![file(&zip_of(&[("a.ttf", &font), ("b.otf", b"not a font")]))],
+            "not a font that can be read",
+        ),
+        (
+            vec![("fontLibrary", Some("a.ttf"), font.clone())],
+            "is not a ZIP",
+        ),
+        (vec![file(&many)], "more than 200 fonts"),
+        (
+            vec![("fontLibrary", None, b"fonts.zip".to_vec())],
+            "is a file",
+        ),
+        (vec![file(&zip), file(&zip)], "one 'fontLibrary'"),
+        (
+            vec![
+                file(&zip),
+                ("fontLibraryHash", None, sha256(&zip).into_bytes()),
+            ],
+            "one 'fontLibrary'",
+        ),
+        (
+            vec![file(&zip), ("fonts", Some("b.ttf"), font.clone())],
+            "not both",
+        ),
+    ] {
+        let (status, body) = validate_in(&router, "Brand Sans", extra).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{why}: {body}");
+        assert_eq!(body["error"], "invalid_request", "{why}: {body}");
+        assert!(
+            body["message"].as_str().unwrap().contains(why),
+            "{why}: {body}"
+        );
+    }
+    // Past the body limit, the request goes no further, as with any form.
+    // Bytes that don't compress, so the ZIP is as large as they are.
+    let mut seed = 0x2545_f491_u32;
+    let noise: Vec<u8> = (0..96 * 1024)
+        .map(|_| {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            seed as u8
+        })
+        .collect();
+    let big = zip_of(&[("a.ttf", &[font.clone(), noise].concat())]);
+    let (status, body) = validate_in(&router, "Brand Sans", vec![file(&big)]).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(
+        body["message"]
+            .as_str()
+            .unwrap()
+            .contains("payload is too large"),
+        "{body}"
+    );
+}
+
+#[tokio::test]
+async fn font_libraries_stay_within_their_disk() {
+    // Room for two libraries of one small font each, not three.
+    let router = app(AppState::new(Config {
+        max_font_library_space: 20 * 1024,
+        ..config()
+    }));
+    let zips: Vec<Vec<u8>> = (0..3)
+        .map(|i| zip_of(&[("a.ttf", &minimal_font(&format!("Brand {i}")))]))
+        .collect();
+    for zip in &zips {
+        let extra = vec![("fontLibrary", Some("fonts.zip"), zip.clone())];
+        assert_eq!(
+            validate_in(&router, "Brand 0", extra).await.0,
+            StatusCode::OK
+        );
+    }
+    let held = |i: usize| {
+        let router = router.clone();
+        let hash = sha256(&zips[i]);
+        async move {
+            validate_in(
+                &router,
+                "Brand 0",
+                vec![("fontLibraryHash", None, hash.into_bytes())],
+            )
+            .await
+            .0
+        }
+    };
+    // The one used longest ago made room.
+    assert_eq!(held(0).await, StatusCode::NOT_FOUND);
+    assert_eq!(held(1).await, StatusCode::OK);
+    assert_eq!(held(2).await, StatusCode::OK);
+    // One that can never fit is refused for what it is.
+    let big = zip_of(&[("a.ttf", &[minimal_font("Big"), vec![0; 24 * 1024]].concat())]);
+    let (status, body) = validate_in(
+        &router,
+        "Big",
+        vec![("fontLibrary", Some("fonts.zip"), big)],
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(
+        body["message"].as_str().unwrap().contains("bytes of disk"),
+        "{body}"
+    );
+}
+
+/// A monospaced face on this machine, renamed `family`, as a font a request
+/// could bring; `None` where no known one is installed.
+fn some_face_renamed(family: &str) -> Option<Vec<u8>> {
+    const KNOWN: &[&str] = &[
+        "DejaVu Sans Mono",
+        "Liberation Mono",
+        "Noto Sans Mono",
+        "Menlo",
+        "Courier New",
+    ];
+    fn walk(dir: &std::path::Path, depth: u32, out: &mut Vec<std::path::PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() && depth < 4 {
+                walk(&path, depth + 1, out);
+            } else if path
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| ["ttf", "ttc"].contains(&e.to_ascii_lowercase().as_str()))
+            {
+                out.push(path);
+            }
+        }
+    }
+    let mut files = Vec::new();
+    for dir in [
+        "/usr/share/fonts",
+        "/System/Library/Fonts",
+        "/Library/Fonts",
+    ] {
+        walk(std::path::Path::new(dir), 0, &mut files);
+    }
+    files.sort();
+    for wanted in KNOWN {
+        for path in &files {
+            let Ok(bytes) = std::fs::read(path) else {
+                continue;
+            };
+            let Some(faces) = rusticdoc_core::fonts::faces_of(&bytes) else {
+                continue;
+            };
+            if let Some(index) = faces
+                .iter()
+                .position(|f| f.family == *wanted && f.weight == 400 && f.style == "normal")
+            {
+                return rusticdoc_core::sfnt::renamed(&bytes, index as u32, family);
+            }
+        }
+    }
+    None
+}
+
+#[tokio::test]
+async fn html_pages_are_drawn_in_their_requests_font_library() {
+    let Some(font) = some_face_renamed("Brand Grotesk") else {
+        eprintln!("no known monospaced font on this machine; skipped");
+        return;
+    };
+    let router = app(AppState::new(config()));
+    let zip = zip_of(&[("brand.ttf", &font)]);
+    let hash = sha256(&zip);
+    let page = b"<p style=\"font: 14pt 'Brand Grotesk'\">Hamburgefonstiv {{ n }}</p>".to_vec();
+    let fonts_in = |pdf: &[u8]| rusticdoc_core::fonts::pdf_font_names(pdf);
+    let convert = |extra: Parts<'static>| {
+        let router = router.clone();
+        let page = page.clone();
+        async move {
+            let mut parts: Parts<'static> = vec![("files", Some("p.html"), page)];
+            parts.extend(extra);
+            let res = router
+                .oneshot(post_binary("/v1/convert", &parts))
+                .await
+                .unwrap();
+            assert_eq!(res.status(), StatusCode::OK);
+            bytes_of(res).await
+        }
+    };
+    let without = fonts_in(&convert(vec![]).await);
+    let with = fonts_in(&convert(vec![("fontLibrary", Some("fonts.zip"), zip.clone())]).await);
+    let brand: Vec<&String> = with.iter().filter(|f| !without.contains(f)).collect();
+    assert!(!brand.is_empty(), "with {with:?}, without {without:?}");
+    // Sent once, named by its hash after, on render and batch too.
+    let render = vec![
+        ("template", Some("t.html"), page.clone()),
+        ("data", None, br#"{"n": 1, "rows": [1, 2]}"#.to_vec()),
+        ("steps", None, b"convert".to_vec()),
+        ("fontLibraryHash", None, hash.clone().into_bytes()),
+    ];
+    let res = router
+        .clone()
+        .oneshot(post_binary("/v1/render", &render))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert!(fonts_in(&bytes_of(res).await).contains(brand[0]));
+    let mut batch = render.clone();
+    batch.push(("splitBy", None, b"rows".to_vec()));
+    let res = router
+        .clone()
+        .oneshot(post_binary("/v1/render/batch", &batch))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes_of(res).await)).unwrap();
+    assert_eq!(zip.len(), 2);
+    for i in 0..2 {
+        let mut pdf = Vec::new();
+        std::io::Read::read_to_end(&mut zip.by_index(i).unwrap(), &mut pdf).unwrap();
+        assert!(fonts_in(&pdf).contains(brand[0]), "document {i}");
+    }
+    // An asset library can come in the same request.
+    let assets = zip_of(&[("brand/page.css", b"p { color: #1f4e79 }")]);
+    let both = convert(vec![
+        ("fontLibraryHash", None, hash.into_bytes()),
+        ("assetLibrary", Some("assets.zip"), assets),
+    ])
+    .await;
+    assert!(fonts_in(&both).contains(brand[0]));
+}

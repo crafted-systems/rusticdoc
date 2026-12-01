@@ -9,7 +9,7 @@ use axum::extract::{FromRequest as _, Multipart, Request};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::Response;
 use rusticdoc_core::assets::SentAssets;
-use rusticdoc_core::libraries::LibraryError;
+use rusticdoc_core::libraries::{LibraryError, SentFonts};
 use rusticdoc_core::limits::MAX_TEXT_PARTS;
 use rusticdoc_core::{Document, Output};
 use serde::Deserialize;
@@ -36,6 +36,7 @@ const SPECIAL_FIELDS: &[&str] = &[
     "fonts",
     "assets",
     "assetLibrary",
+    "fontLibrary",
 ];
 
 #[derive(Debug, Default)]
@@ -51,6 +52,9 @@ pub struct Form {
     /// The library in `assetLibrary` or `assetLibraryHash`, once
     /// [`Form::open_library`] has read it.
     pub library: Option<SentAssets>,
+    /// The fonts in `fontLibrary` or `fontLibraryHash`, once
+    /// [`Form::open_library`] has read them.
+    pub font_library: Option<SentFonts>,
 }
 
 /// One entry of the `downloadFrom` field.
@@ -300,9 +304,15 @@ impl Form {
     }
 
     /// Reads `assetLibrary`, the ZIP of assets a request brings, or finds the one
-    /// `assetLibraryHash` names. What the form's options and steps are read after
-    /// this see it.
+    /// `assetLibraryHash` names, and the same for `fontLibrary` and
+    /// `fontLibraryHash`. What the form's options and steps are read after this
+    /// see them.
     pub async fn open_library(&mut self, state: &AppState, caller: &Principal) -> ApiResult<()> {
+        self.open_asset_library(state, caller).await?;
+        self.open_font_library(state, caller).await
+    }
+
+    async fn open_asset_library(&mut self, state: &AppState, caller: &Principal) -> ApiResult<()> {
         let mut files = self.take_field("assetLibrary");
         let hash = self
             .field("assetLibraryHash")
@@ -343,6 +353,58 @@ impl Form {
                 StatusCode::SERVICE_UNAVAILABLE,
                 "busy",
                 "the asset libraries in use have all the disk they may take; try again later",
+            ),
+            LibraryError::Failed(e) => e.into(),
+        })?);
+        Ok(())
+    }
+
+    /// Reads `fontLibrary`, the ZIP of fonts a request brings, or finds the one
+    /// `fontLibraryHash` names, under the same rules as an asset library.
+    async fn open_font_library(&mut self, state: &AppState, caller: &Principal) -> ApiResult<()> {
+        let mut files = self.take_field("fontLibrary");
+        let hash = self
+            .field("fontLibraryHash")
+            .map(str::trim)
+            .filter(|hash| !hash.is_empty());
+        if files.len() + usize::from(hash.is_some()) > 1 {
+            return Err(ApiError::bad_request(
+                "send one 'fontLibrary' or one 'fontLibraryHash'",
+            ));
+        }
+        if (!files.is_empty() || hash.is_some()) && self.by_field.contains_key("fonts") {
+            return Err(ApiError::bad_request(
+                "send 'fonts' or a 'fontLibrary', not both; put the fonts in the library",
+            ));
+        }
+        if let Some(hash) = hash {
+            let found = state.font_libraries.recall(&caller.0, hash);
+            self.font_library = Some(found.ok_or_else(|| {
+                ApiError::new(
+                    StatusCode::NOT_FOUND,
+                    "font_library_not_cached",
+                    "no font library with that hash is cached; send the ZIP",
+                )
+            })?);
+            return Ok(());
+        }
+        let Some(zip) = files.pop() else {
+            if self.fields.contains_key("fontLibrary") {
+                return Err(ApiError::bad_request("'fontLibrary' is a file"));
+            }
+            return Ok(());
+        };
+        let (libraries, scope) = (state.font_libraries.clone(), caller.0.clone());
+        let unpacked =
+            rusticdoc_core::pdfops::blocking(state.config.api_timeout, move |deadline| {
+                Ok(libraries.add(&scope, &zip, &deadline))
+            })
+            .await?;
+        self.font_library = Some(unpacked.map_err(|e| match e {
+            LibraryError::Full => ApiError::new(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "busy",
+                "the font libraries in use have all the disk they may take; try again later",
             ),
             LibraryError::Failed(e) => e.into(),
         })?);

@@ -591,6 +591,13 @@ pub struct PreviewForm {
     /// the file.
     #[schema(rename = "assetLibraryHash")]
     pub asset_library_hash: Option<String>,
+    /// A ZIP of fonts the template may use, as on `/v1/render`. Multipart only.
+    #[schema(rename = "fontLibrary", value_type = String, format = Binary, required = false)]
+    pub font_library: Option<String>,
+    /// The hex SHA-256 of a `fontLibrary` this caller sent recently, in place of
+    /// the file.
+    #[schema(rename = "fontLibraryHash")]
+    pub font_library_hash: Option<String>,
 }
 
 /// Preview a template
@@ -660,6 +667,13 @@ pub struct DraftPreviewForm {
     /// the file.
     #[schema(rename = "assetLibraryHash")]
     pub asset_library_hash: Option<String>,
+    /// A ZIP of fonts the template may use, as on `/v1/render`.
+    #[schema(rename = "fontLibrary", value_type = String, format = Binary, required = false)]
+    pub font_library: Option<String>,
+    /// The hex SHA-256 of a `fontLibrary` this caller sent recently, in place of
+    /// the file.
+    #[schema(rename = "fontLibraryHash")]
+    pub font_library_hash: Option<String>,
 }
 
 /// Preview a file

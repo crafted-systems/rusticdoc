@@ -355,6 +355,11 @@ impl Pipeline {
                 ..self.assets.clone()
             },
             stand_ins,
+            library_fonts: options
+                .font_library
+                .as_ref()
+                .map(|library| library.fonts().to_vec())
+                .unwrap_or_default(),
         };
         let pdf = self
             .renderer

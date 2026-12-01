@@ -144,6 +144,6 @@ These steps need a PDF, so with `to=odt` they get a `400`. To choose your own or
 
 ## Fonts and other parts of the form
 
-`fonts` files apply to this request alone (see [fonts](/docs/guides/fonts/)), and `assets` and `htmlEngine` apply to HTML (see [HTML to PDF](/docs/guides/html/)). `downloadFrom` works here the way it does in [the pipeline guide](/docs/guides/pipeline/#form-fields), and a [webhook](/docs/guides/webhooks/) header works here too.
+`fonts` files and a `fontLibrary` apply to this request alone (see [fonts](/docs/guides/fonts/#send-a-font-library)), and `assets` and `htmlEngine` apply to HTML (see [HTML to PDF](/docs/guides/html/)). `downloadFrom` works here the way it does in [the pipeline guide](/docs/guides/pipeline/#form-fields), and a [webhook](/docs/guides/webhooks/) header works here too.
 
 The response headers are the same as on [`/v1/render`](/docs/guides/pipeline/#response-headers).

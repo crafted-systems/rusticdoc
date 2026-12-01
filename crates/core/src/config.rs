@@ -62,6 +62,8 @@ pub struct Config {
     pub max_asset_storage: u64,
     /// Most disk the asset libraries sent with requests may take.
     pub max_asset_library_space: u64,
+    /// Most disk the font libraries sent with requests may take.
+    pub max_font_library_space: u64,
     /// This replica's copy of the stored assets, on its own disk.
     pub asset_cache_dir: PathBuf,
     /// How often a replica looks for fonts and assets added, changed or deleted
@@ -286,6 +288,7 @@ impl Default for Config {
             max_stored_assets: 2_000,
             max_asset_storage: 1024 * 1024 * 1024,
             max_asset_library_space: 512 * 1024 * 1024,
+            max_font_library_space: 512 * 1024 * 1024,
             asset_cache_dir: std::env::temp_dir().join("rusticdoc-stored-assets"),
             store_sync_interval: Duration::from_secs(30),
             api_key: None,
@@ -450,6 +453,9 @@ impl Config {
         }
         if let Some(v) = positive_size(&get, &mut c.problems, "MAX_ASSET_LIBRARY_SPACE") {
             c.max_asset_library_space = v as u64;
+        }
+        if let Some(v) = positive_size(&get, &mut c.problems, "MAX_FONT_LIBRARY_SPACE") {
+            c.max_font_library_space = v as u64;
         }
         if let Some(v) = get("ASSET_CACHE_DIR") {
             c.asset_cache_dir = PathBuf::from(v);
@@ -1108,6 +1114,16 @@ mod tests {
             ),
             ("RUSTICDOC_MAX_TEMPLATES", "0", "a whole number above 0"),
             (
+                "RUSTICDOC_MAX_FONT_LIBRARY_SPACE",
+                "0",
+                "a size above 0, like 2GB",
+            ),
+            (
+                "RUSTICDOC_MAX_FONT_LIBRARY_SPACE",
+                "1 gig",
+                "a size above 0, like 2GB",
+            ),
+            (
                 "RUSTICDOC_LIBREOFFICE_MAX_JOBS",
                 "0",
                 "a whole number above 0",
@@ -1145,8 +1161,11 @@ mod tests {
             ("RUSTICDOC_RENDER_MEMORY", "2GB"),
             ("RUSTICDOC_API_TIMEOUT", "1m"),
             ("RUSTICDOC_LIBREOFFICE_MAX_JOBS", "1000"),
+            ("RUSTICDOC_MAX_FONT_LIBRARY_SPACE", "1GB"),
         ]);
         assert!(c.check().is_ok(), "{:?}", c.check());
+        assert_eq!(c.max_font_library_space, 1024 * 1024 * 1024);
+        assert_eq!(from(&[]).max_font_library_space, 512 * 1024 * 1024);
         assert_eq!(c.libreoffice_max_jobs, 1000);
         assert_eq!(from(&[]).libreoffice_max_jobs, 10);
         assert_eq!(c.workers, 3);
