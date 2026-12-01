@@ -97,6 +97,8 @@ pub struct Config {
     pub max_render_bytes: usize,
     /// Most temporary files one LibreOffice conversion may write.
     pub libreoffice_max_disk: u64,
+    /// Jobs a LibreOffice worker serves before it is replaced.
+    pub libreoffice_max_jobs: u64,
     /// `RUSTICDOC_LIBREOFFICE_SANDBOX_DISABLED`: LibreOffice workers aren't
     /// confined with Landlock.
     pub libreoffice_sandbox_disabled: bool,
@@ -303,6 +305,7 @@ impl Default for Config {
             batch_limit: 100,
             max_render_bytes: crate::limits::DEFAULT_MAX_RENDER_BYTES,
             libreoffice_max_disk: crate::limits::DEFAULT_LIBREOFFICE_MAX_DISK,
+            libreoffice_max_jobs: crate::convert::DEFAULT_MAX_JOBS,
             libreoffice_sandbox_disabled: false,
             max_form_parts: crate::limits::DEFAULT_MAX_FORM_PARTS,
             max_async_jobs: 8,
@@ -531,6 +534,9 @@ impl Config {
         }
         if let Some(v) = size(&get, &mut c.problems, "LIBREOFFICE_MAX_DISK") {
             c.libreoffice_max_disk = v as u64;
+        }
+        if let Some(v) = positive_number(&get, &mut c.problems, "LIBREOFFICE_MAX_JOBS") {
+            c.libreoffice_max_jobs = v as u64;
         }
         if let Some(v) = get("RENDER_MODE") {
             c.render_mode_set = true;
@@ -867,14 +873,11 @@ fn positive_duration(get: &Get, problems: &mut Vec<String>, key: &str) -> Option
     })
 }
 
+/// What [`parse_flag`] accepts, for a message that refuses a value.
+pub(crate) const FLAG_EXPECTED: &str = "1, true, yes or on, or 0, false, no or off";
+
 fn flag(get: &Get, problems: &mut Vec<String>, key: &str) -> Option<bool> {
-    read(
-        get,
-        problems,
-        key,
-        "1, true, yes or on, or 0, false, no or off",
-        parse_flag,
-    )
+    read(get, problems, key, FLAG_EXPECTED, parse_flag)
 }
 
 #[cfg(test)]
@@ -1104,6 +1107,16 @@ mod tests {
                 "a size above 0, like 2GB",
             ),
             ("RUSTICDOC_MAX_TEMPLATES", "0", "a whole number above 0"),
+            (
+                "RUSTICDOC_LIBREOFFICE_MAX_JOBS",
+                "0",
+                "a whole number above 0",
+            ),
+            (
+                "RUSTICDOC_LIBREOFFICE_MAX_JOBS",
+                "ten",
+                "a whole number above 0",
+            ),
             ("RUSTICDOC_JOB_TTL", "0s", "a duration above 0, like 30s"),
         ] {
             let err = from(&[(name, bad)]).check().unwrap_err();
@@ -1131,8 +1144,11 @@ mod tests {
             ("RUSTICDOC_WORKERS", " 3 "),
             ("RUSTICDOC_RENDER_MEMORY", "2GB"),
             ("RUSTICDOC_API_TIMEOUT", "1m"),
+            ("RUSTICDOC_LIBREOFFICE_MAX_JOBS", "1000"),
         ]);
         assert!(c.check().is_ok(), "{:?}", c.check());
+        assert_eq!(c.libreoffice_max_jobs, 1000);
+        assert_eq!(from(&[]).libreoffice_max_jobs, 10);
         assert_eq!(c.workers, 3);
         assert_eq!(c.render_memory, 2 * 1024 * 1024 * 1024);
         assert_eq!(c.api_timeout, Duration::from_secs(60));
