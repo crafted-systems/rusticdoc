@@ -9,19 +9,22 @@ sidebar:
 
 rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. A new minor number, like 0.2.0, may change behaviour you rely on, and its entry here says what changed. A new patch number, like 0.1.1, fixes faults and may add features, without changing what works. Pin the exact version, and read the entry before you move to a new minor one.
 
-## Unreleased
+## 0.5.0
+
+Released on 1 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.5.0`, for amd64 and arm64.
 
 A setting with a value the service can't parse now stops it from starting, where before the default stayed in place without a word. This changes what starts:
 
 - A number, size or duration that doesn't parse, like `RUSTICDOC_RENDER_MEMORY=2g` or `RUSTICDOC_API_TIMEOUT=1m30s`, stops the service. The message names the variable, the value and the form it expects.
 - Booleans accept `1`, `true`, `yes` or `on`, and `0`, `false`, `no` or `off`, in any case. `RUSTICDOC_DOWNLOAD_FROM_DISABLED=TRUE` now turns `downloadFrom` off, where it left it on. Any other value, like `y` or `enabled`, stops the service.
 
-Check your settings against the [configuration reference](/docs/reference/configuration/#how-values-are-read) before you upgrade.
+Check your settings against the [configuration reference](/docs/reference/configuration/#how-values-are-read) before you upgrade. `RUSTICDOC_LIBREOFFICE_MAX_JOBS`, `RUSTICDOC_SIGNING_TSA_ALLOW_HTTP` and `RUSTICDOC_SIGNING_OUTBOUND_ALLOW_PRIVATE` follow the same rules.
 
-Also:
+It also adds and fixes:
 
 - `RUSTICDOC_MISSING_FONT_ADVICE` sets the sentence that ends validation's warning about a font the service lacks, or `none` leaves it out. A service that puts rusticdoc behind its own API can stop sending callers to `/v1/fonts` and a fonts directory they can't reach.
 - Without `RUSTICDOC_STORE`, that warning no longer names `/v1/fonts`, which answers 501 then. It ends "Mount it in the fonts directory".
+- The CLI's `--tsa-url` now follows `RUSTICDOC_SIGNING_TSA_ALLOW_HTTP`, as its help says. It was read only when `RUSTICDOC_SIGNING_TSA_URL` was set.
 
 ## 0.4.0
 
