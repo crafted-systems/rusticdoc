@@ -11,13 +11,14 @@ const walk = (d) => readdirSync(d).flatMap((n) => {
   return statSync(p).isDirectory() ? (n === 'tests' ? [] : walk(p)) : p.endsWith('.rs') ? [p] : [];
 });
 const names = (text) => new Set(text.match(/\bRUSTICDOC_[A-Z0-9_]*[A-Z0-9]\b/g) ?? []);
-// Settings in from_vars are read through a closure that adds the prefix at run time.
+// Settings in from_vars are read through closures and helpers that add the prefix
+// at run time, so every upper-case string there is a setting's name.
 const read = (p) => {
   const text = readFileSync(p, 'utf8');
   const start = text.indexOf('vars(&format!("RUSTICDOC_{k}"))');
   const end = text.indexOf('\n    }\n', start);
   const prefixed = start < 0 ? '' : text.slice(start, end);
-  return [...names(text), ...[...prefixed.matchAll(/\bget\("([A-Z0-9_]+)"\)/g)].map((m) => `RUSTICDOC_${m[1]}`)];
+  return [...names(text), ...[...prefixed.matchAll(/"([A-Z][A-Z0-9_]*[A-Z0-9])"/g)].map((m) => `RUSTICDOC_${m[1]}`)];
 };
 const code = new Set(walk(join(root, '../crates')).flatMap(read));
 code.add('RUSTICDOC_WRITE_FIXTURES'); // named on the page as test-only

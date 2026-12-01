@@ -18,6 +18,11 @@ A setting with a value the service can't parse now stops it from starting, where
 
 Check your settings against the [configuration reference](/docs/reference/configuration/#how-values-are-read) before you upgrade.
 
+Also:
+
+- `RUSTICDOC_MISSING_FONT_ADVICE` sets the sentence that ends validation's warning about a font the service lacks, or `none` leaves it out. A service that puts rusticdoc behind its own API can stop sending callers to `/v1/fonts` and a fonts directory they can't reach.
+- Without `RUSTICDOC_STORE`, that warning no longer names `/v1/fonts`, which answers 501 then. It ends "Mount it in the fonts directory".
+
 ## 0.4.0
 
 Released on 30 November 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.4.0`, for amd64 and arm64.

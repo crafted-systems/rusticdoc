@@ -962,13 +962,17 @@ pub async fn validate(
             Some(face) => format!("it will be drawn in {face}"),
             None => "another font will stand in".to_string(),
         };
+        let mut message = format!(
+            "the template uses the font '{family}', which the service does not have; \
+             {instead}, which can move line and page breaks"
+        );
+        if let Some(advice) = state.config.missing_font_advice() {
+            message.push_str(". ");
+            message.push_str(advice);
+        }
         diagnostics.push(rusticdoc_template::Diagnostic {
             severity: rusticdoc_template::Severity::Warning,
-            message: format!(
-                "the template uses the font '{family}', which the service does not have; \
-                 {instead}, which can move line and page breaks. \
-                 Upload it to /v1/fonts or mount it in the fonts directory"
-            ),
+            message,
             location: None,
         });
     }
