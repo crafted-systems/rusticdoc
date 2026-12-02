@@ -150,12 +150,15 @@ fn inherited(doc: &lopdf::Document, mut id: ObjectId, key: &[u8]) -> Option<Obje
 const MAX_DRAWINGS: usize = 4;
 static DRAWINGS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(MAX_DRAWINGS);
 
-/// Draws page `page` (from 1) of `pdf` as a PNG of `size`.
+/// Draws page `page` (from 1) of `pdf` as a PNG of `size`. With `annotations`
+/// off, only the page's own content is drawn: what a mark in that content
+/// needs, since a viewer draws annotations above it.
 pub async fn draw(
     bin: Option<&Path>,
     pdf: bytes::Bytes,
     page: u32,
     size: Size,
+    annotations: bool,
     timeout: Duration,
 ) -> ApiResult<Drawn> {
     let Some(bin) = bin else {
@@ -207,6 +210,9 @@ pub async fn draw(
         "-scale-to-y".into(),
         (h.round() as u32).max(1).to_string(),
     ]);
+    if !annotations {
+        args.push("-hide-annotations".into());
+    }
     args.extend(["in.pdf".into(), "out".into()]);
     // One of the few places a drawing may run in, waited for within the
     // request's time: a caller's requests cost little to send, and each of

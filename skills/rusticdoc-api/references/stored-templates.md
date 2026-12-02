@@ -306,7 +306,7 @@ The response is `image/png`, with the rendered document's page count in `X-Page-
 
 The container image includes `pdftoppm`. Anywhere else, install poppler or set `RUSTICDOC_PDFTOPPM_BIN`.
 
-To mark a preview, send `X-Preview-Mark` with a line of text, like `X-Preview-Mark: SAMPLE`. The text is drawn in grey across every page, over the content, so the page you get has it whatever the template draws. It's 1 to 64 printable ASCII characters, and anything else gets a `400`. It's a header so that a service in front of rusticdoc can mark the previews it hands out, and a form passed on from its customer can't take the mark off. Both preview routes take it.
+To mark a preview, send `X-Preview-Mark` with a line of text, like `X-Preview-Mark: SAMPLE`. The text is drawn in grey across every page, over the content, so the page you get has it whatever the template draws. A viewer draws annotations above a page's content, where one could cover the mark, so a marked preview draws a PDF's form fields into the page first, under the mark, and leaves its other annotations, like notes and shapes, out of the picture. It's 1 to 64 printable ASCII characters, and anything else gets a `400`. It's a header so that a service in front of rusticdoc can mark the previews it hands out, and a form passed on from its customer can't take the mark off. Both preview routes take it.
 
 To preview a draft without storing it, send it as `template` to `POST /v1/templates/preview`, a form with the same fields. It needs no store, and it answers as above:
 

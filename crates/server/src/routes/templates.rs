@@ -841,11 +841,22 @@ impl PreviewAsk {
             state.engines.check_steps(&req.steps)?;
             crate::routes::render::execute(state, req).await?.bytes
         };
-        // Over the content of every page, so that no template can cover it and
-        // whichever page is drawn has it.
+        // Over the content of every page, so that whichever page is drawn has
+        // it. A viewer draws annotations above a page's content, so one could
+        // cover the mark: form fields are flattened into the content first,
+        // where the mark goes over them, and the page is then drawn without
+        // its annotations.
+        let marked = mark.is_some();
         let pdf = match mark {
             None => pdf,
             Some(text) => {
+                let left = timeout.saturating_sub(started.elapsed());
+                let pdf = state
+                    .engines
+                    .pdf
+                    .flatten(&Document::new("preview.pdf", pdf), left)
+                    .await?
+                    .bytes;
                 let overlay = rusticdoc_core::pdfops::Overlay {
                     kind: rusticdoc_core::pdfops::OverlayKind::Text {
                         text,
@@ -869,7 +880,7 @@ impl PreviewAsk {
             }
         };
         let left = timeout.saturating_sub(started.elapsed());
-        let drawn = crate::preview::draw(bin.as_deref(), pdf, page, size, left).await?;
+        let drawn = crate::preview::draw(bin.as_deref(), pdf, page, size, !marked, left).await?;
         Ok((
             [
                 (header::CONTENT_TYPE, "image/png".to_string()),

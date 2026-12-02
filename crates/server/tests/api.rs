@@ -3506,3 +3506,88 @@ async fn a_preview_is_marked_when_the_request_asks() {
         assert_eq!(res.status(), StatusCode::BAD_REQUEST, "{wrong:?}");
     }
 }
+
+/// A one-page PDF with an annotation of `subtype` whose appearance paints the
+/// whole page black, above the page's own content.
+fn covered_pdf(subtype: &str) -> Vec<u8> {
+    use lopdf::{Dictionary, Object, Stream};
+    let mut pdf = lopdf::Document::load_mem(&rusticdoc_core::pdfops::fixtures::pages(1)).unwrap();
+    let page = *pdf.get_pages().get(&1).unwrap();
+    let mut form = Dictionary::new();
+    form.set("Type", "XObject");
+    form.set("Subtype", "Form");
+    form.set("BBox", vec![0.into(), 0.into(), 2000.into(), 2000.into()]);
+    let paint = pdf.add_object(Stream::new(form, b"0 0 0 rg 0 0 2000 2000 re f".to_vec()));
+    let mut appearance = Dictionary::new();
+    appearance.set("N", paint);
+    let mut annot = Dictionary::new();
+    annot.set("Type", "Annot");
+    annot.set("Subtype", subtype);
+    annot.set("Rect", vec![0.into(), 0.into(), 2000.into(), 2000.into()]);
+    annot.set("F", 4);
+    annot.set("AP", appearance);
+    if subtype == "Widget" {
+        annot.set("FT", "Tx");
+        annot.set("T", Object::string_literal("cover"));
+    }
+    let annot = pdf.add_object(annot);
+    pdf.get_object_mut(page)
+        .unwrap()
+        .as_dict_mut()
+        .unwrap()
+        .set("Annots", vec![Object::Reference(annot)]);
+    let mut out = Vec::new();
+    pdf.save_to(&mut out).unwrap();
+    out
+}
+
+#[tokio::test]
+async fn an_annotation_cannot_cover_a_previews_mark() {
+    let c = config();
+    if c.pdftoppm_bin.is_none() {
+        eprintln!("skipped: no pdftoppm here");
+        return;
+    }
+    let router = app(AppState::new(c));
+    let preview = |pdf: Vec<u8>, mark: bool| {
+        let mut req = post_binary(
+            "/v1/templates/preview",
+            &[
+                ("template", Some("page.pdf"), pdf),
+                ("width", None, b"200".to_vec()),
+            ],
+        );
+        if mark {
+            req.headers_mut()
+                .insert("x-preview-mark", "TEST PREVIEW".parse().unwrap());
+        }
+        let router = router.clone();
+        async move {
+            let res = router.oneshot(req).await.unwrap();
+            assert_eq!(res.status(), StatusCode::OK);
+            bytes_of(res).await
+        }
+    };
+    let bare = rusticdoc_core::pdfops::fixtures::pages(1);
+    let marked = preview(bare.clone(), true).await;
+    assert_ne!(marked, preview(bare.clone(), false).await);
+
+    // A note, a stamp or a shape drawn above the page: without a mark it is
+    // drawn and hides the page. With one it is left out, so the mark shows as
+    // it does on the bare page.
+    let square = covered_pdf("Square");
+    assert_ne!(
+        preview(square.clone(), false).await,
+        preview(bare.clone(), false).await,
+        "the cover is drawn when nothing is marked"
+    );
+    assert_eq!(preview(square, true).await, marked);
+
+    // A form field is part of the document, so it is drawn: into the page,
+    // with the mark over it.
+    let widget = covered_pdf("Widget");
+    let covered = preview(widget.clone(), false).await;
+    let covered_and_marked = preview(widget, true).await;
+    assert_ne!(covered_and_marked, covered, "the mark is over the field");
+    assert_ne!(covered_and_marked, marked, "the field is still drawn");
+}
