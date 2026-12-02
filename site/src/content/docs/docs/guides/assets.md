@@ -115,6 +115,18 @@ On a miss you get `404 asset_library_not_cached` and send the ZIP. A hit is neve
 
 Libraries are unpacked to the temp directory, where all of them together take at most `RUSTICDOC_MAX_ASSET_LIBRARY_SPACE`, 512 MB by default. The ones nothing uses are removed to make room, the one used longest ago first. A library that takes more than the limit gets a `400`, and one that finds the room taken by others in use gets `503 busy`.
 
+### Keep libraries apart behind a proxy
+
+A service that puts rusticdoc behind its own API uses one API key for all of its customers, so their libraries would share one set, and a customer who knew the hash of another's library could name it. Send `X-Library-Scope` with a name for the customer, and the libraries of that request are kept under that name: a library is recalled only by a request with the same name, whatever hash its form carries. The name is 1 to 64 letters, digits, `_` and `-`, and anything else gets a `400`. It's a header, so your proxy sets it and a form passed on from a customer can't change it. Asset libraries and font libraries both follow it.
+
+```bash test
+curl -F template=@note.html -F 'data={"name":"Amani"}' -H "X-Library-Scope: customer-17" \
+  -F assetLibrary=@library.zip http://localhost:9027/v1/render -o scoped.html
+HASH=$(openssl dgst -sha256 -r library.zip | cut -d' ' -f1)
+[ "$(curl -s -o /dev/null -w '%{http_code}' -F template=@note.html -F 'data={"name":"Amani"}' \
+  -H "X-Library-Scope: customer-18" -F "assetLibraryHash=$HASH" http://localhost:9027/v1/render)" = 404 ]
+```
+
 A library adds to the mounted and stored assets and doesn't hide them, so a service shared by customers who mustn't see each other's assets should hold none of its own.
 
 ## What reaches other replicas

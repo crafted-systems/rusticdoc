@@ -387,6 +387,60 @@ pub async fn zip_off_thread(
     pdfops::blocking(timeout, move |_| zip_documents(&name, &docs)).await
 }
 
+/// The most files a ZIP may hold for [`zip_page_counts`] to count them.
+pub const MAX_COUNTED_FILES: usize = 1000;
+/// The largest PDF in a ZIP whose pages are counted, as for a PDF on its own.
+const MAX_COUNTED_PDF_BYTES: u64 = 32 * 1024 * 1024;
+
+/// How many pages each file in `zip` has, in the order the archive lists its
+/// files: 0 for one that is not a PDF, that is larger than 32 MB or that
+/// cannot be read. For a caller that meters by length and is sent several
+/// files at once. An error when the archive cannot be read, holds more than
+/// [`MAX_COUNTED_FILES`] files, or the time runs out: a list with a count
+/// missing would put every count after it against the wrong file.
+pub fn zip_page_counts(zip: &Document, deadline: &pdfops::Deadline) -> Result<Vec<u32>> {
+    use std::io::Read as _;
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip.bytes.as_ref()))?;
+    if archive.len() > MAX_COUNTED_FILES {
+        return Err(Error::InvalidRequest(format!(
+            "the ZIP has more than {MAX_COUNTED_FILES} files"
+        )));
+    }
+    let mut counts = Vec::with_capacity(archive.len());
+    for index in 0..archive.len() {
+        deadline.check()?;
+        let mut entry = archive.by_index(index)?;
+        let name = entry.name()?.to_string();
+        let pdf = name.to_ascii_lowercase().ends_with(".pdf");
+        if !pdf || entry.is_dir() || entry.size() > MAX_COUNTED_PDF_BYTES {
+            counts.push(0);
+            continue;
+        }
+        // The size is the archive's word; what is read is bounded all the same.
+        let mut bytes = Vec::new();
+        let read = entry
+            .by_ref()
+            .take(MAX_COUNTED_PDF_BYTES + 1)
+            .read_to_end(&mut bytes);
+        let whole = read.is_ok() && bytes.len() as u64 <= MAX_COUNTED_PDF_BYTES;
+        counts.push(if whole {
+            pdfops::page_count(&Document::new(name, bytes)).unwrap_or(0)
+        } else {
+            0
+        });
+    }
+    Ok(counts)
+}
+
+/// As [`zip_page_counts`], off the async threads and behind the blocking permits.
+pub async fn zip_page_counts_off_thread(
+    zip: &Document,
+    timeout: std::time::Duration,
+) -> Result<Vec<u32>> {
+    let zip = zip.clone();
+    pdfops::blocking(timeout, move |deadline| zip_page_counts(&zip, &deadline)).await
+}
+
 impl From<zip::result::ZipError> for Error {
     fn from(e: zip::result::ZipError) -> Self {
         Error::Engine {
@@ -520,6 +574,39 @@ pub fn parse_steps(list: &str, fields: &BTreeMap<String, String>) -> Result<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_zip_counts_the_pages_of_each_file_in_its_own_order() {
+        use crate::pdfops::fixtures;
+        let deadline = pdfops::Deadline::new(std::time::Duration::from_secs(30));
+        let zip = zip_documents(
+            "out",
+            &[
+                Document::new("b.pdf", fixtures::pages(3)),
+                Document::new("notes.txt", b"three pages, it says".to_vec()),
+                Document::new("a.PDF", fixtures::pages(12)),
+                // Named a PDF and not one: no pages, and the list keeps its place.
+                Document::new("broken.pdf", b"%PDF-1.7 and nothing else".to_vec()),
+                Document::new("last.pdf", fixtures::pages(1)),
+            ],
+        )
+        .unwrap();
+        assert_eq!(zip_page_counts(&zip, &deadline).unwrap(), [3, 0, 12, 0, 1]);
+
+        // Not an archive, too many files, or out of time: no list, never a short one.
+        let not_zip = Document::new("x.zip", b"not a zip".to_vec());
+        assert!(zip_page_counts(&not_zip, &deadline).is_err());
+        let many: Vec<Document> = (0..=MAX_COUNTED_FILES)
+            .map(|i| Document::new(format!("{i}.txt"), b"x".to_vec()))
+            .collect();
+        let many = zip_documents("many", &many).unwrap();
+        assert!(zip_page_counts(&many, &deadline).is_err());
+        let late = pdfops::Deadline::new(std::time::Duration::ZERO);
+        assert!(matches!(
+            zip_page_counts(&zip, &late),
+            Err(Error::Timeout(_))
+        ));
+    }
 
     #[test]
     fn steps_parse_in_order_with_their_fields() {
