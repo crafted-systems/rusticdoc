@@ -202,6 +202,7 @@ The file is named after `outputFilename`, or after the template if you didn't se
 | `content-disposition` | Files | `attachment; filename="..."` |
 | `x-fonts-used` | PDF results of up to 32 MB | The fonts named in the PDF, like `LiberationSans, LiberationSans-Bold`. Check it to catch a font that fell back. See [fonts](/docs/guides/fonts/) |
 | `x-page-count` | PDF results of up to 32 MB, and every page preview | How many pages the document has |
+| `x-page-counts` | ZIP results of up to 256 MB and 1000 files | How many pages each file in the ZIP has, like `3,12,0`, in the order the ZIP lists its files. A file that isn't a PDF, or is a PDF over 32 MB, is a `0`. The header is left out when the files can't all be counted within 10 seconds |
 | `server-timing` | Files | Milliseconds per stage, like `template;dur=18, convert;dur=67` |
 | `x-rusticdoc-version` | Authenticated routes, and every route when no credentials are configured | The service version |
 | `x-content-type-options` | Every response | `nosniff` |

@@ -306,7 +306,8 @@ impl Form {
     /// Reads `assetLibrary`, the ZIP of assets a request brings, or finds the one
     /// `assetLibraryHash` names, and the same for `fontLibrary` and
     /// `fontLibraryHash`. What the form's options and steps are read after this
-    /// see them.
+    /// see them. A request with an `X-Library-Scope` recalls only what was sent
+    /// under that name, whatever hash its form names.
     pub async fn open_library(&mut self, state: &AppState, caller: &Principal) -> ApiResult<()> {
         self.open_asset_library(state, caller).await?;
         self.open_font_library(state, caller).await
@@ -326,7 +327,7 @@ impl Form {
         // Stateless by contract, as for a template: a miss is a 404 and the client
         // sends the ZIP again.
         if let Some(hash) = hash {
-            let found = state.libraries.recall(&caller.0, hash);
+            let found = state.libraries.recall(&caller.library_scope(), hash);
             self.library = Some(found.ok_or_else(|| {
                 ApiError::new(
                     StatusCode::NOT_FOUND,
@@ -342,7 +343,7 @@ impl Form {
             }
             return Ok(());
         };
-        let (libraries, scope) = (state.libraries.clone(), caller.0.clone());
+        let (libraries, scope) = (state.libraries.clone(), caller.library_scope());
         let unpacked =
             rusticdoc_core::pdfops::blocking(state.config.api_timeout, move |deadline| {
                 Ok(libraries.add(&scope, &zip, &deadline))
@@ -378,7 +379,7 @@ impl Form {
             ));
         }
         if let Some(hash) = hash {
-            let found = state.font_libraries.recall(&caller.0, hash);
+            let found = state.font_libraries.recall(&caller.library_scope(), hash);
             self.font_library = Some(found.ok_or_else(|| {
                 ApiError::new(
                     StatusCode::NOT_FOUND,
@@ -394,7 +395,7 @@ impl Form {
             }
             return Ok(());
         };
-        let (libraries, scope) = (state.font_libraries.clone(), caller.0.clone());
+        let (libraries, scope) = (state.font_libraries.clone(), caller.library_scope());
         let unpacked =
             rusticdoc_core::pdfops::blocking(state.config.api_timeout, move |deadline| {
                 Ok(libraries.add(&scope, &zip, &deadline))
@@ -556,9 +557,29 @@ pub fn request_id(headers: &HeaderMap) -> String {
 /// a courtesy to the caller: past this the file goes out without it.
 const PAGE_COUNT_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// How long the files of a ZIP may take to have their pages counted, all of
+/// them together.
+const ZIP_PAGE_COUNT_TIMEOUT: Duration = Duration::from_secs(10);
+/// The largest ZIP whose files are counted.
+const MAX_COUNTED_ZIP_BYTES: usize = 256 * 1024 * 1024;
+
 /// A file download with the pipeline timings in a header. A PDF also says
-/// which fonts it names and how many pages it has.
+/// which fonts it names and how many pages it has, and a ZIP how many pages
+/// each of its files has.
 pub async fn download(out: Output) -> Response {
+    // `X-Page-Counts: 3,12,0`, in the order the ZIP lists its files, with a 0
+    // for a file that has no pages to count. All of them or none: a caller
+    // reads the list against the files by position.
+    let each = if out.content_type == "application/zip" && out.bytes.len() <= MAX_COUNTED_ZIP_BYTES
+    {
+        let zip = Document::new(out.name.clone(), out.bytes.clone());
+        rusticdoc_core::job::zip_page_counts_off_thread(&zip, ZIP_PAGE_COUNT_TIMEOUT)
+            .await
+            .ok()
+            .filter(|counts| !counts.is_empty())
+    } else {
+        None
+    };
     // Bytes are cheap to clone. Very large files skip the font scan and the
     // page count, and the rest are read off the async threads.
     let (fonts, pages) = if out.content_type == "application/pdf"
@@ -600,6 +621,12 @@ pub async fn download(out: Output) -> Response {
     // reads one name everywhere.
     if let Some(pages) = pages.filter(|n| *n > 0) {
         headers.insert("x-page-count", HeaderValue::from(pages));
+    }
+    if let Some(each) = each {
+        let list: Vec<String> = each.iter().map(u32::to_string).collect();
+        if let Ok(v) = HeaderValue::from_str(&list.join(",")) {
+            headers.insert("x-page-counts", v);
+        }
     }
     let timings: Vec<String> = out
         .timings

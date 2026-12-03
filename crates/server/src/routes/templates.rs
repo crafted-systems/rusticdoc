@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use axum::extract::{Multipart, Path, Query, Request, State};
-use axum::http::{HeaderName, StatusCode, header};
+use axum::http::{HeaderMap, HeaderName, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use rusticdoc_core::store::{self, Store, StoreError, TemplateMeta, TemplatePage};
@@ -703,8 +703,35 @@ pub async fn draft_preview(
     ask.draw(&state, template).await
 }
 
+/// The header that asks for a line of text drawn across the page.
+const PREVIEW_MARK: &str = "x-preview-mark";
+/// The longest a preview's mark may be.
+const MAX_PREVIEW_MARK: usize = 64;
+
+/// The request's `X-Preview-Mark`: one line of 1 to 64 printable ASCII
+/// characters. In a header, so that a service in front of this one can mark
+/// the previews it hands out whatever the form it passes on says. A value that
+/// cannot be drawn is refused, never left out.
+fn preview_mark(headers: &HeaderMap) -> ApiResult<Option<String>> {
+    let mut sent = headers.get_all(PREVIEW_MARK).iter();
+    let Some(value) = sent.next() else {
+        return Ok(None);
+    };
+    let text = value.to_str().unwrap_or("").trim();
+    let fits = (1..=MAX_PREVIEW_MARK).contains(&text.len())
+        && text.bytes().all(|b| b == b' ' || b.is_ascii_graphic());
+    if !fits || sent.next().is_some() {
+        return Err(ApiError::bad_request(format!(
+            "'X-Preview-Mark' is one line of 1 to {MAX_PREVIEW_MARK} printable ASCII characters"
+        )));
+    }
+    Ok(Some(text.to_string()))
+}
+
 /// What a preview asks for, read and checked before the template is found.
 struct PreviewAsk {
+    /// The text to draw across the page, when the request asked for a mark.
+    mark: Option<String>,
     form: Form,
     data: serde_json::Value,
     ctx: serde_json::Value,
@@ -725,6 +752,7 @@ impl PreviewAsk {
             ));
         }
         let started = std::time::Instant::now();
+        let mark = preview_mark(req.headers())?;
         let mut form = Form::from_request(req, state).await?;
         // First, because the first file left is the template.
         let data = form.json("data")?;
@@ -745,6 +773,7 @@ impl PreviewAsk {
         };
         let size = crate::preview::Size::parse(form.field("width"), form.field("dpi"))?;
         Ok(Self {
+            mark,
             form,
             data,
             ctx,
@@ -759,6 +788,7 @@ impl PreviewAsk {
     /// page asked for.
     async fn draw(self, state: &AppState, template: Document) -> ApiResult<Response> {
         let Self {
+            mark,
             form,
             data,
             ctx,
@@ -811,8 +841,46 @@ impl PreviewAsk {
             state.engines.check_steps(&req.steps)?;
             crate::routes::render::execute(state, req).await?.bytes
         };
+        // Over the content of every page, so that whichever page is drawn has
+        // it. A viewer draws annotations above a page's content, so one could
+        // cover the mark: form fields are flattened into the content first,
+        // where the mark goes over them, and the page is then drawn without
+        // its annotations.
+        let marked = mark.is_some();
+        let pdf = match mark {
+            None => pdf,
+            Some(text) => {
+                let left = timeout.saturating_sub(started.elapsed());
+                let pdf = state
+                    .engines
+                    .pdf
+                    .flatten(&Document::new("preview.pdf", pdf), left)
+                    .await?
+                    .bytes;
+                let overlay = rusticdoc_core::pdfops::Overlay {
+                    kind: rusticdoc_core::pdfops::OverlayKind::Text {
+                        text,
+                        font_size: 24.0,
+                        colour: "#808080".into(),
+                    },
+                    position: rusticdoc_core::pdfops::Position::Center,
+                    opacity: 0.4,
+                    rotation: 30.0,
+                    scale: 0.62,
+                    pages: String::new(),
+                    placement: None,
+                };
+                let left = timeout.saturating_sub(started.elapsed());
+                state
+                    .engines
+                    .pdf
+                    .stamp(&Document::new("preview.pdf", pdf), &overlay, left)
+                    .await?
+                    .bytes
+            }
+        };
         let left = timeout.saturating_sub(started.elapsed());
-        let drawn = crate::preview::draw(bin.as_deref(), pdf, page, size, left).await?;
+        let drawn = crate::preview::draw(bin.as_deref(), pdf, page, size, !marked, left).await?;
         Ok((
             [
                 (header::CONTENT_TYPE, "image/png".to_string()),

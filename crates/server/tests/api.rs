@@ -3317,3 +3317,277 @@ async fn html_pages_are_drawn_in_their_requests_font_library() {
     .await;
     assert!(fonts_in(&both).contains(brand[0]));
 }
+
+/// Validates a text template that names a font library by hash, as `scope`.
+async fn recall_fonts_as(router: &Router, hash: &str, scope: Option<&str>) -> StatusCode {
+    let mut req = post_binary(
+        "/v1/templates/validate",
+        &[
+            ("template", Some("t.txt"), b"x".to_vec()),
+            ("fontLibraryHash", None, hash.as_bytes().to_vec()),
+        ],
+    );
+    if let Some(scope) = scope {
+        req.headers_mut()
+            .insert("x-library-scope", scope.parse().unwrap());
+    }
+    router.clone().oneshot(req).await.unwrap().status()
+}
+
+#[tokio::test]
+async fn libraries_are_kept_apart_by_the_scope_a_request_names() {
+    let router = app(AppState::new(config()));
+    let zip = zip_of(&[("BrandSans-Regular.ttf", &minimal_font("Brand Sans"))]);
+    let hash = sha256(&zip);
+
+    // Sent under one name.
+    let mut req = post_binary(
+        "/v1/templates/validate",
+        &[
+            ("template", Some("t.txt"), b"x".to_vec()),
+            ("fontLibrary", Some("fonts.zip"), zip.clone()),
+        ],
+    );
+    req.headers_mut()
+        .insert("x-library-scope", "org_a".parse().unwrap());
+    let res = router.clone().oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK, "{}", text(res).await);
+
+    // Recalled under that name, and under no other, whoever knows the hash.
+    assert_eq!(
+        recall_fonts_as(&router, &hash, Some("org_a")).await,
+        StatusCode::OK
+    );
+    assert_eq!(
+        recall_fonts_as(&router, &hash, Some("org_b")).await,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        recall_fonts_as(&router, &hash, None).await,
+        StatusCode::NOT_FOUND
+    );
+
+    // And one sent with no name is not recalled under a name.
+    let other = zip_of(&[("Other-Regular.ttf", &minimal_font("Other"))]);
+    let res = router
+        .clone()
+        .oneshot(post_binary(
+            "/v1/templates/validate",
+            &[
+                ("template", Some("t.txt"), b"x".to_vec()),
+                ("fontLibrary", Some("fonts.zip"), other.clone()),
+            ],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let other = sha256(&other);
+    assert_eq!(recall_fonts_as(&router, &other, None).await, StatusCode::OK);
+    assert_eq!(
+        recall_fonts_as(&router, &other, Some("org_a")).await,
+        StatusCode::NOT_FOUND
+    );
+
+    // A name that is not one is refused, never read as no name.
+    for wrong in ["a b", "a:b", "a/b", ""] {
+        assert_eq!(
+            recall_fonts_as(&router, &other, Some(wrong)).await,
+            StatusCode::BAD_REQUEST,
+            "{wrong:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_zip_says_how_many_pages_each_of_its_files_has() {
+    use rusticdoc_core::pdfops::fixtures;
+    let router = app(AppState::new(config()));
+    let res = router
+        .clone()
+        .oneshot(post_binary(
+            "/v1/pdf/split",
+            &[
+                ("files", Some("in.pdf"), fixtures::pages(5)),
+                ("splitMode", None, b"intervals".to_vec()),
+                ("splitSpan", None, b"2".to_vec()),
+            ],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK, "{}", text(res).await);
+    assert_eq!(res.headers()[header::CONTENT_TYPE], "application/zip");
+    assert_eq!(res.headers()["x-page-counts"], "2,2,1");
+    assert!(res.headers().get("x-page-count").is_none());
+    // In the order the archive lists them.
+    let bytes = bytes_of(res).await;
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let pages: Vec<usize> = (0..archive.len())
+        .map(|i| {
+            let mut pdf = Vec::new();
+            std::io::Read::read_to_end(&mut archive.by_index(i).unwrap(), &mut pdf).unwrap();
+            lopdf::Document::load_mem(&pdf).unwrap().get_pages().len()
+        })
+        .collect();
+    assert_eq!(pages, [2, 2, 1]);
+
+    // Files with no pages to count are a 0 each, so the list still has one
+    // number for every file.
+    let res = router
+        .clone()
+        .oneshot(post_form(
+            "/v1/render/batch",
+            &[
+                ("template", Some("slip.txt"), "{{ item }}"),
+                ("data", None, r#"{"names":["a","b","c"]}"#),
+                ("splitBy", None, "names"),
+            ],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK, "{}", text(res).await);
+    assert_eq!(res.headers()["x-page-counts"], "0,0,0");
+
+    // One file is not a list.
+    let res = router
+        .oneshot(post_binary(
+            "/v1/pdf/merge",
+            &[
+                ("files", Some("a.pdf"), fixtures::pages(3)),
+                ("files", Some("b.pdf"), fixtures::pages(2)),
+            ],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.headers()["x-page-count"], "5");
+    assert!(res.headers().get("x-page-counts").is_none());
+}
+
+#[tokio::test]
+async fn a_preview_is_marked_when_the_request_asks() {
+    let c = config();
+    if c.pdftoppm_bin.is_none() {
+        eprintln!("skipped: no pdftoppm here");
+        return;
+    }
+    let router = app(AppState::new(c));
+    let preview = |mark: Option<&'static str>| {
+        let mut req = post_form(
+            "/v1/templates/preview",
+            &[
+                ("template", Some("page.html"), "<h1>Hello {{ name }}</h1>"),
+                ("data", None, r#"{"name":"Ada"}"#),
+                ("width", None, "300"),
+            ],
+        );
+        if let Some(mark) = mark {
+            req.headers_mut()
+                .insert("x-preview-mark", mark.parse().unwrap());
+        }
+        router.clone().oneshot(req)
+    };
+    let plain = preview(None).await.unwrap();
+    assert_eq!(plain.status(), StatusCode::OK);
+    let plain = bytes_of(plain).await;
+
+    let marked = preview(Some("TEST PREVIEW")).await.unwrap();
+    assert_eq!(marked.status(), StatusCode::OK, "{}", text(marked).await);
+    assert_eq!(marked.headers()[header::CONTENT_TYPE], "image/png");
+    assert_eq!(marked.headers()["x-page-count"], "1");
+    let marked = bytes_of(marked).await;
+    assert!(marked.starts_with(b"\x89PNG"));
+    // The same page, with the text drawn over it.
+    assert_ne!(marked, plain);
+    assert_eq!(bytes_of(preview(None).await.unwrap()).await, plain);
+
+    // A mark that cannot be drawn is refused: the page is not sent without it.
+    let long: &'static str = Box::leak("x".repeat(65).into_boxed_str());
+    for wrong in ["", long] {
+        let res = preview(Some(wrong)).await.unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST, "{wrong:?}");
+    }
+}
+
+/// A one-page PDF with an annotation of `subtype` whose appearance paints the
+/// whole page black, above the page's own content.
+fn covered_pdf(subtype: &str) -> Vec<u8> {
+    use lopdf::{Dictionary, Object, Stream};
+    let mut pdf = lopdf::Document::load_mem(&rusticdoc_core::pdfops::fixtures::pages(1)).unwrap();
+    let page = *pdf.get_pages().get(&1).unwrap();
+    let mut form = Dictionary::new();
+    form.set("Type", "XObject");
+    form.set("Subtype", "Form");
+    form.set("BBox", vec![0.into(), 0.into(), 2000.into(), 2000.into()]);
+    let paint = pdf.add_object(Stream::new(form, b"0 0 0 rg 0 0 2000 2000 re f".to_vec()));
+    let mut appearance = Dictionary::new();
+    appearance.set("N", paint);
+    let mut annot = Dictionary::new();
+    annot.set("Type", "Annot");
+    annot.set("Subtype", subtype);
+    annot.set("Rect", vec![0.into(), 0.into(), 2000.into(), 2000.into()]);
+    annot.set("F", 4);
+    annot.set("AP", appearance);
+    if subtype == "Widget" {
+        annot.set("FT", "Tx");
+        annot.set("T", Object::string_literal("cover"));
+    }
+    let annot = pdf.add_object(annot);
+    pdf.get_object_mut(page)
+        .unwrap()
+        .as_dict_mut()
+        .unwrap()
+        .set("Annots", vec![Object::Reference(annot)]);
+    let mut out = Vec::new();
+    pdf.save_to(&mut out).unwrap();
+    out
+}
+
+#[tokio::test]
+async fn an_annotation_cannot_cover_a_previews_mark() {
+    let c = config();
+    if c.pdftoppm_bin.is_none() {
+        eprintln!("skipped: no pdftoppm here");
+        return;
+    }
+    let router = app(AppState::new(c));
+    let preview = |pdf: Vec<u8>, mark: bool| {
+        let mut req = post_binary(
+            "/v1/templates/preview",
+            &[
+                ("template", Some("page.pdf"), pdf),
+                ("width", None, b"200".to_vec()),
+            ],
+        );
+        if mark {
+            req.headers_mut()
+                .insert("x-preview-mark", "TEST PREVIEW".parse().unwrap());
+        }
+        let router = router.clone();
+        async move {
+            let res = router.oneshot(req).await.unwrap();
+            assert_eq!(res.status(), StatusCode::OK);
+            bytes_of(res).await
+        }
+    };
+    let bare = rusticdoc_core::pdfops::fixtures::pages(1);
+    let marked = preview(bare.clone(), true).await;
+    assert_ne!(marked, preview(bare.clone(), false).await);
+
+    // A note, a stamp or a shape drawn above the page: without a mark it is
+    // drawn and hides the page. With one it is left out, so the mark shows as
+    // it does on the bare page.
+    let square = covered_pdf("Square");
+    assert_ne!(
+        preview(square.clone(), false).await,
+        preview(bare.clone(), false).await,
+        "the cover is drawn when nothing is marked"
+    );
+    assert_eq!(preview(square, true).await, marked);
+
+    // A form field is part of the document, so it is drawn: into the page,
+    // with the mark over it.
+    let widget = covered_pdf("Widget");
+    let covered = preview(widget.clone(), false).await;
+    let covered_and_marked = preview(widget, true).await;
+    assert_ne!(covered_and_marked, covered, "the mark is over the field");
+    assert_ne!(covered_and_marked, marked, "the field is still drawn");
+}

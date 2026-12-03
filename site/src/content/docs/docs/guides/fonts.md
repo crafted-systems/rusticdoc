@@ -159,6 +159,8 @@ head -c4 second.pdf | grep -q %PDF
 
 On a miss you get `404 font_library_not_cached` and send the ZIP. A hit is never guaranteed, because each replica remembers only what it was sent, and forgets it on a restart or when it needs the room.
 
+Behind a proxy that serves several customers with one API key, send [`X-Library-Scope`](/docs/guides/assets/#keep-libraries-apart-behind-a-proxy) to keep each customer's libraries apart.
+
 Each engine uses the library this way:
 
 - **LibreOffice** converts on a worker started with the library's fonts. The worker is kept warm for the next request that brings the same library, and never takes any other job. The first request with a library waits for its worker to start, and the ones after it don't. At most half of `RUSTICDOC_WORKERS`, and at least one, are kept with libraries, and one that waits two minutes without a job gives its place to a plain worker. Your [stand-in rules](#map-a-font-to-a-stand-in) still apply.

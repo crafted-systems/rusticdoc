@@ -659,7 +659,8 @@ pub async fn run(
         ("Prefer" = Option<String>, Header, description = "`respond-async` to run in the background and answer 202"),
     ),
     responses(
-        (status = 200, description = "A ZIP of the rendered files", content_type = "application/zip", body = BinaryFile),
+        (status = 200, description = "A ZIP of the rendered files", content_type = "application/zip", body = BinaryFile,
+            headers(("X-Page-Counts" = String, description = "How many pages each file in the ZIP has, like `3,12,0`, in the order the ZIP lists them; 0 for a file that is not a PDF"))),
         (status = 202, description = "Accepted as a background job (`Prefer: respond-async`)", body = crate::routes::jobs::JobSchema),
         (status = 204, description = "Accepted; the result goes to the webhook"),
         (status = 400, description = "The request is wrong", body = ErrorBody), (status = 422, description = "The template failed to render", body = ErrorBody),

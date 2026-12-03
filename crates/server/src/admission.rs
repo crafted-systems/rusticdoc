@@ -186,7 +186,7 @@ impl HttpBody for Charged {
 /// address, counted as the per-peer limit counts it.
 fn caller_of(req: &Request) -> String {
     match req.extensions().get::<Principal>() {
-        Some(Principal(name)) if name != "public" => name.clone(),
+        Some(Principal(name, _)) if name != "public" => name.clone(),
         _ => req
             .extensions()
             .get::<ConnectInfo<std::net::SocketAddr>>()

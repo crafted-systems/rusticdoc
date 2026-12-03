@@ -2359,6 +2359,14 @@
         "responses": {
           "200": {
             "description": "A ZIP of the rendered files",
+            "headers": {
+              "X-Page-Counts": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "How many pages each file in the ZIP has, like `3,12,0`, in the order the ZIP lists them; 0 for a file that is not a PDF"
+              }
+            },
             "content": {
               "application/zip": {
                 "schema": {
