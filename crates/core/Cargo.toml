@@ -30,9 +30,12 @@ image = { version = "0.25.6", default-features = false, features = ["jpeg"] }
 libc = "0.2"
 lopdf = { version = "0.47.0", features = ["embed_image"] }
 # Form text outside Latin: the text engine and PDF writer, used
-# directly to shape it and embed subset fonts.
-parley = "0.6.0"
-krilla = "0.7.0"
+# directly to shape it and embed subset fonts. fontique is Parley's font
+# list, named only to open fontconfig at run time, as Parley 0.6 did,
+# rather than link it: the build then needs no fontconfig headers.
+parley = "0.14.0"
+fontique = { version = "0.14.0", features = ["fontconfig-dlopen"] }
+krilla = "0.8.2"
 minijinja = { version = "3.0.5", features = ["serde", "json", "fuel"] }
 quick-xml = "0.42.0"
 rusticdoc-template = { version = "0.7.0", path = "../template" }
