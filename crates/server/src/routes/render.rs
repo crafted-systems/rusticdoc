@@ -221,11 +221,11 @@ pub struct RenderForm {
     /// File name of the result, without extension.
     #[schema(rename = "outputFilename")]
     pub output_filename: Option<String>,
-    /// What turns HTML into PDF: `fulgur` (default), a layout engine with
+    /// What turns HTML into PDF: `fagus` (default), a layout engine with
     /// no browser and no network, or `libreoffice`.
-    #[schema(rename = "htmlEngine", example = "fulgur")]
+    #[schema(rename = "htmlEngine", example = "fagus")]
     pub html_engine: Option<String>,
-    /// Images (PNG, JPEG, GIF, SVG), stylesheets and fonts an HTML page names
+    /// Images (PNG, JPEG, GIF, SVG, WebP), stylesheets and fonts an HTML page names
     /// by file name, as in `<img src="logo.png">`. Every stylesheet applies to
     /// the whole page. Nothing is fetched from anywhere else.
     #[schema(value_type = Vec<String>, format = Binary, required = false)]
@@ -319,7 +319,7 @@ pub struct RenderJson {
     /// File name of the result, without extension.
     #[schema(rename = "outputFilename")]
     pub output_filename: Option<String>,
-    /// `fulgur` (default) or `libreoffice`, for HTML.
+    /// `fagus` (default) or `libreoffice`, for HTML.
     #[schema(rename = "htmlEngine")]
     pub html_engine: Option<String>,
     /// For `/v1/render/batch`: the array to render once per element.

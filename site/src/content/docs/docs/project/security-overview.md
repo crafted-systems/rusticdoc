@@ -14,7 +14,7 @@ A document service reads complicated files from people it doesn't know, and rust
 - Escapes values by file type, so data can't add markup to Office, HTML, XML and SVG templates, or keys to JSON ones.
 - Removes anything that could run or reach out from every Office output: macro projects, OLE objects and ActiveX controls, external links and links to private addresses. A part it can't read with certainty is refused instead of passed through. A request that trusts its template can keep them.
 - Keeps secrets out of child processes. LibreOffice, qpdf, pdfcpu and pdftoppm start from an environment with no secrets in it, and on Linux the service closes its own `/proc` entries to them.
-- Stops documents reaching out. LibreOffice fetches nothing, HTML is laid out by Fulgur with no network, and images and SVG references are never fetched.
+- Stops documents reaching out. LibreOffice fetches nothing, HTML is laid out by Fagus with no network, and images and SVG references are never fetched.
 - Refuses private addresses for webhooks, `downloadFrom`, timestamp authorities and revocation servers, pins the address it checked and doesn't follow redirects.
 - Checks what signing relies on. Timestamps must come from an authority you trust, and OCSP responses and CRLs must be current and signed by the right issuer.
 - Signs webhooks with a key derived from the secret and the API key.

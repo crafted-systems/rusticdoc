@@ -580,7 +580,7 @@ pub struct PreviewForm {
     /// Draw at this resolution, from 18 to 300, as large as the page is. An
     /// image may not pass 4000 pixels on a side.
     pub dpi: Option<u32>,
-    /// What turns HTML into PDF: `fulgur` (default) or `libreoffice`.
+    /// What turns HTML into PDF: `fagus` (default) or `libreoffice`.
     #[schema(rename = "htmlEngine")]
     pub html_engine: Option<String>,
     /// A ZIP of images and stylesheets the template may name, as on `/v1/render`.
@@ -657,7 +657,7 @@ pub struct DraftPreviewForm {
     /// Draw at this resolution, from 18 to 300, as large as the page is. An
     /// image may not pass 4000 pixels on a side.
     pub dpi: Option<u32>,
-    /// What turns HTML into PDF: `fulgur` (default) or `libreoffice`.
+    /// What turns HTML into PDF: `fagus` (default) or `libreoffice`.
     #[schema(rename = "htmlEngine")]
     pub html_engine: Option<String>,
     /// A ZIP of images and stylesheets the template may name, as on `/v1/render`.

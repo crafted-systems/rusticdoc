@@ -1,22 +1,21 @@
-//! HTML to PDF with Fulgur, a layout engine with no browser and no network.
+//! HTML to PDF with Fagus, a layout engine with no browser and no network.
 //!
-//! Fulgur parses the HTML and CSS with Servo's style engine, lays it out in
-//! pages and writes the PDF itself. It runs no script and fetches nothing: an
-//! image, stylesheet or font reaches it only as an asset, sent with the request
-//! and named by its file name, or held by the service and named by the page. It
-//! reads no other file, because no base directory is ever set. Fonts come from the system's fontconfig, which in the image
-//! includes the mounted font directory, and from font assets.
+//! Fagus parses the HTML and CSS, lays them out in pages as Chrome prints them
+//! and writes the PDF itself. It runs no script and fetches nothing: an image,
+//! stylesheet or font reaches it only as an asset, sent with the request and
+//! named by its file name, or held by the service and named by the page. It
+//! reads no other file, because no base directory is ever set. Fonts come from
+//! the system's fontconfig, which in the image includes the mounted font
+//! directory and the stored fonts, and from font assets.
 //!
 //! A service runs this in the render worker, under its memory and CPU limits,
 //! because the layout of a hostile page is unbounded work.
 
-use fulgur::asset::AssetBundle;
-use fulgur::engine::Engine;
 use rusticdoc_template::assets::{self, AssetDirs, AssetKind as HeldKind};
 use serde::{Deserialize, Serialize};
 
-use std::collections::BTreeSet;
-use std::sync::LazyLock;
+use std::collections::{BTreeSet, HashMap};
+use std::sync::{Arc, LazyLock};
 
 use bytes::Bytes;
 use regex::Regex;
@@ -25,13 +24,13 @@ use crate::error::{Error, Result};
 use crate::fonts::{LibraryFont, StandIn};
 use crate::job::Document;
 
-/// Extensions sent to Fulgur rather than LibreOffice.
+/// Extensions sent to Fagus rather than LibreOffice.
 pub const EXTENSIONS: &[&str] = &["html", "htm", "xhtml"];
 
 /// Most assets one conversion may carry.
 pub const MAX_ASSETS: usize = 200;
 
-/// True for a document Fulgur converts.
+/// True for a document Fagus converts.
 pub fn is_html(doc: &Document) -> bool {
     EXTENSIONS.contains(&doc.extension().as_str())
 }
@@ -40,9 +39,11 @@ pub fn is_html(doc: &Document) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum HtmlEngine {
-    /// Fulgur: CSS layout with paged media, no network.
+    /// Fagus: CSS layout with paged media, no network. `fulgur`, the engine
+    /// before it, is read as this one.
     #[default]
-    Fulgur,
+    #[serde(alias = "fulgur")]
+    Fagus,
     /// LibreOffice's Writer/Web import, for simple HTML.
     LibreOffice,
 }
@@ -50,10 +51,10 @@ pub enum HtmlEngine {
 impl HtmlEngine {
     pub fn parse(s: &str) -> Result<Self> {
         match s.trim().to_ascii_lowercase().as_str() {
-            "fulgur" => Ok(Self::Fulgur),
+            "fagus" | "fulgur" => Ok(Self::Fagus),
             "libreoffice" => Ok(Self::LibreOffice),
             other => Err(Error::InvalidRequest(format!(
-                "'htmlEngine' is '{other}'; use 'fulgur' or 'libreoffice'"
+                "'htmlEngine' is '{other}'; use 'fagus' or 'libreoffice'"
             ))),
         }
     }
@@ -78,12 +79,12 @@ pub struct HtmlOptions {
     #[serde(default)]
     pub library: AssetDirs,
     /// Fonts the service lacks and the faces that stand in for them, as
-    /// LibreOffice would draw them. Fulgur finds fonts by name alone, so each
+    /// LibreOffice would draw them. Fagus finds fonts by name alone, so each
     /// one the page names is given to it as a copy under the missing name.
     #[serde(default)]
     pub stand_ins: Vec<StandIn>,
     /// The fonts in the request's font library. Those whose families the page
-    /// or its stylesheets name are given to Fulgur, and stand in for nothing.
+    /// or its stylesheets name are given to Fagus, and stand in for nothing.
     #[serde(default)]
     pub library_fonts: Vec<LibraryFont>,
 }
@@ -104,14 +105,14 @@ enum AssetKind {
 
 fn kind_of(doc: &Document) -> Option<AssetKind> {
     match doc.extension().as_str() {
-        "png" | "jpg" | "jpeg" | "gif" | "svg" => Some(AssetKind::Image),
+        "png" | "jpg" | "jpeg" | "gif" | "svg" | "webp" => Some(AssetKind::Image),
         "css" => Some(AssetKind::Css),
         "ttf" | "otf" | "ttc" | "woff2" => Some(AssetKind::Font),
         _ => None,
     }
 }
 
-/// Refuses assets Fulgur cannot use, before any work: a typo in a file name
+/// Refuses assets Fagus is not given, before any work: a typo in a file name
 /// should not quietly drop a logo.
 pub fn check_assets(assets: &[Document]) -> Result<()> {
     if assets.len() > MAX_ASSETS {
@@ -123,7 +124,7 @@ pub fn check_assets(assets: &[Document]) -> Result<()> {
     for doc in assets {
         if kind_of(doc).is_none() {
             return Err(Error::InvalidRequest(format!(
-                "asset '{}' is not an image (PNG, JPEG, GIF, SVG), a stylesheet (CSS) or a font (TTF, OTF, TTC, WOFF2)",
+                "asset '{}' is not an image (PNG, JPEG, GIF, SVG, WebP), a stylesheet (CSS) or a font (TTF, OTF, TTC, WOFF2)",
                 doc.name
             )));
         }
@@ -227,7 +228,6 @@ fn from_library(
         named_images(&String::from_utf8_lossy(&sheet.bytes), &mut images);
     }
     for name in images {
-        // Fulgur draws no WebP.
         if kind_of(&Document::new(name.as_str(), Bytes::new())).is_some() {
             found.extend(held(&name, found.len())?);
         }
@@ -350,32 +350,116 @@ fn stand_in_fonts(
 }
 
 /// Lays out `html` and writes it as a PDF. Images are found by the file name
-/// in `src`; every stylesheet applies to the whole document; fonts join the
-/// system's. What the page names and the request did not send comes from the
-/// library, and its stylesheets come before those sent.
+/// in `src`; a linked stylesheet applies where its link is, and one sent but
+/// not linked after the page's own; fonts join the system's. What the page
+/// names and the request did not send comes from the library.
 pub fn to_pdf(html: &[u8], assets: &[Document], options: &HtmlOptions) -> Result<Vec<u8>> {
+    render(html, assets, options, |doc| doc).map(|output| output.pdf)
+}
+
+/// The images and stylesheets a page may name, by file name. A name written
+/// as `./logo.png` finds `logo.png`.
+struct Assets(HashMap<String, Vec<u8>>);
+
+impl fagus::ResourceLoader for Assets {
+    fn load(&self, url: &str) -> Option<Vec<u8>> {
+        let name = url.strip_prefix("./").unwrap_or(url);
+        self.0.get(name).cloned()
+    }
+}
+
+/// Where a style rule can go at the very start of a page without changing it:
+/// after a byte order mark, an XML declaration and a doctype, since anything
+/// ahead of the doctype would put the page in quirks mode.
+fn head_insertion_point(html: &str) -> usize {
+    let mut at = html
+        .strip_prefix('\u{feff}')
+        .map_or(0, |_| '\u{feff}'.len_utf8());
+    let skip_space = |at: usize| at + (html[at..].len() - html[at..].trim_start().len());
+    at = skip_space(at);
+    if html[at..].starts_with("<?xml")
+        && let Some(end) = html[at..].find("?>")
+    {
+        at = skip_space(at + end + 2);
+    }
+    if html[at..].len() >= 9
+        && html.as_bytes()[at..at + 9].eq_ignore_ascii_case(b"<!doctype")
+        && let Some(end) = html[at..].find('>')
+    {
+        at += end + 1;
+    }
+    at
+}
+
+/// The memory budget of one page: half the address space the render worker
+/// may use, so a page that needs too much fails with a message before the
+/// worker runs out. Fagus's own default where there is no limit.
+fn memory_budget() -> fagus::Limits {
+    #[cfg(unix)]
+    {
+        let mut limit = libc::rlimit {
+            rlim_cur: 0,
+            rlim_max: 0,
+        };
+        // SAFETY: getrlimit only writes the struct it is given.
+        if unsafe { libc::getrlimit(libc::RLIMIT_AS, &mut limit) } == 0
+            && limit.rlim_cur != libc::RLIM_INFINITY
+        {
+            // `rlim_t` is a u64 on the platforms the image is built for, and
+            // narrower on some others.
+            #[allow(clippy::unnecessary_cast)]
+            let current = limit.rlim_cur as u64;
+            return fagus::Limits::new().memory(Some(current / 2));
+        }
+    }
+    fagus::Limits::new()
+}
+
+/// Lays out `html` with Fagus, with a last change to the document before it
+/// is rendered (a fixed creation date, a layout report) for tests.
+fn render(
+    html: &[u8],
+    assets: &[Document],
+    options: &HtmlOptions,
+    finish: impl FnOnce(fagus::Document) -> fagus::Document,
+) -> Result<fagus::Output> {
     check_assets(assets)?;
     let html = std::str::from_utf8(html)
         .map_err(|_| Error::InvalidRequest("the HTML is not valid UTF-8".into()))?;
-    let mut bundle = AssetBundle::new();
     let sheets: Vec<&str> = assets
         .iter()
         .filter(|doc| kind_of(doc) == Some(AssetKind::Css))
         .filter_map(|doc| std::str::from_utf8(&doc.bytes).ok())
         .collect();
     let held = from_library(html, &sheets, assets, &options.library)?;
+    let linked: BTreeSet<String> = linked_stylesheets(html).into_iter().collect();
+
+    let mut engine = fagus::Engine::new();
+    engine.add_system_fonts();
+    engine.set_limits(memory_budget());
+    let mut found = HashMap::new();
+    let mut unlinked = Vec::new();
+    // Held assets first, so a sent one of the same name replaces it.
     for doc in held.iter().chain(assets) {
         match kind_of(doc) {
-            Some(AssetKind::Image) => bundle.add_image(doc.name.clone(), doc.bytes.to_vec()),
+            Some(AssetKind::Image) => {
+                found.insert(doc.name.clone(), doc.bytes.to_vec());
+            }
             Some(AssetKind::Css) => {
                 let css = std::str::from_utf8(&doc.bytes).map_err(|_| {
                     Error::InvalidRequest(format!("stylesheet '{}' is not UTF-8", doc.name))
                 })?;
-                bundle.add_css(css.to_string());
+                if linked.contains(&doc.name) {
+                    found.insert(doc.name.clone(), css.as_bytes().to_vec());
+                } else {
+                    unlinked.push((doc.name.clone(), css.to_string()));
+                }
             }
-            Some(AssetKind::Font) => bundle
-                .add_font_bytes(doc.bytes.to_vec())
-                .map_err(|e| Error::InvalidRequest(format!("font '{}': {e}", doc.name)))?,
+            Some(AssetKind::Font) => {
+                engine
+                    .add_font_data(doc.bytes.to_vec())
+                    .map_err(|e| Error::InvalidRequest(format!("font '{}': {e}", doc.name)))?;
+            }
             None => unreachable!("checked above"),
         }
     }
@@ -387,48 +471,82 @@ pub fn to_pdf(html: &[u8], assets: &[Document], options: &HtmlOptions) -> Result
     let mut texts: Vec<&str> = vec![html];
     texts.extend(sheets.iter().copied());
     texts.extend(held_sheets.iter().map(String::as_str));
-    // A font Fulgur refuses only loses the page that font, never its PDF.
+    // A font Fagus refuses only loses the page that font, never its PDF.
     for font in library_fonts(&texts, &options.library_fonts) {
-        let _ = bundle.add_font_bytes(font);
+        let _ = engine.add_font_data(font);
     }
     for font in stand_in_fonts(&texts, assets, &options.library_fonts, &options.stand_ins) {
-        let _ = bundle.add_font_bytes(font);
+        let _ = engine.add_font_data(font);
     }
-    let mut builder = Engine::builder().assets(bundle).system_fonts(true);
-    builder = match options.paper_size {
-        // Fulgur turns a size it is given whenever landscape is set, so the
-        // size goes in already turned.
-        Some(paper) => {
-            let (width, height) = paper.points();
-            builder
-                .page_size(fulgur::PageSize { width, height })
-                .landscape(false)
-        }
-        None => builder.landscape(options.landscape),
+
+    // Landscape turns the default page only: it goes ahead of the page's own
+    // styles, so an `@page { size }` rule of the page wins over it.
+    let page = if options.landscape && options.paper_size.is_none() {
+        let at = head_insertion_point(html);
+        format!(
+            "{}<style>@page {{ size: A4 landscape }}</style>{}",
+            &html[..at],
+            &html[at..]
+        )
+    } else {
+        html.to_string()
     };
+    let mut doc = fagus::Document::html(page).loader(Arc::new(Assets(found)));
+    for (name, css) in unlinked {
+        doc = doc.stylesheet(name, css);
+    }
+    // The request's paper and margins win over the page's `@page` rules. Fagus
+    // drops a `size` marked `!important`, so the size comes after the page's
+    // rules under each page selector they could use; margins can be marked.
+    if let Some(paper) = options.paper_size {
+        let (width, height) = paper.points();
+        let rules: String = ["", ":first", ":left", ":right", ":blank"]
+            .iter()
+            .map(|selector| format!("@page {selector} {{ size: {width}pt {height}pt }}\n"))
+            .collect();
+        doc = doc.stylesheet("rusticdoc-paper.css", rules);
+    }
     if let Some(margins) = options.margins {
-        // Fulgur checks margins against its own default page when the
-        // request names none, whatever the page's CSS says.
         let paper = options
             .paper_size
             .unwrap_or(crate::page::A4.oriented(options.landscape));
         margins.check_fit(paper)?;
         let [top, right, bottom, left] = margins.points();
-        builder = builder.margin(fulgur::Margin {
-            top,
-            right,
-            bottom,
-            left,
-        });
+        doc = doc.stylesheet(
+            "rusticdoc-margins.css",
+            format!("@page {{ margin: {top}pt {right}pt {bottom}pt {left}pt !important }}"),
+        );
     }
-    let engine = builder
-        .pdf_ua(options.pdfua)
-        .producer(format!("rusticdoc {}", crate::VERSION))
-        .build();
-    engine.render(html).map_err(|e| Error::Engine {
-        engine: "fulgur",
-        message: e.to_string(),
-    })
+    if options.pdfua {
+        doc = doc.accessible();
+    }
+    engine.render(&finish(doc)).map_err(engine_error)
+}
+
+/// A Fagus failure as the client should hear it: a page too large is a 413,
+/// a page that can't meet PDF/UA a 422 that says why, anything else the
+/// engine's fault.
+fn engine_error(error: fagus::Error) -> Error {
+    match error {
+        fagus::Error::MemoryBudget { .. } => Error::Status(
+            413,
+            "The document needs more memory than one render may use.".into(),
+        ),
+        fagus::Error::TimeLimit { .. } => Error::Status(
+            422,
+            "The document used more time than one render may use.".into(),
+        ),
+        fagus::Error::Pdf(fagus::PdfError::Conformance {
+            standard, problems, ..
+        }) => Error::Status(
+            422,
+            format!("The page does not meet {standard}: {problems}"),
+        ),
+        other => Error::Engine {
+            engine: "fagus",
+            message: other.to_string(),
+        },
+    }
 }
 
 #[cfg(test)]
@@ -478,7 +596,7 @@ mod tests {
             ..HtmlOptions::default()
         };
         let page = br#"<p style="font: 14pt 'nowhere grotesk'">Hamburgefonstiv</p>"#;
-        let used = crate::fonts::pdf_font_names(&to_pdf(page, &[], &options).unwrap());
+        let used = fonts_in(&to_pdf(page, &[], &options).unwrap());
         assert!(used.contains(&postscript), "{used:?} lacks {postscript}");
         // A page that names none of them gets none of them.
         assert!(stand_in_fonts(&["<p>plain</p>"], &[], &[], &plan).is_empty());
@@ -493,8 +611,7 @@ mod tests {
             .len(),
             1
         );
-        let without =
-            crate::fonts::pdf_font_names(&to_pdf(page, &[], &HtmlOptions::default()).unwrap());
+        let without = fonts_in(&to_pdf(page, &[], &HtmlOptions::default()).unwrap());
         assert!(
             !without.contains(&postscript),
             "the stand-in made the difference"
@@ -526,14 +643,13 @@ mod tests {
             ..HtmlOptions::default()
         };
         let page = br#"<p style="font: 14pt 'brand grotesk'">Hamburgefonstiv</p>"#;
-        let used = crate::fonts::pdf_font_names(&to_pdf(page, &[], &options).unwrap());
+        let used = fonts_in(&to_pdf(page, &[], &options).unwrap());
         assert!(used.contains(&postscript), "{used:?} lacks {postscript}");
         let texts = [std::str::from_utf8(page).unwrap()];
         assert!(stand_in_fonts(&texts, &[], &options.library_fonts, &options.stand_ins).is_empty());
         // A page that doesn't name it carries nothing of it.
         assert!(library_fonts(&["<p>plain</p>"], &[font]).is_empty());
-        let without =
-            crate::fonts::pdf_font_names(&to_pdf(page, &[], &HtmlOptions::default()).unwrap());
+        let without = fonts_in(&to_pdf(page, &[], &HtmlOptions::default()).unwrap());
         assert!(
             !without.contains(&postscript),
             "the library made the difference"
@@ -542,7 +658,13 @@ mod tests {
 
     #[test]
     fn engines_parse_and_assets_are_checked() {
-        assert_eq!(HtmlEngine::parse("Fulgur").unwrap(), HtmlEngine::Fulgur);
+        assert_eq!(HtmlEngine::parse("Fagus").unwrap(), HtmlEngine::Fagus);
+        // The engine before Fagus, by its old name.
+        assert_eq!(HtmlEngine::parse("fulgur").unwrap(), HtmlEngine::Fagus);
+        assert_eq!(
+            serde_json::from_str::<HtmlEngine>("\"fulgur\"").unwrap(),
+            HtmlEngine::Fagus
+        );
         assert_eq!(
             HtmlEngine::parse("libreoffice").unwrap(),
             HtmlEngine::LibreOffice
@@ -572,10 +694,31 @@ mod tests {
 
     #[test]
     fn the_same_page_gives_the_same_bytes() {
+        // With the creation date fixed: otherwise it is the time of the render.
         let html = b"<p>Same every time</p>";
-        let a = to_pdf(html, &[], &HtmlOptions::default()).unwrap();
-        let b = to_pdf(html, &[], &HtmlOptions::default()).unwrap();
-        assert_eq!(a, b);
+        let render_at_noon = || {
+            render(html, &[], &HtmlOptions::default(), |doc| {
+                doc.created(fagus::Date::new(2026, 12, 5, 12, 0, 0))
+            })
+            .unwrap()
+            .pdf
+        };
+        assert_eq!(render_at_noon(), render_at_noon());
+    }
+
+    /// The fonts a PDF names, compressed object streams included.
+    fn fonts_in(pdf: &[u8]) -> Vec<String> {
+        crate::fonts::font_names_of(&lopdf::Document::load_mem(pdf).unwrap())
+    }
+
+    /// The page (from 1) where the element with `id` starts, and where on it,
+    /// from the page's top left corner, as Fagus reports it.
+    fn position(html: &[u8], options: &HtmlOptions, id: &str) -> (usize, f32, f32) {
+        let output = render(html, &[], options, |doc| doc.report_layout(true)).unwrap();
+        let layout = output.layout.expect("a layout report");
+        let element = layout.element(id).expect("the element");
+        let first = &element.boxes[0];
+        (first.page, first.x, first.y)
     }
 
     /// The first page's MediaBox width and height, in points, rounded.
@@ -625,37 +768,13 @@ mod tests {
 
     #[test]
     fn request_margins_move_the_text() {
-        // Where the first line starts, from the page's left edge, in points.
-        let left_of_text = |pdf: &[u8]| -> f32 {
-            let doc = lopdf::Document::load_mem(pdf).unwrap();
-            let (_, page) = doc.get_pages().into_iter().next().unwrap();
-            let content = doc.get_and_decode_page_content(page).unwrap();
-            let mut ctm_x = 0.0;
-            for op in content.operations {
-                match op.operator.as_str() {
-                    "cm" => {
-                        let f = |v: &lopdf::Object| {
-                            v.as_float().unwrap_or_else(|_| v.as_i64().unwrap() as f32)
-                        };
-                        ctm_x += f(&op.operands[4]);
-                    }
-                    "Td" | "Tm" => {
-                        let i = if op.operator == "Td" { 0 } else { 4 };
-                        let v = &op.operands[i];
-                        return ctm_x + v.as_float().unwrap_or_else(|_| v.as_i64().unwrap() as f32);
-                    }
-                    _ => {}
-                }
-            }
-            panic!("no text in the page");
-        };
-        let html = b"<style>@page { margin: 10mm }</style><p>Indented</p>";
-        let near = left_of_text(&to_pdf(html, &[], &HtmlOptions::default()).unwrap());
+        let html = b"<style>@page { margin: 10mm }</style><p id=t>Indented</p>";
+        let (_, near, _) = position(html, &HtmlOptions::default(), "t");
         let options = HtmlOptions {
             margins: Some(crate::page::Margins::parse("10mm 10mm 10mm 50mm").unwrap()),
             ..HtmlOptions::default()
         };
-        let far = left_of_text(&to_pdf(html, &[], &options).unwrap());
+        let (_, far, _) = position(html, &options, "t");
         // 40 mm is about 113 points.
         assert!((far - near - 113.4).abs() < 2.0, "{near} -> {far}");
     }
@@ -746,7 +865,13 @@ mod tests {
         let found = from_library(html, &[], &[], &dirs).unwrap();
         assert_eq!(
             names(&found),
-            ["brand.css", "bg.jpg", "brand/mark.svg", "logo.png"]
+            [
+                "brand.css",
+                "bg.jpg",
+                "brand/mark.svg",
+                "logo.png",
+                "photo.webp"
+            ]
         );
         // What the request sends wins.
         let sent = [Document::new("logo.png", DOT.to_vec())];
@@ -807,5 +932,99 @@ mod tests {
             b"@page { size: 300pt 400pt }".to_vec(),
         )];
         assert_eq!(width(&to_pdf(html, &sent, &options).unwrap()), 300.0);
+    }
+
+    #[test]
+    fn landscape_yields_to_the_page_size_rule() {
+        let options = HtmlOptions {
+            landscape: true,
+            ..HtmlOptions::default()
+        };
+        let ruled = b"<!DOCTYPE html><style>@page { size: A5 }</style><p>x</p>";
+        assert_eq!(
+            page_size(&to_pdf(ruled, &[], &options).unwrap()),
+            (420.0, 595.0)
+        );
+        let plain = b"<!DOCTYPE html><p>x</p>";
+        assert_eq!(
+            page_size(&to_pdf(plain, &[], &options).unwrap()),
+            (842.0, 595.0)
+        );
+    }
+
+    #[test]
+    fn the_landscape_rule_goes_after_the_doctype() {
+        let at = |html: &str| head_insertion_point(html);
+        assert_eq!(at("<p>x</p>"), 0);
+        assert_eq!(at("<!DOCTYPE html><p>x</p>"), 15);
+        assert_eq!(at("\u{feff}  <!doctype html>\n<p>"), 3 + 2 + 15);
+        assert_eq!(
+            at("<?xml version=\"1.0\"?>\n<!DOCTYPE html><html>"),
+            21 + 1 + 15
+        );
+        assert_eq!(at("<!-- a comment --><p>"), 0);
+        // Nine bytes in, a character can be half read.
+        assert_eq!(at("<!doctypé html><p>"), 0);
+        assert_eq!(at("<!-- éé --><p>"), 0);
+    }
+
+    #[test]
+    fn request_paper_and_margins_win_over_first_page_rules() {
+        let html = b"<style>@page { size: A4; margin: 30mm }
+            @page :first { size: A5; margin: 0 }</style><p id=t>Start</p>";
+        let options = HtmlOptions {
+            paper_size: Some(crate::page::PaperSize::parse("Letter").unwrap()),
+            margins: Some(crate::page::Margins::parse("20mm 20mm 20mm 50mm").unwrap()),
+            ..HtmlOptions::default()
+        };
+        assert_eq!(
+            page_size(&to_pdf(html, &[], &options).unwrap()),
+            (612.0, 792.0)
+        );
+        // 50 mm of margin and the body's own 8 pixels.
+        let (_, x, _) = position(html, &options, "t");
+        assert!((x - 147.7).abs() < 2.0, "{x}");
+    }
+
+    #[test]
+    fn pdfua_says_what_the_page_lacks() {
+        let options = HtmlOptions {
+            pdfua: true,
+            ..HtmlOptions::default()
+        };
+        let assets = [Document::new("dot.png", DOT.to_vec())];
+        let err = to_pdf(b"<p>Untitled</p><img src=dot.png>", &assets, &options).unwrap_err();
+        let Error::Status(422, message) = &err else {
+            panic!("{err:?}");
+        };
+        for lack in ["title", "language", "alternative text"] {
+            assert!(message.contains(lack), "{message}");
+        }
+        let fine =
+            b"<html lang=en><title>Letter</title><p>Dear Amani</p><img src=dot.png alt=\"\">";
+        assert!(to_pdf(fine, &assets, &options).is_ok());
+    }
+
+    #[test]
+    fn footnotes_running_headers_and_page_references_lay_out() {
+        let html = br##"<style>
+            @page { size: A5; margin: 20mm; @top-center { content: element(head) } }
+            header { position: running(head) }
+            .note { float: footnote }
+            h2 { break-before: page }
+            a.ref::after { content: target-counter(attr(href), page) }
+            </style>
+            <header>Running</header>
+            <p>See page <a class="ref" href="#two"></a>.<span class="note" id="note">A note.</span></p>
+            <h2 id="two">Second</h2>"##;
+        let options = HtmlOptions::default();
+        let output = render(html, &[], &options, |doc| doc.report_layout(true)).unwrap();
+        assert_eq!(output.pages, 2);
+        // The footnote sits at the foot of the first page, not in the text,
+        // and the reference names the page the heading went to.
+        let (page, _, y) = position(html, &options, "note");
+        assert_eq!(page, 1);
+        assert!(y > 450.0, "the note starts at {y} of 595");
+        assert_eq!(position(html, &options, "two").0, 2);
     }
 }

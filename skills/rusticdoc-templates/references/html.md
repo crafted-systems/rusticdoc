@@ -2,9 +2,9 @@
 
 <!-- Generated from site/src/content/docs/docs/guides/html.md by site/scripts/generate-skills.mjs. Do not edit. -->
 
-Turn HTML and CSS you write for print into PDF with Fulgur, a layout engine with no browser and no network access.
+Turn HTML and CSS you write for print into PDF with Fagus, a layout engine with no browser and no network access.
 
-HTML goes to [Fulgur](https://github.com/fulgur-rs/fulgur), a layout engine written in Rust that writes the PDF itself. It needs no browser, runs no JavaScript and fetches nothing, so the images, stylesheets and fonts a page uses travel with the request, or are [assets the service holds](assets.md).
+HTML goes to [Fagus](https://fagus.niklasforst.de/docs), a layout engine written in Rust that prints HTML and CSS the way Chrome does and writes the PDF itself. It needs no browser, runs no JavaScript and fetches nothing, so the images, stylesheets and fonts a page uses travel with the request, or are [assets the service holds](assets.md).
 
 ```bash
 curl -F files=@invoice.html -F assets=@invoice.css -F assets=@logo.png \
@@ -12,21 +12,25 @@ curl -F files=@invoice.html -F assets=@invoice.css -F assets=@logo.png \
 head -c4 invoice.pdf | grep -q %PDF
 ```
 
-`.html`, `.htm` and `.xhtml` files go to Fulgur whenever the output is PDF, both on `/v1/convert` and in a `convert` step on [`/v1/render`](https://rusticdoc.com/docs/guides/pipeline/). With `to=html` or `to=eml` the page comes back as one HTML file or an email, with its assets inside, as [HTML and email](email.md) describes. Every other format still goes to LibreOffice.
+`.html`, `.htm` and `.xhtml` files go to Fagus whenever the output is PDF, both on `/v1/convert` and in a `convert` step on [`/v1/render`](https://rusticdoc.com/docs/guides/pipeline/). With `to=html` or `to=eml` the page comes back as one HTML file or an email, with its assets inside, as [HTML and email](email.md) describes. Every other format still goes to LibreOffice.
 
 ## What it is for
 
-Fulgur suits HTML written to be printed: invoices, statements, reports and letters you control. It doesn't suit live web pages.
+Fagus suits HTML written to be printed: invoices, statements, reports and letters you control. It doesn't suit live web pages.
 
 | Works | Doesn't work |
 |---|---|
-| Flexbox, grid, tables, borders, backgrounds and rounded corners | JavaScript, which never runs |
-| `@page` size and margins, page counters, headers and footers in margin boxes, running elements | Fetching a URL. There's no route that renders one |
-| `break-before`, `break-after`, `break-inside`, orphans and widows | `<link href>` and `url()` that name a file anywhere else, and `@import`. Send the file as an asset, or give it to the service |
-| PNG, JPEG, GIF and SVG images, as assets | |
+| Flexbox, grid and multi-column layout, all breaking across pages | JavaScript, which never runs |
+| Tables whose `<thead>` and `<tfoot>` repeat on every page | Fetching a URL. There's no route that renders one |
+| `@page` size and margins, named pages, `:first`, `:left` and `:right` pages | `<link href>` and `url()` that name a file anywhere else, and `@import`. Send the file as an asset, or give it to the service |
+| Headers and footers in all 16 margin boxes, page counters, running strings and running elements | `:hover`, transitions and animations. A page prints as it first appears |
+| Footnotes with `float: footnote`, and a table of contents with `target-counter()` and dot leaders | |
+| `break-before`, `break-after`, `break-inside`, orphans, widows, and `break-before: right` for chapters | |
+| Hyphenation with `hyphens: auto` and a `lang` | |
+| PNG, JPEG, GIF, SVG and WebP images, as assets | |
 | Bookmarks from headings, and tagged PDF/UA-1 | |
 
-Fulgur's own [CSS support reference](https://github.com/fulgur-rs/fulgur/blob/main/docs/css-support.md) lists every property. Fulgur hasn't reached version 1.0 yet, so check a new template's output before you rely on it.
+Fagus's [paged media guide](https://fagus.niklasforst.de/docs/paged-media) shows each of these, and its [CSS reference](https://fagus.niklasforst.de/docs/css) lists every property and where Fagus differs from Chrome.
 
 ## Assets
 
@@ -34,8 +38,8 @@ A file that many pages use, like a logo, can be [mounted or uploaded once](asset
 
 | Asset | Extensions | How the page uses it |
 |---|---|---|
-| Image | `png`, `jpg`, `jpeg`, `gif`, `svg` | By file name, as `<img src="logo.png">` |
-| Stylesheet | `css` | Applies to the whole page, after the page's own `<style>` |
+| Image | `png`, `jpg`, `jpeg`, `gif`, `svg`, `webp` | By file name, as `<img src="logo.png">` |
+| Stylesheet | `css` | Where a `<link rel="stylesheet">` names it, or else after the page's own styles |
 | Font | `ttf`, `otf`, `ttc`, `woff2` | By its family name in `font-family` |
 
 Anything else in `assets`, like a `.js` file, gets a `400` that names the file. A request can hold at most 200 assets.
@@ -55,9 +59,9 @@ The page's CSS decides the layout, and A4 portrait is the default.
 h2 { break-before: page }
 ```
 
-`landscape=true` turns the default page to landscape, but an `@page { size }` rule wins over it.
+`landscape=true` turns the default page to landscape, but an `@page { size }` rule in the page wins over it.
 
-[`paperSize` and `margin`](https://rusticdoc.com/docs/guides/convert/#page-size-and-margins) work the other way round: they win over the page's `@page` rules, so one template can come out on A4 or on Letter.
+[`paperSize` and `margin`](https://rusticdoc.com/docs/guides/convert/#page-size-and-margins) work the other way round: they win over the page's `@page` rules, including `:first`, `:left`, `:right` and `:blank` ones, so one template can come out on A4 or on Letter. A named page's own rule, like `@page cover { size: A5 }`, still sets that page's size.
 
 ```bash
 curl -F files=@invoice.html -F paperSize=Letter -F margin="0.5in 0.75in" \
@@ -80,26 +84,22 @@ head -c4 letter.pdf | grep -q %PDF
 
 ## PDF/UA and PDF/A
 
-`pdfua=true` on `/v1/convert`, or a `pdfua` step on `/v1/render`, makes Fulgur write tagged PDF/UA-1 with bookmarks from the headings. Give the page a language with `<html lang="en">`.
+`pdfua=true` on `/v1/convert`, or a `pdfua` step on `/v1/render`, makes Fagus write tagged PDF/UA-1 with bookmarks from the headings. The page needs a `<title>`, a language like `<html lang="en">`, and `alt` text on every image, empty for one that's only decoration. A page that lacks any of these gets a `422` that lists what's missing.
 
 PDF/A is written by LibreOffice, so with `pdfa` set, HTML goes to LibreOffice instead and gets its layout limits.
 
 ## Fonts
 
-Fulgur uses the same fonts as LibreOffice (the ones in the image, the ones in the mounted directory and the stored fonts), plus any sent as `fonts` or `assets`. See [fonts](https://rusticdoc.com/docs/guides/fonts/).
+Fagus uses the same fonts as LibreOffice (the ones in the image, the ones in the mounted directory and the stored fonts), plus any sent as `fonts` or `assets`. See [fonts](https://rusticdoc.com/docs/guides/fonts/).
 
-A family the service doesn't have falls back to another font with no error. `x-fonts-used` on the response names the fonts in the PDF.
+A family the service doesn't have falls back with no error, as Chrome falls back on Linux: Arial and Helvetica to Liberation Sans, Times New Roman to Liberation Serif, Calibri to Carlito, and anything else to the `sans-serif` family. `x-fonts-used` on the response names the fonts in the PDF.
 
 ## Choose LibreOffice instead
 
-`htmlEngine=libreoffice` sends HTML to LibreOffice, which is how it worked before Fulgur. LibreOffice ignores `assets` and only handles simple layouts. Any other value gets a `400`.
+`htmlEngine=libreoffice` sends HTML to LibreOffice. LibreOffice ignores `assets` and only handles simple layouts. `htmlEngine=fulgur`, the name of the engine before Fagus, still works and means Fagus. Any other value gets a `400`.
 
 ## Limits
 
-These come from the layout engine and showed up in testing:
+Fagus aims to print a page the way Chrome does, and its [compatibility notes](https://fagus.niklasforst.de/docs/css) list where it doesn't. Check a new template's output before you rely on it.
 
-- Margin boxes ignore their alignment, so text in `@top-right` or `@bottom-center` starts at the left of its box.
-- An image in a flex row needs both its width and its height. With only one set, like `height: 40px`, it isn't drawn. Set both, in CSS or as `width` and `height` attributes.
-- The CLI prints a line like `ERROR: Unexpected token` for each malformed tag it parses. The page still converts, and the service discards these lines.
-
-Layout runs in the same render workers that fill templates, so `RUSTICDOC_RENDER_WORKERS` and `RUSTICDOC_RENDER_MEMORY` apply to it. A page that's too large or complex to lay out fails with `413` or `422`, and the service carries on. In testing with a 256 MB limit, a page nested 20,000 levels deep, a 40,000-row table and 10 MB of text each got a `413` within two seconds.
+Layout runs in the same render workers that fill templates, so `RUSTICDOC_RENDER_WORKERS` and `RUSTICDOC_RENDER_MEMORY` apply to it. Fagus stops a page that needs more than half of a worker's memory. A page that's too large or complex to lay out fails with `413` or `422`, and the service carries on. In testing with a 256 MB limit, a 40,000-row table and 10 MB of text each got a `413` within half a second, and a page nested 20,000 levels deep converted. With the default 1 GB, the same table became 852 pages in under two seconds.

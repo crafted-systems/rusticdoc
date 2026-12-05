@@ -9,7 +9,7 @@ sidebar:
 Docmosis and rusticdoc both generate documents from templates made in Word or LibreOffice, filled with data your application sends over a REST API, and both convert with LibreOffice. They differ in licensing, hosting, template syntax and the formats they fill.
 
 - **Docmosis** is commercial document generation software. Templates are Microsoft Word or LibreOffice Writer documents with fields like `<<name>>`. It comes as Docmosis Cloud, a hosted service, Tornado, a self-hosted engine, and Docmosis-Java, a Java library.
-- **rusticdoc** is a self-hosted document service. It fills Office, text, HTML and PDF form templates from JSON with a Jinja-style syntax, converts the result with LibreOffice or Fulgur, and finishes it with PDF operations.
+- **rusticdoc** is a self-hosted document service. It fills Office, text, HTML and PDF form templates from JSON with a Jinja-style syntax, converts the result with LibreOffice or Fagus, and finishes it with PDF operations.
 
 ## At a glance
 
@@ -22,7 +22,7 @@ Docmosis and rusticdoc both generate documents from templates made in Word or Li
 | Data | JSON | JSON or XML |
 | Template syntax | Jinja-style, evaluated by minijinja: `{{ customer.name }}`, `{% for %}`, `{% if %}` | Fields in double angle brackets: `<<name>>`, `<<rs_items>>...<<es_items>>`, `<<cs_paid>>...<<es_paid>>`, expressions in `<<{...}>>` |
 | Missing values | Stop the render with an error, unless the template gives a default | A field with no matching data is removed |
-| Conversion engine | LibreOffice for Office files, Fulgur for HTML | LibreOffice |
+| Conversion engine | LibreOffice for Office files, Fagus for HTML | LibreOffice |
 | Output formats | The template's own format, or with a `convert` step PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, HTML or TXT | PDF, DOCX, ODT and TXT, among others |
 | PDF features | Merge, split, overlay, rotate, watermark, stamp, flatten, optimize, encrypt, metadata, bookmarks, embedded files, Factur-X, PDF/A, PDF/UA, form filling, image and certificate signatures | Set when rendering: PDF/A, PDF/UA, tagged PDF, watermark, permissions password, and ZUGFeRD and Factur-X e-invoices. PDF forms from Writer templates |
 | Hosting | Self-hosted only | Hosted or self-hosted |

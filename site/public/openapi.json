@@ -656,7 +656,7 @@
           "convert"
         ],
         "summary": "Convert documents",
-        "description": "Converts uploads and runs any post-processing fields. HTML goes to Fulgur\nunless `htmlEngine` says `libreoffice`; everything else to LibreOffice.\nSeveral files come back as a ZIP, or as one PDF with `merge=true`.",
+        "description": "Converts uploads and runs any post-processing fields. HTML goes to Fagus\nunless `htmlEngine` says `libreoffice`; everything else to LibreOffice.\nSeveral files come back as a ZIP, or as one PDF with `merge=true`.",
         "operationId": "convert",
         "requestBody": {
           "content": {
@@ -3483,7 +3483,7 @@
               "type": "string",
               "format": "binary"
             },
-            "description": "Images (PNG, JPEG, GIF, SVG), stylesheets and fonts an HTML page names\nby file name, as in `<img src=\"logo.png\">`. Every stylesheet applies to\nthe whole page. Nothing is fetched from anywhere else."
+            "description": "Images (PNG, JPEG, GIF, SVG, WebP), stylesheets and fonts an HTML page names\nby file name, as in `<img src=\"logo.png\">`. Every stylesheet applies to\nthe whole page. Nothing is fetched from anywhere else."
           },
           "files": {
             "type": "array",
@@ -3517,8 +3517,8 @@
               "string",
               "null"
             ],
-            "description": "What turns HTML into PDF: `fulgur` (default), a layout engine with\nno browser and no network, or `libreoffice`.",
-            "example": "fulgur"
+            "description": "What turns HTML into PDF: `fagus` (default), a layout engine with\nno browser and no network, or `libreoffice`.",
+            "example": "fagus"
           },
           "landscape": {
             "type": [
@@ -3644,7 +3644,7 @@
               "string",
               "null"
             ],
-            "description": "What turns HTML into PDF: `fulgur` (default) or `libreoffice`."
+            "description": "What turns HTML into PDF: `fagus` (default) or `libreoffice`."
           },
           "page": {
             "type": [
@@ -4405,7 +4405,7 @@
               "string",
               "null"
             ],
-            "description": "What turns HTML into PDF: `fulgur` (default) or `libreoffice`."
+            "description": "What turns HTML into PDF: `fagus` (default) or `libreoffice`."
           },
           "page": {
             "type": [
@@ -4479,7 +4479,7 @@
               "type": "string",
               "format": "binary"
             },
-            "description": "Images (PNG, JPEG, GIF, SVG), stylesheets and fonts an HTML page names\nby file name, as in `<img src=\"logo.png\">`. Every stylesheet applies to\nthe whole page. Nothing is fetched from anywhere else."
+            "description": "Images (PNG, JPEG, GIF, SVG, WebP), stylesheets and fonts an HTML page names\nby file name, as in `<img src=\"logo.png\">`. Every stylesheet applies to\nthe whole page. Nothing is fetched from anywhere else."
           },
           "batchName": {
             "type": [
@@ -4613,8 +4613,8 @@
               "string",
               "null"
             ],
-            "description": "What turns HTML into PDF: `fulgur` (default), a layout engine with\nno browser and no network, or `libreoffice`.",
-            "example": "fulgur"
+            "description": "What turns HTML into PDF: `fagus` (default), a layout engine with\nno browser and no network, or `libreoffice`.",
+            "example": "fagus"
           },
           "keep": {
             "type": [
@@ -4980,7 +4980,7 @@
               "string",
               "null"
             ],
-            "description": "`fulgur` (default) or `libreoffice`, for HTML."
+            "description": "`fagus` (default) or `libreoffice`, for HTML."
           },
           "keep": {
             "type": [

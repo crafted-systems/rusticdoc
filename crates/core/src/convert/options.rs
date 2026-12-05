@@ -80,10 +80,10 @@ pub struct ConvertOptions {
     /// worker that has these fonts and serves only jobs with the same library;
     /// HTML layout gets the ones a page names.
     pub font_library: Option<crate::libraries::SentFonts>,
-    /// What turns HTML into PDF. Fulgur unless the request names LibreOffice.
+    /// What turns HTML into PDF. Fagus unless the request names LibreOffice.
     pub html_engine: crate::html::HtmlEngine,
     /// Images, stylesheets and fonts an HTML page names by file name, for
-    /// Fulgur. LibreOffice never sees them.
+    /// Fagus. LibreOffice never sees them.
     pub assets: Vec<(String, bytes::Bytes)>,
     /// The library the request brought, where an HTML page's assets are looked
     /// for first. LibreOffice never sees it either.

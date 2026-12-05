@@ -1,5 +1,5 @@
 //! The paper size and margins a request asks for. Both engines apply them
-//! over what the document says: LibreOffice to every page style, Fulgur over
+//! over what the document says: LibreOffice to every page style, Fagus over
 //! the page's `@page` rules.
 //!
 //! Lengths are kept in hundredths of a millimetre, LibreOffice's own unit,

@@ -9,7 +9,7 @@ sidebar:
 Gotenberg and rusticdoc are both self-hosted HTTP services that take files in a multipart `POST` and send back PDFs. They overlap on Office conversion and PDF processing, and differ on where the document comes from and how HTML becomes a PDF.
 
 - **Gotenberg** is a Docker-based API for PDF. It prints web pages, HTML and Markdown with headless Chromium, converts Office documents with LibreOffice, and runs PDF operations with its own engine, litho.
-- **rusticdoc** fills Office, text, HTML and PDF form templates from JSON, converts the result with LibreOffice or, for HTML, with Fulgur, and finishes it with PDF operations. It runs as a container or as a CLI.
+- **rusticdoc** fills Office, text, HTML and PDF form templates from JSON, converts the result with LibreOffice or, for HTML, with Fagus, and finishes it with PDF operations. It runs as a container or as a CLI.
 
 ## At a glance
 
@@ -20,8 +20,8 @@ Gotenberg and rusticdoc are both self-hosted HTTP services that take files in a 
 | How you run it | A container image for amd64 and arm64, or the same binary as a CLI | A Docker image, with Chromium-only, LibreOffice-only, AWS Lambda and Cloud Run variants, for amd64, arm64, arm/v7, 386 and ppc64le |
 | Templates it fills | DOCX, ODT, XLSX, ODS, PPTX, ODP, PDF forms, and text formats such as `.html`, `.txt`, `.csv`, `.xml` and `.json` | None. It converts and processes the files you send |
 | Template syntax | Jinja-style, evaluated by minijinja: `{{ customer.name }}`, `{% for %}`, `{% if %}` | Not applicable |
-| Conversion engines | LibreOffice for Office files, Fulgur for HTML | Chromium for URLs, HTML and Markdown, LibreOffice for Office files |
-| HTML to PDF | Fulgur lays out HTML and CSS written for print. No browser, no JavaScript, no network, and no route that renders a URL | Chromium prints a URL, an HTML file with its assets, or Markdown. Pages run JavaScript, and a request can wait for a selector or an expression |
+| Conversion engines | LibreOffice for Office files, Fagus for HTML | Chromium for URLs, HTML and Markdown, LibreOffice for Office files |
+| HTML to PDF | Fagus lays out HTML and CSS written for print, as Chrome prints it. No browser, no JavaScript, no network, and no route that renders a URL | Chromium prints a URL, an HTML file with its assets, or Markdown. Pages run JavaScript, and a request can wait for a selector or an expression |
 | Images of pages | One page of a stored template as a PNG preview, with a store configured | Screenshots of URLs and HTML, and PDF pages rendered as images |
 | PDF operations | Merge, split, overlay, rotate, watermark, stamp, flatten, optimize, encrypt, metadata, bookmarks, embedded files, Factur-X, form filling, PDF/A and PDF/UA, image signatures and certificate signatures up to PAdES B-LTA | Merge, split, select, rotate, stamp, form filling and flattening, metadata, bookmarks, attachments, text extraction, redaction, optimize, encrypt, sign, timestamp, and PDF/A, PDF/UA and Factur-X remediation and validation |
 | Authentication and TLS | One API key. Plain HTTP, so you terminate TLS in front of it | Basic authentication or OIDC bearer tokens, and HTTPS built in |
@@ -46,7 +46,7 @@ A template is an ordinary Word, Excel, PowerPoint or LibreOffice file with tags 
 
 This is the biggest difference. Gotenberg uses Chromium, so it renders what a browser renders: live pages, pages that load data with JavaScript, and URLs. It can wait for the page to be ready, set cookies, and fail the request when a resource doesn't load.
 
-rusticdoc doesn't run a browser. HTML goes to [Fulgur](/docs/guides/html/), a layout engine that writes the PDF itself. It runs no JavaScript and fetches nothing, so the images, stylesheets and fonts a page uses travel with the request as `assets`:
+rusticdoc doesn't run a browser. HTML goes to [Fagus](/docs/guides/html/), a layout engine that prints HTML as Chrome does and writes the PDF itself. It runs no JavaScript and fetches nothing, so the images, stylesheets and fonts a page uses travel with the request as `assets`:
 
 ```bash
 curl -F files=@invoice.html -F assets=@invoice.css -F assets=@logo.png \
@@ -78,7 +78,7 @@ If you use Gotenberg for Office conversion and PDF operations, most requests hav
 |---|---|
 | Port 3000 | Port 9027 |
 | `POST /forms/libreoffice/convert` with `files` | `POST /v1/convert` with `files` |
-| `POST /forms/chromium/convert/html` with `index.html` and its assets | `POST /v1/convert` with the page in `files` and the rest in `assets`. Fulgur lays it out, without JavaScript |
+| `POST /forms/chromium/convert/html` with `index.html` and its assets | `POST /v1/convert` with the page in `files` and the rest in `assets`. Fagus lays it out, without JavaScript |
 | `POST /forms/chromium/convert/url` | No equivalent. rusticdoc never renders a URL |
 | `POST /forms/chromium/screenshot/*` | No equivalent |
 | `POST /forms/pdf/merge` | `POST /v1/pdf/merge` |

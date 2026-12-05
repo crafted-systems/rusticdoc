@@ -2,9 +2,9 @@
 
 <!-- Generated from site/src/content/docs/docs/guides/convert.md by site/scripts/generate-skills.mjs. Do not edit. -->
 
-Convert one or more uploaded documents with LibreOffice, or HTML with Fulgur, and merge or finish the result with PDF options.
+Convert one or more uploaded documents with LibreOffice, or HTML with Fagus, and merge or finish the result with PDF options.
 
-`POST /v1/convert` converts files with LibreOffice, with no templating involved. The exceptions are HTML going to PDF, which [Fulgur](https://rusticdoc.com/docs/guides/html/) lays out, and HTML going to `html` or `eml`, which is [packed with its images](https://rusticdoc.com/docs/guides/email/) and not converted.
+`POST /v1/convert` converts files with LibreOffice, with no templating involved. The exceptions are HTML going to PDF, which [Fagus](https://rusticdoc.com/docs/guides/html/) lays out, and HTML going to `html` or `eml`, which is [packed with its images](https://rusticdoc.com/docs/guides/email/) and not converted.
 
 ```bash
 curl -F files=@report.docx http://localhost:9027/v1/convert -o report.pdf
@@ -43,7 +43,7 @@ LibreOffice decides what can become what. A pair it can't do, like `report.docx`
 
 Inputs are chosen by extension, from a list of about 130 that includes the Office and OpenDocument families, `rtf`, `csv`, `txt`, `html`, `xml`, `epub`, `pdf` and common image formats. Anything else, like `.json` or `.md`, gets a `400` that says `is not a file type this service converts`.
 
-Fulgur isn't a browser, and there's no route that renders a URL. See [HTML to PDF](https://rusticdoc.com/docs/guides/html/).
+Fagus isn't a browser, and there's no route that renders a URL. See [HTML to PDF](https://rusticdoc.com/docs/guides/html/).
 
 A conversion that writes more than `RUSTICDOC_LIBREOFFICE_MAX_DISK` to disk (512 MB by default) is stopped and returns a `400`, so one document can't fill the temporary directory. The other conversions carry on.
 

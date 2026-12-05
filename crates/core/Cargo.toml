@@ -19,15 +19,17 @@ cms = { version = "0.2.3", default-features = false, features = ["std"] }
 der = { version = "0.7.10", features = ["alloc", "derive", "oid", "pem", "std"] }
 x509-cert = { version = "0.2.5", default-features = false, features = ["pem", "std"] }
 flate2 = "1.1.10"
-# HTML to PDF without a browser: Servo's style engine, Taffy layout, Krilla PDF.
-fulgur = "0.41.0"
+# HTML to PDF without a browser, laid out as Chrome prints. Not on crates.io,
+# so pinned to a release tag. Its `parallel` feature stays off: a page is laid
+# out in a render worker whose address space is limited, and rayon's pool of
+# threads would spend it.
+fagus = { git = "https://github.com/nforst/fagus", tag = "v1.4.0", default-features = false }
 fontdb = { version = "0.24.0", default-features = false, features = ["fs", "fontconfig"] }
 hex = "0.4.3"
-# Blitz pins 0.25.6 exactly.
 image = { version = "0.25.6", default-features = false, features = ["jpeg"] }
 libc = "0.2"
 lopdf = { version = "0.47.0", features = ["embed_image"] }
-# Form text outside Latin: Fulgur's own text engine and PDF writer, used
+# Form text outside Latin: the text engine and PDF writer, used
 # directly to shape it and embed subset fonts.
 parley = "0.6.0"
 krilla = "0.7.0"

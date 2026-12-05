@@ -63,7 +63,7 @@ Issued {{ issued | date("%d %B %Y") }}
     label: 'Convert',
     line: 'PDF or another format',
     title: 'Convert with no network access',
-    text: 'LibreOffice turns the filled file into a PDF or another Office format, and Fulgur lays out HTML written for print. Neither can reach the network while it works. You can also send several files and get them back merged or as a ZIP.',
+    text: 'LibreOffice turns the filled file into a PDF or another Office format, and Fagus lays out HTML written for print. Neither can reach the network while it works. You can also send several files and get them back merged or as a ZIP.',
     points: ['Office, OpenDocument and text', 'HTML and CSS, laid out without a browser', 'PDF/A and PDF/UA on export'],
     code: `# Fill and convert in one call
 curl http://localhost:9027/v1/render \\
@@ -149,7 +149,7 @@ const faq = [
   },
   {
     q: 'Can it turn web pages into PDFs?',
-    a: 'It converts HTML you’ve written for print: Fulgur lays out the CSS, page rules and images without a browser. It can’t capture a live web page, because nothing fetches a URL or runs JavaScript. For that you need a tool that runs a browser.',
+    a: 'It converts HTML you’ve written for print: Fagus lays out the CSS, page rules and images as Chrome prints them, without a browser. It can’t capture a live web page, because nothing fetches a URL or runs JavaScript. For that you need a tool that runs a browser.',
   },
   {
     q: 'Does it need internet access?',
@@ -260,7 +260,7 @@ Total due {{ total | currency(currency) }}
         <ul class="vs-list">
           <li>Whoever owns the invoice can edit it in Word.</li>
           <li>One request fills, converts and finishes the document. The result can also arrive by webhook.</li>
-          <li>There’s no browser to run. LibreOffice and Fulgur do the converting, and neither can reach the network while it works.</li>
+          <li>There’s no browser to run. LibreOffice and Fagus do the converting, and neither can reach the network while it works.</li>
         </ul>
       </div>
     </div>

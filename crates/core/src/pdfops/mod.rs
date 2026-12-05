@@ -74,6 +74,26 @@ pub async fn page_count_off_thread(doc: &Document, timeout: Duration) -> Result<
     blocking(timeout, move |_| page_count(&doc)).await
 }
 
+/// The page count and the fonts a PDF names, from one parse, so fonts inside
+/// compressed object streams are found too.
+pub fn pages_and_fonts(doc: &Document) -> Result<(u32, Vec<String>)> {
+    let pdf = lopdf::load(doc)?;
+    Ok((
+        pdf.get_pages().len() as u32,
+        crate::fonts::font_names_of(&pdf),
+    ))
+}
+
+/// As [`pages_and_fonts`], off the async threads and behind the blocking
+/// permits.
+pub async fn pages_and_fonts_off_thread(
+    doc: &Document,
+    timeout: Duration,
+) -> Result<(u32, Vec<String>)> {
+    let doc = doc.clone();
+    blocking(timeout, move |_| pages_and_fonts(&doc)).await
+}
+
 /// Document metadata as the API exposes it: Info dictionary keys such as
 /// `Title`, `Author`, `Subject`, `Keywords`, `Creator`, `Producer`,
 /// `CreationDate`, `ModDate`, plus custom keys.

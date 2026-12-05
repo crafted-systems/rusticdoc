@@ -285,7 +285,7 @@ jq -e '.example == {"customer": {"name": ""}, "total": ""}' variables.json
 | `page` | `1` | The page to draw |
 | `width` | `800` | The image's width in pixels, from 16 to 2000. The height follows the page |
 | `dpi` | None | Draws at this resolution instead, from 18 to 300. Send `width` or `dpi`, not both |
-| `htmlEngine` | `fulgur` | For HTML templates, the same as on a render |
+| `htmlEngine` | `fagus` | For HTML templates, the same as on a render |
 
 ```bash test
 curl -F template=@invoice.html http://localhost:9027/v1/templates -o stored.json

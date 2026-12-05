@@ -9,7 +9,7 @@ sidebar:
 Carbone and rusticdoc both fill documents made in Word, LibreOffice or other editors with JSON data, and convert the result to PDF. They differ in template syntax, licensing, how they're offered, and what happens when data is missing.
 
 - **Carbone** is a report generator. You write tags like `{d.companyName}` into a template, and Carbone injects JSON data, then converts the result with LibreOffice or another converter. It's offered as a hosted service, Carbone Cloud, as a self-hosted Docker image or binary, Carbone On-Premise, and as a Node.js library.
-- **rusticdoc** is a self-hosted document service. It fills Office, text, HTML and PDF form templates from JSON with a Jinja-style syntax, converts the result with LibreOffice or Fulgur, and finishes it with PDF operations.
+- **rusticdoc** is a self-hosted document service. It fills Office, text, HTML and PDF form templates from JSON with a Jinja-style syntax, converts the result with LibreOffice or Fagus, and finishes it with PDF operations.
 
 ## At a glance
 
@@ -21,7 +21,7 @@ Carbone and rusticdoc both fill documents made in Word, LibreOffice or other edi
 | Templates it fills | DOCX, ODT, XLSX, ODS, PPTX, ODP, PDF forms, and text formats such as `.html`, `.md`, `.csv`, `.xml`, `.json` and `.svg` | DOCX, XLSX, PPTX, ODT, ODS, ODP, ODG, PDF forms, HTML, Markdown, CSV, TXT, XML, SVG and IDML |
 | Template syntax | Jinja-style, evaluated by minijinja: `{{ customer.name }}`, `{% for %}`, `{% if %}`, filters with `\|` | Single tags with a data path and formatters chained with `:`, such as `{d.name:upperCase}`. Loops are marked with `[i]` and `[i+1]` |
 | Missing values | Stop the render with an error, unless the template gives a default | Resolve to empty |
-| Conversion engines | LibreOffice for Office files, Fulgur for HTML | LibreOffice by default. Carbone ICE for DOCX and ODT to PDF, Chromium for HTML and SVG, and OnlyOffice for Office files |
+| Conversion engines | LibreOffice for Office files, Fagus for HTML | LibreOffice by default. Carbone ICE for DOCX and ODT to PDF, Chromium for HTML and SVG, and OnlyOffice for Office files |
 | Images, charts, barcodes, HTML | In Office templates, in every deployment. Images come as base64 or data URLs only, and are never fetched | Enterprise features. Images come from a public URL or a base64 data URI |
 | PDF operations | Merge, split, overlay, rotate, watermark, stamp, flatten, optimize, encrypt, metadata, bookmarks, embedded files, Factur-X, PDF/A, PDF/UA, image and certificate signatures | PDF export options for PDF/A, encryption, permissions and watermark. Enterprise features append PDFs, attach files and place signature fields for an e-signature provider |
 | Hosting | Self-hosted only | Hosted or self-hosted |
@@ -53,11 +53,11 @@ rusticdoc has one edition, so images, barcodes, charts, colours, links and HTML 
 
 ### Images and the network
 
-Carbone can download a picture from a URL in your data. rusticdoc never fetches an image. The `image` filter takes base64, a data URL or an object holding the bytes, so your code fetches or reads the image first. HTML is laid out by Fulgur with no network access, and LibreOffice fetches nothing either. See the [security overview](/docs/project/security-overview/).
+Carbone can download a picture from a URL in your data. rusticdoc never fetches an image. The `image` filter takes base64, a data URL or an object holding the bytes, so your code fetches or reads the image first. HTML is laid out by Fagus with no network access, and LibreOffice fetches nothing either. See the [security overview](/docs/project/security-overview/).
 
 ### Converters and hosting
 
-Carbone offers several converters, including Chromium for HTML and Carbone ICE, which writes PDFs from DOCX and ODT without an office suite. rusticdoc has LibreOffice and Fulgur, and no browser.
+Carbone offers several converters, including Chromium for HTML and Carbone ICE, which writes PDFs from DOCX and ODT without an office suite. rusticdoc has LibreOffice and Fagus, and no browser.
 
 Carbone Cloud is a hosted API. rusticdoc has no hosted service: every call goes to your own deployment.
 
