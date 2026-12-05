@@ -413,6 +413,9 @@ impl LibreOffice {
             },
             password: options.password.as_deref(),
             landscape: options.landscape,
+            paper: options.page_size().map(|p| [p.width, p.height]),
+            margins: options.margins.map(|m| [m.top, m.right, m.bottom, m.left]),
+            fit_to_width: options.fit_to_width,
             update_indexes: options.update_indexes,
         };
         let started = Instant::now();
@@ -1037,6 +1040,6 @@ mod tests {
     #[test]
     fn bridge_script_is_embedded() {
         assert!(BRIDGE.contains("--socket-path"));
-        assert!(BRIDGE.lines().count() <= 285, "keep the bridge small");
+        assert!(BRIDGE.lines().count() <= 315, "keep the bridge small");
     }
 }

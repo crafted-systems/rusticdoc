@@ -79,13 +79,16 @@ Without `outputFilename`, the result takes the first file's name. Merging needs 
 
 ## Conversion options
 
-These apply when the output is a PDF, and LibreOffice ignores them otherwise. Apart from `pdfa`, `nativePageRanges`, `password`, `quality` and `maxImageResolution`, they're booleans: `true` or `1`, `false` or `0`. Anything else gets a `400`.
+These apply when the output is a PDF, and LibreOffice ignores them otherwise. Apart from `pdfa`, `paperSize`, `margin`, `nativePageRanges`, `password`, `quality` and `maxImageResolution`, they're booleans: `true` or `1`, `false` or `0`. Anything else gets a `400`.
 
 | Field | Default | What it does |
 |---|---|---|
 | `pdfa` | None | Exports as `PDF/A-1b`, `PDF/A-2b`, `PDF/A-3b` or `PDF/A-4` |
 | `pdfua` | `false` | Exports as PDF/UA |
 | `landscape` | `false` | Turns every page to landscape first |
+| `paperSize` | The document's | Gives every page this size. See [page size and margins](#page-size-and-margins) |
+| `margin` | The document's | Gives every page these margins |
+| `fitToWidth` | `false` | Shrinks each sheet so its columns fit the page width (spreadsheets) |
 | `nativePageRanges` | All | Pages to export, like `1-3,5` |
 | `password` | None | Opens a protected input. A wrong password, or one sent with an unprotected file, fails with `500 engine_failed` |
 | `exportFormFields` | `true` | Exports form fields as PDF form fields |
@@ -115,6 +118,24 @@ grep -aq pdfaid report.pdf
 ```
 
 `/v1/convert` doesn't refresh indexes and tables of contents before exporting, so update them in the document before you send it.
+
+### Page size and margins
+
+`paperSize` and `margin` replace the page setup the document was saved with, so one document or template can come out on A4 or on Letter.
+
+- `paperSize` is `A3`, `A4`, `A5`, `B4`, `B5`, `JIS-B4`, `JIS-B5`, `Letter`, `Legal`, `Ledger` or `Tabloid`, in any case, or a width and a height such as `210mm 297mm`. Each side is 10 mm to 2 m.
+- `margin` takes one to four lengths, in the order of the CSS `margin` shorthand: `20mm` for every side, `1in 0.75in` for top and bottom then left and right, or `10mm 15mm 20mm 15mm` for top, right, bottom and left. Each is at most 500 mm.
+- Lengths are in `mm`, `cm`, `in`, `pt` or `px`, where `px` is 1/96 in. A bare `0` needs no unit.
+- With `landscape=true`, the paper is turned so it is wider than tall.
+- Margins that leave no room on the page get a `400`, as do `fitToWidth` and `singlePageSheets` together.
+
+```bash test
+curl -F files=@report.docx -F paperSize=Letter -F margin=1in \
+  http://localhost:9027/v1/convert -o report.pdf
+head -c4 report.pdf | grep -q %PDF
+```
+
+The text reflows to the new page, as it would if you changed the page setup in Word. Presentations keep their slide size and margins. For HTML, these fields win over the page's `@page` rules; see [HTML to PDF](/docs/guides/html/#page-layout).
 
 ## Finish the result in one request
 

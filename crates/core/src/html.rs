@@ -62,8 +62,15 @@ impl HtmlEngine {
 /// How one page is laid out, beyond what its own CSS says.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HtmlOptions {
-    /// Turn the default page to landscape. An `@page { size }` rule wins.
+    /// Turn the default page to landscape. An `@page { size }` rule wins,
+    /// unless `paper_size` is set, which is already turned.
     pub landscape: bool,
+    /// The size of every page, over any `@page { size }` rule.
+    #[serde(default)]
+    pub paper_size: Option<crate::page::PaperSize>,
+    /// The margins of every page, over any `@page { margin }` rule.
+    #[serde(default)]
+    pub margins: Option<crate::page::Margins>,
     /// Tagged PDF/UA-1, with bookmarks from the headings.
     pub pdfua: bool,
     /// Where the images and stylesheets the page names are found, when they
@@ -387,10 +394,34 @@ pub fn to_pdf(html: &[u8], assets: &[Document], options: &HtmlOptions) -> Result
     for font in stand_in_fonts(&texts, assets, &options.library_fonts, &options.stand_ins) {
         let _ = bundle.add_font_bytes(font);
     }
-    let engine = Engine::builder()
-        .assets(bundle)
-        .system_fonts(true)
-        .landscape(options.landscape)
+    let mut builder = Engine::builder().assets(bundle).system_fonts(true);
+    builder = match options.paper_size {
+        // Fulgur turns a size it is given whenever landscape is set, so the
+        // size goes in already turned.
+        Some(paper) => {
+            let (width, height) = paper.points();
+            builder
+                .page_size(fulgur::PageSize { width, height })
+                .landscape(false)
+        }
+        None => builder.landscape(options.landscape),
+    };
+    if let Some(margins) = options.margins {
+        // Fulgur checks margins against its own default page when the
+        // request names none, whatever the page's CSS says.
+        let paper = options
+            .paper_size
+            .unwrap_or(crate::page::A4.oriented(options.landscape));
+        margins.check_fit(paper)?;
+        let [top, right, bottom, left] = margins.points();
+        builder = builder.margin(fulgur::Margin {
+            top,
+            right,
+            bottom,
+            left,
+        });
+    }
+    let engine = builder
         .pdf_ua(options.pdfua)
         .producer(format!("rusticdoc {}", crate::VERSION))
         .build();
@@ -545,6 +576,98 @@ mod tests {
         let a = to_pdf(html, &[], &HtmlOptions::default()).unwrap();
         let b = to_pdf(html, &[], &HtmlOptions::default()).unwrap();
         assert_eq!(a, b);
+    }
+
+    /// The first page's MediaBox width and height, in points, rounded.
+    fn page_size(pdf: &[u8]) -> (f32, f32) {
+        let doc = lopdf::Document::load_mem(pdf).unwrap();
+        let (_, page) = doc.get_pages().into_iter().next().unwrap();
+        let media = doc
+            .get_dictionary(page)
+            .unwrap()
+            .get(b"MediaBox")
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_float().unwrap_or_else(|_| v.as_i64().unwrap() as f32))
+            .collect::<Vec<_>>();
+        ((media[2] - media[0]).round(), (media[3] - media[1]).round())
+    }
+
+    #[test]
+    fn the_request_paper_wins_over_the_page_rule() {
+        let html = b"<style>@page { size: A4; margin: 30mm }</style><p>Letter</p>";
+        let letter = HtmlOptions {
+            paper_size: Some(crate::page::PaperSize::parse("Letter").unwrap()),
+            ..HtmlOptions::default()
+        };
+        assert_eq!(
+            page_size(&to_pdf(html, &[], &letter).unwrap()),
+            (612.0, 792.0)
+        );
+        // Landscape turns it, once.
+        let wide = HtmlOptions {
+            paper_size: letter.paper_size.map(|p| p.oriented(true)),
+            landscape: true,
+            ..HtmlOptions::default()
+        };
+        assert_eq!(
+            page_size(&to_pdf(html, &[], &wide).unwrap()),
+            (792.0, 612.0)
+        );
+        // With no paper in the request, the page's own rule still holds.
+        assert_eq!(
+            page_size(&to_pdf(html, &[], &HtmlOptions::default()).unwrap()),
+            (595.0, 842.0)
+        );
+    }
+
+    #[test]
+    fn request_margins_move_the_text() {
+        // Where the first line starts, from the page's left edge, in points.
+        let left_of_text = |pdf: &[u8]| -> f32 {
+            let doc = lopdf::Document::load_mem(pdf).unwrap();
+            let (_, page) = doc.get_pages().into_iter().next().unwrap();
+            let content = doc.get_and_decode_page_content(page).unwrap();
+            let mut ctm_x = 0.0;
+            for op in content.operations {
+                match op.operator.as_str() {
+                    "cm" => {
+                        let f = |v: &lopdf::Object| {
+                            v.as_float().unwrap_or_else(|_| v.as_i64().unwrap() as f32)
+                        };
+                        ctm_x += f(&op.operands[4]);
+                    }
+                    "Td" | "Tm" => {
+                        let i = if op.operator == "Td" { 0 } else { 4 };
+                        let v = &op.operands[i];
+                        return ctm_x + v.as_float().unwrap_or_else(|_| v.as_i64().unwrap() as f32);
+                    }
+                    _ => {}
+                }
+            }
+            panic!("no text in the page");
+        };
+        let html = b"<style>@page { margin: 10mm }</style><p>Indented</p>";
+        let near = left_of_text(&to_pdf(html, &[], &HtmlOptions::default()).unwrap());
+        let options = HtmlOptions {
+            margins: Some(crate::page::Margins::parse("10mm 10mm 10mm 50mm").unwrap()),
+            ..HtmlOptions::default()
+        };
+        let far = left_of_text(&to_pdf(html, &[], &options).unwrap());
+        // 40 mm is about 113 points.
+        assert!((far - near - 113.4).abs() < 2.0, "{near} -> {far}");
+    }
+
+    #[test]
+    fn margins_that_fill_the_default_page_are_refused() {
+        let options = HtmlOptions {
+            margins: Some(crate::page::Margins::parse("0 110mm").unwrap()),
+            ..HtmlOptions::default()
+        };
+        let err = to_pdf(b"<p>x</p>", &[], &options).unwrap_err();
+        assert!(err.is_client_error(), "{err}");
     }
 
     #[test]

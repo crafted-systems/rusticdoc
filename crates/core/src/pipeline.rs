@@ -349,6 +349,8 @@ impl Pipeline {
         };
         let html_options = crate::html::HtmlOptions {
             landscape: options.landscape,
+            paper_size: options.page_size(),
+            margins: options.margins,
             pdfua,
             library: rusticdoc_template::assets::AssetDirs {
                 sent: options.sent_assets.clone(),

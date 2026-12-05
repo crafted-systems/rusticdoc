@@ -1141,6 +1141,88 @@ async fn boolean_fields_are_strict() {
 }
 
 #[tokio::test]
+async fn paper_size_and_margins_shape_the_page() {
+    let router = app(AppState::new(config()));
+    let size_of = |pdf: &[u8]| {
+        let doc = lopdf::Document::load_mem(pdf).unwrap();
+        let (_, page) = doc.get_pages().into_iter().next().unwrap();
+        let media = doc.get_dictionary(page).unwrap().get(b"MediaBox").unwrap();
+        let n = |v: &lopdf::Object| v.as_float().unwrap_or_else(|_| v.as_i64().unwrap() as f32);
+        let media = media.as_array().unwrap();
+        (n(&media[2]).round(), n(&media[3]).round())
+    };
+    let html = "<style>@page { size: A4 }</style><p>x</p>";
+    let res = router
+        .clone()
+        .oneshot(post_form(
+            "/v1/convert",
+            &[
+                ("files", Some("a.html"), html),
+                ("paperSize", None, "letter"),
+                ("landscape", None, "true"),
+                ("margin", None, "0.5in 1in"),
+            ],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(size_of(&bytes_of(res).await), (792.0, 612.0));
+
+    // The render step takes them too.
+    let res = router
+        .clone()
+        .oneshot(post_form(
+            "/v1/render",
+            &[
+                ("template", Some("a.html"), "<p>{{ x }}</p>"),
+                ("data", None, r#"{"x":1}"#),
+                ("steps", None, "convert"),
+                ("paperSize", None, "100mm 150mm"),
+            ],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(size_of(&bytes_of(res).await), (283.0, 425.0));
+
+    for (field, value, needle) in [
+        ("paperSize", "A9", "not a paper size"),
+        ("paperSize", "1mm 1mm", "outside 10mm"),
+        ("margin", "2", "not one to four lengths"),
+        ("margin", "80mm", "no room"),
+        ("fitToWidth", "sometimes", "boolean"),
+    ] {
+        let mut parts = vec![
+            ("files", Some("a.html"), "<p>x</p>"),
+            ("paperSize", None, "A5"),
+        ];
+        parts.retain(|(name, _, _)| *name != field);
+        parts.push((field, None, value));
+        let res = router
+            .clone()
+            .oneshot(post_form("/v1/convert", &parts))
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST, "{field}={value}");
+        let body = text(res).await;
+        assert!(body.contains(needle), "{field}={value}: {body}");
+    }
+    let res = router
+        .clone()
+        .oneshot(post_form(
+            "/v1/convert",
+            &[
+                ("files", Some("a.xlsx"), "PK"),
+                ("fitToWidth", None, "true"),
+                ("singlePageSheets", None, "true"),
+            ],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
 async fn templates_can_be_reused_by_hash_and_a_miss_is_a_404() {
     let router = app(AppState::new(config()));
     let body = "Reuse {{ who }} ".to_string() + &format!("{:?}", std::thread::current().id());

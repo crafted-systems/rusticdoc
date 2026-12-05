@@ -16,6 +16,7 @@ pub mod htmlpack;
 pub mod job;
 pub mod libraries;
 pub mod limits;
+pub mod page;
 pub mod pdfform;
 pub mod pdfops;
 pub mod pipeline;
