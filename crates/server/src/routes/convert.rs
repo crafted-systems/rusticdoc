@@ -16,7 +16,7 @@ use crate::state::AppState;
 use crate::webhook::{self, Hook};
 
 /// The multipart form `/v1/convert` and `/v1/pdf/convert` accept.
-/// LibreOffice options (`landscape`, `nativePageRanges`,
+/// LibreOffice options (`nativePageRanges`,
 /// `exportFormFields`, `singlePageSheets`, `password`, ...) and
 /// post-processing fields (`merge`, `splitMode`, `watermarkSource`,
 /// `stampSource`, `rotateAngle`, `flatten`, `metadata`, `bookmarks`,
@@ -37,7 +37,24 @@ pub struct ConvertForm {
     pub pdfua: Option<bool>,
     /// Merge several inputs into one PDF instead of returning a ZIP.
     pub merge: Option<bool>,
+    /// Turn every page to landscape. With `paperSize`, the paper is turned.
+    /// In HTML, an `@page { size }` rule wins unless `paperSize` is sent.
     pub landscape: Option<bool>,
+    /// The size of every page, over the document's own page setup or
+    /// `@page` rules: `A3`, `A4`, `A5`, `B4`, `B5`, `JIS-B4`, `JIS-B5`,
+    /// `Letter`, `Legal`, `Ledger` or `Tabloid`, or a width and height in
+    /// `mm`, `cm`, `in`, `pt` or `px`. Presentations keep their slide size.
+    #[schema(rename = "paperSize", example = "210mm 297mm")]
+    pub paper_size: Option<String>,
+    /// The margins of every page, over the document's own: one to four
+    /// lengths in the order of the CSS `margin` shorthand. Presentations
+    /// keep theirs.
+    #[schema(example = "20mm 15mm")]
+    pub margin: Option<String>,
+    /// Scale each spreadsheet so its columns fit the page width, on as many
+    /// pages down as it needs. Cannot be sent with `singlePageSheets`.
+    #[schema(rename = "fitToWidth")]
+    pub fit_to_width: Option<bool>,
     #[schema(rename = "nativePageRanges", example = "1-3,5")]
     pub native_page_ranges: Option<String>,
     /// Opens a protected input.

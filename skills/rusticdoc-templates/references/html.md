@@ -57,6 +57,14 @@ h2 { break-before: page }
 
 `landscape=true` turns the default page to landscape, but an `@page { size }` rule wins over it.
 
+[`paperSize` and `margin`](https://rusticdoc.com/docs/guides/convert/#page-size-and-margins) work the other way round: they win over the page's `@page` rules, so one template can come out on A4 or on Letter.
+
+```bash
+curl -F files=@invoice.html -F paperSize=Letter -F margin="0.5in 0.75in" \
+  http://localhost:9027/v1/convert -o invoice.pdf
+head -c4 invoice.pdf | grep -q %PDF
+```
+
 ## HTML templates
 
 An `.html` template is filled first and then laid out. Its values are [escaped for HTML](syntax.md#escaping).

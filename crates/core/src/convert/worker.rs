@@ -46,6 +46,13 @@ pub(super) struct Request<'a> {
     pub filter_options: &'a Map<String, Value>,
     pub password: Option<&'a str>,
     pub landscape: bool,
+    /// Width and height every page style gets, in hundredths of a
+    /// millimetre, already turned for `landscape`.
+    pub paper: Option<[u32; 2]>,
+    /// Top, right, bottom and left margins, in hundredths of a millimetre.
+    pub margins: Option<[u32; 4]>,
+    /// Scale each sheet's columns to the page width.
+    pub fit_to_width: bool,
     pub update_indexes: bool,
 }
 

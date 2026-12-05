@@ -8,11 +8,13 @@ prints {"ready": true, "soffice_pid": N}, then serves one JSON request per
 stdin line
     {"id": 1, "input": "/w/in.docx", "output": "/w/out.pdf", "filter": "pdf",
      "filter_options": {"SelectPdfVersion": 2}, "password": null, "landscape": false,
-     "update_indexes": false}
+     "paper": [21000, 29700], "margins": [2000, 2000, 2000, 2000],
+     "fit_to_width": false, "update_indexes": false}
 answering one JSON line each on stdout
     {"id": 1, "ok": true, "pages": 3, "ms": 412}  or  {"id": 1, "ok": false, "error": "..."}
 `filter` is an export filter name, or a bare target extension (pdf, docx, ...)
-resolved against the application that opened the document. When soffice dies
+resolved against the application that opened the document. `paper` and
+`margins` are in hundredths of a millimetre, or null. When soffice dies
 the bridge answers "libreoffice gone" and exits non-zero so a fresh worker is
 started. Standard library plus `uno` (python3-uno) only.
 """
@@ -138,7 +140,8 @@ class Office:
                 "MacroExecutionMode": 0}
         if req.get("password"):
             load["Password"] = req["password"]
-        if req.get("landscape") or req.get("update_indexes") or req["filter"].lower() == "txt":
+        pages = req.get("paper") or req.get("margins") or req.get("fit_to_width")
+        if pages or req.get("landscape") or req.get("update_indexes") or req["filter"].lower() == "txt":
             load["ReadOnly"] = False  # the document is edited before export
         url = uno.systemPathToFileUrl(os.path.abspath(req["input"]))
         doc = self.desktop.loadComponentFromURL(url, "_blank", 0, props(load))
@@ -154,6 +157,8 @@ class Office:
                 target = name
             if req.get("landscape"):
                 set_landscape(doc, app)
+            if pages:
+                set_page_styles(doc, app, req.get("paper"), req.get("margins"), req.get("fit_to_width"))
             if req.get("update_indexes"):
                 update_indexes(doc)
             if app in ("writer", "web") and req["filter"].lower() == "txt":
@@ -192,6 +197,28 @@ def set_landscape(doc, app):
             if style.Width < style.Height:
                 style.Width, style.Height = style.Height, style.Width
             style.IsLandscape = True
+    except Exception:
+        pass
+
+
+def set_page_styles(doc, app, paper, margins, fit_to_width):
+    """Best effort: give every page style this size and these margins, in
+    hundredths of a millimetre, and fit sheets to the page width. Slides keep
+    their size, since their content would not follow it."""
+    if app not in ("writer", "web", "calc"):
+        return
+    try:
+        styles = doc.StyleFamilies.getByName("PageStyles")
+        for name in styles.ElementNames:
+            style = styles.getByName(name)
+            if paper:  # the flag first: Writer swaps the sides when it changes
+                style.IsLandscape = paper[0] > paper[1]
+                style.Width, style.Height = paper
+            if margins:
+                (style.TopMargin, style.RightMargin, style.BottomMargin,
+                 style.LeftMargin) = margins
+            if fit_to_width and app == "calc":
+                style.ScaleToPagesX, style.ScaleToPagesY = 1, 0
     except Exception:
         pass
 

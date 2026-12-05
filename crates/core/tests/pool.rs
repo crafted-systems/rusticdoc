@@ -212,6 +212,27 @@ async fn options_become_filter_properties() {
     assert_eq!(data["MaxImageResolution"], 150);
     assert_eq!(req["landscape"], true);
     assert_eq!(req["password"], "secret");
+    // No page geometry unless asked for.
+    assert_eq!(req["paper"], serde_json::Value::Null);
+    assert_eq!(req["margins"], serde_json::Value::Null);
+    assert_eq!(req["fit_to_width"], false);
+
+    // Paper goes in turned for landscape, in hundredths of a millimetre.
+    let page = ConvertOptions {
+        landscape: true,
+        paper_size: Some(rusticdoc_core::page::PaperSize::parse("A4").unwrap()),
+        margins: Some(rusticdoc_core::page::Margins::parse("1cm 2cm 3cm 4cm").unwrap()),
+        fit_to_width: true,
+        ..Default::default()
+    };
+    let out = lo
+        .convert_with(&docx(), Format::Pdf, &page, Duration::from_secs(10))
+        .await
+        .unwrap();
+    let req = request(&out);
+    assert_eq!(req["paper"], serde_json::json!([29700, 21000]));
+    assert_eq!(req["margins"], serde_json::json!([1000, 2000, 3000, 4000]));
+    assert_eq!(req["fit_to_width"], true);
 
     // Non-PDF targets carry no PDF filter data.
     let out = lo

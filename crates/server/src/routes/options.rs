@@ -347,6 +347,21 @@ pub fn convert_options(form: &Form) -> ApiResult<rusticdoc_core::convert::Conver
         Ok(())
     };
     flag("landscape", &mut o.landscape)?;
+    flag("fitToWidth", &mut o.fit_to_width)?;
+    if let Some(v) = form
+        .field("paperSize")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        o.paper_size = Some(rusticdoc_core::page::PaperSize::parse(v)?);
+    }
+    if let Some(v) = form
+        .field("margin")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        o.margins = Some(rusticdoc_core::page::Margins::parse(v)?);
+    }
     flag("exportFormFields", &mut o.export_form_fields)?;
     flag(
         "allowDuplicateFieldNames",

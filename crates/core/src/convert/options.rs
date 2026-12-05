@@ -12,9 +12,9 @@ pub const IMAGE_RESOLUTIONS: [u16; 5] = [75, 150, 300, 600, 1200];
 
 /// Options of a LibreOffice conversion. Each field maps to a property of LibreOffice's PDF export filter
 /// (`writer_pdf_Export`, `calc_pdf_Export`, `impress_pdf_Export`, ...);
-/// they are ignored for non-PDF targets. `landscape` is applied to the
-/// loaded document's page styles before export, best effort. `password`
-/// opens a protected input.
+/// they are ignored for non-PDF targets. `landscape`, `paper_size`,
+/// `margins` and `fit_to_width` are applied to the loaded document's page
+/// styles before export, best effort. `password` opens a protected input.
 #[derive(Clone, PartialEq, Eq)]
 pub struct ConvertOptions {
     /// PDF/A level, `SelectPdfVersion`.
@@ -23,6 +23,14 @@ pub struct ConvertOptions {
     pub pdfua: bool,
     /// Turn every page to landscape before exporting.
     pub landscape: bool,
+    /// Give every page this size, over the document's own. With
+    /// `landscape`, it is turned to be wider than tall.
+    pub paper_size: Option<crate::page::PaperSize>,
+    /// Give every page these margins, over the document's own.
+    pub margins: Option<crate::page::Margins>,
+    /// Scale each spreadsheet so its columns fit the page width (Calc's
+    /// `ScaleToPagesX` 1, `ScaleToPagesY` 0).
+    pub fit_to_width: bool,
     /// LibreOffice's `PageRange`, for example `1-3,5`.
     pub native_page_ranges: Option<String>,
     /// `ExportFormFields`, on by default.
@@ -134,6 +142,9 @@ impl Default for ConvertOptions {
             pdfa: None,
             pdfua: false,
             landscape: false,
+            paper_size: None,
+            margins: None,
+            fit_to_width: false,
             native_page_ranges: None,
             export_form_fields: true,
             allow_duplicate_field_names: false,
@@ -197,6 +208,12 @@ impl ConvertOptions {
         }
     }
 
+    /// The paper every page gets, turned for `landscape`, if the request
+    /// names one.
+    pub fn page_size(&self) -> Option<crate::page::PaperSize> {
+        self.paper_size.map(|p| p.oriented(self.landscape))
+    }
+
     /// Rejects values LibreOffice would refuse or silently change.
     pub fn validate(&self) -> Result<()> {
         crate::fonts::check_uploads(&self.fonts)?;
@@ -226,6 +243,14 @@ impl ConvertOptions {
             return Err(Error::InvalidRequest(format!(
                 "nativePageRanges '{ranges}' is not a page range like '1-3,5'"
             )));
+        }
+        if let (Some(paper), Some(margins)) = (self.page_size(), self.margins) {
+            margins.check_fit(paper)?;
+        }
+        if self.fit_to_width && self.single_page_sheets {
+            return Err(Error::InvalidRequest(
+                "send 'fitToWidth' or 'singlePageSheets', not both".into(),
+            ));
         }
         Ok(())
     }
@@ -327,6 +352,9 @@ impl fmt::Debug for ConvertOptions {
         f.debug_struct("ConvertOptions")
             .field("filter_data", &self.filter_data())
             .field("landscape", &self.landscape)
+            .field("paper_size", &self.paper_size)
+            .field("margins", &self.margins)
+            .field("fit_to_width", &self.fit_to_width)
             .field("password", &self.password.as_ref().map(|_| "<redacted>"))
             .field("fonts", &self.fonts.len())
             .field(
@@ -378,6 +406,25 @@ mod tests {
         assert!(o.validate().is_err());
         o.native_page_ranges = Some("1-3, 5".into());
         o.validate().unwrap();
+        o.fit_to_width = true;
+        o.single_page_sheets = true;
+        assert!(o.validate().unwrap_err().is_client_error());
+    }
+
+    #[test]
+    fn margins_must_fit_the_turned_paper() {
+        use crate::page::{Margins, PaperSize};
+        let mut o = ConvertOptions {
+            paper_size: Some(PaperSize::parse("A5").unwrap()),
+            margins: Some(Margins::parse("0 80mm").unwrap()),
+            ..Default::default()
+        };
+        // 160 mm of side margins leave nothing of A5's 148 mm width...
+        assert!(o.validate().unwrap_err().is_client_error());
+        // ...but room across its 210 mm once it is turned.
+        o.landscape = true;
+        o.validate().unwrap();
+        assert_eq!(o.page_size().unwrap().width, 21_000);
     }
 
     #[test]

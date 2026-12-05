@@ -3460,7 +3460,7 @@
       },
       "ConvertForm": {
         "type": "object",
-        "description": "The multipart form `/v1/convert` and `/v1/pdf/convert` accept.\nLibreOffice options (`landscape`, `nativePageRanges`,\n`exportFormFields`, `singlePageSheets`, `password`, ...) and\npost-processing fields (`merge`, `splitMode`, `watermarkSource`,\n`stampSource`, `rotateAngle`, `flatten`, `metadata`, `bookmarks`,\n`embeds`, `facturxXml`, `userPassword`, ...) are accepted as well.",
+        "description": "The multipart form `/v1/convert` and `/v1/pdf/convert` accept.\nLibreOffice options (`nativePageRanges`,\n`exportFormFields`, `singlePageSheets`, `password`, ...) and\npost-processing fields (`merge`, `splitMode`, `watermarkSource`,\n`stampSource`, `rotateAngle`, `flatten`, `metadata`, `bookmarks`,\n`embeds`, `facturxXml`, `userPassword`, ...) are accepted as well.",
         "required": [
           "files"
         ],
@@ -3493,6 +3493,13 @@
             },
             "description": "One or more documents."
           },
+          "fitToWidth": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Scale each spreadsheet so its columns fit the page width, on as many\npages down as it needs. Cannot be sent with `singlePageSheets`."
+          },
           "fontLibrary": {
             "type": "string",
             "format": "binary",
@@ -3517,7 +3524,16 @@
             "type": [
               "boolean",
               "null"
-            ]
+            ],
+            "description": "Turn every page to landscape. With `paperSize`, the paper is turned.\nIn HTML, an `@page { size }` rule wins unless `paperSize` is sent."
+          },
+          "margin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The margins of every page, over the document's own: one to four\nlengths in the order of the CSS `margin` shorthand. Presentations\nkeep theirs.",
+            "example": "20mm 15mm"
           },
           "merge": {
             "type": [
@@ -3538,6 +3554,14 @@
               "string",
               "null"
             ]
+          },
+          "paperSize": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The size of every page, over the document's own page setup or\n`@page` rules: `A3`, `A4`, `A5`, `B4`, `B5`, `JIS-B4`, `JIS-B5`,\n`Letter`, `Legal`, `Ledger` or `Tabloid`, or a width and height in\n`mm`, `cm`, `in`, `pt` or `px`. Presentations keep their slide size.",
+            "example": "210mm 297mm"
           },
           "password": {
             "type": [
