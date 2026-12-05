@@ -416,26 +416,40 @@ impl Shaper {
         }
     }
 
-    /// One paragraph of `text` at `size` points, shaped but not broken.
-    fn shape(&mut self, text: &str, font: FontChoice, size: f32) -> parley::Layout<()> {
+    /// One paragraph of `text` at `size` points, shaped but not broken. A
+    /// single line never wraps.
+    fn shape(
+        &mut self,
+        text: &str,
+        font: FontChoice,
+        size: f32,
+        multiline: bool,
+    ) -> parley::Layout<()> {
         let lang = language(text);
         let stack = font_stack(font, lang);
         let mut builder = self
             .layouts
             .ranged_builder(&mut self.fonts, text, 1.0, false);
-        builder.push_default(parley::StyleProperty::FontStack(parley::FontStack::Source(
-            stack.into(),
-        )));
+        builder.push_default(parley::StyleProperty::FontFamily(
+            parley::FontFamily::Source(stack.into()),
+        ));
         builder.push_default(parley::StyleProperty::FontSize(size));
         builder.push_default(parley::StyleProperty::LineHeight(
             parley::LineHeight::FontSizeRelative(LINE_HEIGHT),
         ));
-        builder.push_default(parley::StyleProperty::Locale(lang));
+        builder.push_default(parley::StyleProperty::Locale(
+            lang.and_then(|l| parley::Language::parse(l).ok()),
+        ));
         if font.bold {
             builder.push_default(parley::StyleProperty::FontWeight(parley::FontWeight::BOLD));
         }
         if font.italic {
             builder.push_default(parley::StyleProperty::FontStyle(parley::FontStyle::Italic));
+        }
+        if !multiline {
+            builder.push_default(parley::StyleProperty::TextWrapMode(
+                parley::TextWrapMode::NoWrap,
+            ));
         }
         builder.build(text)
     }
@@ -453,7 +467,7 @@ impl Shaper {
             12.0f32.min(inner_h / LINE_HEIGHT).max(4.0)
         } else {
             const AT: f32 = 100.0;
-            let mut probe = self.shape(&text.text, text.font, AT);
+            let mut probe = self.shape(&text.text, text.font, AT, false);
             probe.break_all_lines(None);
             let unit = probe.full_width() / AT;
             let by_height = inner_h / LINE_HEIGHT;
@@ -464,21 +478,23 @@ impl Shaper {
             };
             by_height.min(by_width).clamp(4.0, 48.0)
         };
-        let mut layout = self.shape(&text.text, text.font, size);
-        layout.break_all_lines(text.multiline.then_some(inner_w));
+        let mut layout = self.shape(&text.text, text.font, size, text.multiline);
         let alignment = match text.align {
             Align::Left => parley::Alignment::Left,
             Align::Centre => parley::Alignment::Center,
             Align::Right => parley::Alignment::Right,
             Align::Start => parley::Alignment::Start,
         };
-        layout.align(
-            Some(inner_w),
+        // Alignment is applied as the lines break, against the box's width;
+        // a single line does not wrap at it.
+        layout.set_alignment(
             alignment,
             parley::AlignmentOptions {
                 align_when_overflowing: false,
+                last_line_alignment: None,
             },
         );
+        layout.break_all_lines(Some(inner_w));
         let top = if text.multiline {
             PAD
         } else {
@@ -508,6 +524,7 @@ impl Shaper {
         top: f32,
     ) {
         for line in layout.lines() {
+            let baseline = baseline(&line);
             for item in line.items() {
                 let parley::PositionedLayoutItem::GlyphRun(glyph_run) = item else {
                     continue;
@@ -535,10 +552,7 @@ impl Shaper {
                     continue;
                 }
                 surface.draw_glyphs(
-                    krilla::geom::Point::from_xy(
-                        left + glyph_run.offset(),
-                        top + glyph_run.baseline(),
-                    ),
+                    krilla::geom::Point::from_xy(left + glyph_run.offset(), top + baseline),
                     &glyphs,
                     face,
                     text,
@@ -550,16 +564,38 @@ impl Shaper {
     }
 }
 
+/// Where a line's baseline sits: its leading split above and below the
+/// tallest ascent and deepest descent of the faces it is drawn with. Parley
+/// places it by the first face of the stack alone, as CSS does, which puts
+/// Arabic and CJK fallback faces, taller than Liberation Sans, high in their
+/// box and against its top edge.
+fn baseline(line: &parley::Line<'_, ()>) -> f32 {
+    let metrics = line.metrics();
+    let (ascent, descent) = line
+        .items()
+        .filter_map(|item| match item {
+            parley::PositionedLayoutItem::GlyphRun(run) => Some(*run.run().font_metrics()),
+            _ => None,
+        })
+        .fold(None, |most: Option<(f32, f32)>, m| {
+            Some(most.map_or((m.ascent, m.descent), |(a, d)| {
+                (a.max(m.ascent), d.max(m.descent))
+            }))
+        })
+        .unwrap_or_default();
+    if ascent + descent <= 0.0 {
+        return metrics.baseline;
+    }
+    metrics.block_min_coord + (metrics.line_height - ascent - descent) / 2.0 + ascent
+}
+
 /// The text each cluster of a run stands for, by where the cluster starts. A
 /// ligature's start cluster carries the glyph and its continuation clusters
 /// none, so the start takes their text too: the lam-alef glyph stands for
-/// lam and alef, and copies as both. The continuations follow the start in
-/// a left-to-right run and come before it in a right-to-left one.
+/// lam and alef, and copies as both. Clusters come in logical order, so the
+/// continuations follow the start whatever the run's direction.
 fn cluster_ranges(run: &parley::Run<'_, ()>) -> HashMap<usize, Range<usize>> {
-    let mut clusters: Vec<_> = run.clusters().collect();
-    if run.is_rtl() {
-        clusters.reverse();
-    }
+    let clusters: Vec<_> = run.clusters().collect();
     let mut out = HashMap::with_capacity(clusters.len());
     let mut i = 0;
     while i < clusters.len() {
