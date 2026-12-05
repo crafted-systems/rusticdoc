@@ -19,13 +19,13 @@ const SECTIONS: Array<[string, string]> = [
   ['project', 'Project'],
 ];
 
-export const SUMMARY = `rusticdoc is a self-hosted document service written in Rust, at version ${VERSION}. It keeps document layout out of application code: templates are ordinary files made in Word, Excel, PowerPoint, an HTML editor or a PDF form tool. It fills Office (.docx, .xlsx, .pptx, .odt, .ods, .odp), text, HTML and PDF form templates from JSON, converts the result with LibreOffice or Fulgur, and finishes it with PDF operations, in one multipart HTTP request or from the \`rusticdoc\` CLI.`;
+export const SUMMARY = `rusticdoc is a self-hosted document service written in Rust, at version ${VERSION}. It keeps document layout out of application code: templates are ordinary files made in Word, Excel, PowerPoint, an HTML editor or a PDF form tool. It fills Office (.docx, .xlsx, .pptx, .odt, .ods, .odp), text, HTML and PDF form templates from JSON, converts the result with LibreOffice or Fagus, and finishes it with PDF operations, in one multipart HTTP request or from the \`rusticdoc\` CLI.`;
 
 export const DETAILS = `Things to know before writing templates or calls:
 
 - Templates use a Jinja-style syntax evaluated by minijinja: \`{{ customer.name }}\`, \`{% for %}\`, \`{% if %}\` and filters. It is not Carbone's \`{d.field}\` or docxtemplater's \`{#items}\` syntax.
 - A missing value stops the render with an error instead of printing nothing. \`POST /v1/templates/validate\` lists every problem in a template against sample data.
-- \`image\` takes base64 or a data URL and never fetches a URL. HTML is laid out by Fulgur with no browser, no JavaScript and no network.
+- \`image\` takes base64 or a data URL and never fetches a URL. HTML is laid out by Fagus with no browser, no JavaScript and no network.
 - There is no hosted service: every call goes to the reader's own deployment, usually on port 9027, with an \`X-Api-Key\` header when credentials are configured.
 - Every docs page is also served as Markdown: add \`index.md\` to its address, e.g. https://rusticdoc.com/docs/start/quickstart/index.md.
 - Agent skills for writing templates and calling the API are in the repository's \`skills/\` folder: https://github.com/crafted-systems/rusticdoc/tree/main/skills`;

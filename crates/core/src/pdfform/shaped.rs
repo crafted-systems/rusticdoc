@@ -4,12 +4,12 @@
 //! Base-14 Helvetica covers Latin only. Every value that has a character
 //! outside WinAnsi is queued here instead, and once the whole form is filled
 //! the queue is laid out and written as one small PDF with a page the size
-//! of each box. Parley, the text engine inside Fulgur, shapes each value with
+//! of each box. Parley, a text engine, shapes each value with
 //! HarfRust, resolves its bidirectional runs, breaks its lines and falls back
 //! font by font through the system's fonts (fontconfig on Linux, which in a
 //! service includes the mounted and stored fonts). So Arabic joins and runs
 //! right to left, CJK finds a CJK face, and a value mixing scripts uses a
-//! face for each. Krilla, the PDF writer inside Fulgur, embeds each face
+//! face for each. Krilla, a PDF writer, embeds each face
 //! once, subset to the glyphs used, with a ToUnicode map built from the
 //! shaping clusters, so a ligature such as lam-alef copies as both letters.
 //! Each page then comes back as a form XObject that the widget's appearance

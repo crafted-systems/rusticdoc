@@ -8,7 +8,7 @@ metadata:
 
 # rusticdoc templates
 
-rusticdoc is a self-hosted document service. It fills a template from JSON, converts the result with LibreOffice (Office files) or Fulgur (HTML), and can run PDF steps on it. This skill describes rusticdoc 0.6.1. Folder paths below are relative to this skill's folder.
+rusticdoc is a self-hosted document service. It fills a template from JSON, converts the result with LibreOffice (Office files) or Fagus (HTML), and can run PDF steps on it. This skill describes rusticdoc 0.6.1. Folder paths below are relative to this skill's folder.
 
 The syntax is Jinja-style, evaluated by minijinja. It is **not** Carbone (`{d.name}`), docxtemplater (`{#items}{/items}`), Mustache or Handlebars, so never write those forms.
 
@@ -41,7 +41,7 @@ Follow these steps in order. Don't render a template that hasn't validated.
 
 | Situation | Format |
 |---|---|
-| Writing a document from scratch, or the host has no tool that writes Office files | `.html`, written for print. It's plain text, Fulgur lays it out without a browser, and it supports CSS grid, flexbox, `@page` margins and page counters (section 6) |
+| Writing a document from scratch, or the host has no tool that writes Office files | `.html`, written for print. It's plain text, Fagus lays it out as Chrome prints it without a browser, and it supports CSS grid, flexbox, `@page` margins, page counters, running headers and footnotes (section 6) |
 | The user brings a Word, Excel or PowerPoint file, or needs editable Office output | That format. Edit the file and keep its styles |
 | Spreadsheet output with formulas and sums | `.xlsx` |
 | An official form that already exists as a PDF | The PDF form (section 7) |
@@ -110,7 +110,8 @@ A template is an ordinary document with tags typed into its text. **Where a bloc
 
 - Write a whole page: `<!doctype html><html lang="en">`, a `<style>` block, and an `@page { size: A4; margin: 18mm; @bottom-center { content: "Page " counter(page) " of " counter(pages) } }` rule.
 - No JavaScript runs and nothing is fetched. A stylesheet, image or font goes in the same request as `assets` (`-F assets=@logo.png`), and the page refers to it by file name: `<img src="logo.png">`. A file can also be held by the service, mounted or uploaded, and named the same way (`references/assets.md`). A file the page names that was neither sent nor held shows nothing, with no error.
-- An image inside a flex row needs both `width` and `height`.
+- Repeat a header on every page with `<thead>`, or with `position: running(name)` and `content: element(name)` in a margin box. Footnotes take `float: footnote`.
+- With `pdfua=true`, the page needs a `<title>`, a `lang` and `alt` on every image, or the request gets a `422` listing what's missing.
 - Use `break-inside: avoid` on table rows and `break-before: page` for new pages.
 - Values are escaped. A value used as a URL in `href` or `src`, or inside `<script>` or `<style>`, isn't made safe by escaping, so check it.
 - `examples/invoice.html` is a complete template that renders with `examples/invoice.json`.
@@ -191,7 +192,7 @@ Each one validates and renders with its data file.
 |---|---|---|
 | `examples/invoice.docx` | `examples/invoice.json` | A Word invoice: a row loop, `currency`, `date`, a QR `barcode` |
 | `examples/make_invoice_docx.py` | `examples/invoice.json` | Building that kind of template with python-docx |
-| `examples/invoice.html` | `examples/invoice.json` | An HTML invoice for Fulgur: `@page`, page numbers, a table loop |
+| `examples/invoice.html` | `examples/invoice.json` | An HTML invoice for Fagus: `@page`, page numbers, a table loop |
 | `examples/letter.md` | `examples/letter.json` | A text letter: `settings`, conditions, `sum`, whitespace control |
 | `examples/form.pdf` | `examples/form.json` | A PDF form with a text field, a date and a checkbox |
 
@@ -209,7 +210,7 @@ Read only what the task needs. The files are copies of the rusticdoc.com docs pa
 | `references/rich-content.md` | `image`, `barcode`, `link`, `color`, `html`, `chart`, `pagebreak` in detail |
 | `references/pdf-templates.md` | Filling PDF forms, tags in fields and annotations, flattening, overlays |
 | `references/translations.md` | `lang`, `t`, currencies, time zones, dictionaries |
-| `references/html.md` | Fulgur, assets, page layout and its limits |
+| `references/html.md` | Fagus, assets, page layout and its limits |
 | `references/email.md` | `to=eml` emails and `to=html` pages with their images inside |
 | `references/assets.md` | Images and stylesheets the service holds, and `asset()` in templates |
 | `references/batch.md` | One template rendered for each item of a list, returned as a ZIP |

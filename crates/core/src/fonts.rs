@@ -960,9 +960,39 @@ pub fn family_hints(doc: &Document) -> BTreeMap<String, String> {
     hints
 }
 
-/// The fonts a PDF names, from `/BaseFont` entries, without subset prefixes.
-/// Fonts inside compressed object streams are not seen; this is a
-/// diagnostic for pagination differences, not an audit.
+/// The fonts a parsed PDF names, from the `/BaseFont` of its font
+/// dictionaries, without subset prefixes. Unlike [`pdf_font_names`] this sees
+/// fonts inside compressed object streams, as HTML conversions write them.
+pub fn font_names_of(doc: &lopdf::Document) -> Vec<String> {
+    let mut names = BTreeSet::new();
+    for object in doc.objects.values() {
+        if names.len() >= MAX_NAMES {
+            break;
+        }
+        let Ok(dict) = object.as_dict() else {
+            continue;
+        };
+        let Ok(name) = dict.get(b"BaseFont").and_then(|n| n.as_name()) else {
+            continue;
+        };
+        let Ok(name) = std::str::from_utf8(name) else {
+            continue;
+        };
+        let name = match name.split_once('+') {
+            Some((prefix, rest)) if prefix.len() == 6 => rest,
+            _ => name,
+        };
+        if !name.is_empty() {
+            names.insert(name.replace("#20", " "));
+        }
+    }
+    names.into_iter().collect()
+}
+
+/// The fonts a PDF names, from `/BaseFont` entries, without subset prefixes,
+/// by scanning its bytes without parsing it. Fonts inside compressed object
+/// streams are not seen: [`font_names_of`] reads those. This is a diagnostic
+/// for pagination differences, not an audit.
 pub fn pdf_font_names(pdf: &[u8]) -> Vec<String> {
     const NEEDLE: &[u8] = b"/BaseFont";
     let mut names = BTreeSet::new();

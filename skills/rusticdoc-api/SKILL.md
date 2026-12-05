@@ -8,7 +8,7 @@ metadata:
 
 # rusticdoc API
 
-rusticdoc is a self-hosted document service: one container, usually on port 9027, with no hosted version. It fills templates from JSON, converts with LibreOffice or Fulgur, and runs PDF steps, all in one multipart request. This skill describes rusticdoc 0.6.1. Folder paths below are relative to this skill's folder. For writing the templates themselves, use the `rusticdoc-templates` skill.
+rusticdoc is a self-hosted document service: one container, usually on port 9027, with no hosted version. It fills templates from JSON, converts with LibreOffice or Fagus, and runs PDF steps, all in one multipart request. This skill describes rusticdoc 0.6.1. Folder paths below are relative to this skill's folder. For writing the templates themselves, use the `rusticdoc-templates` skill.
 
 ## 1. Before calling it
 
@@ -31,7 +31,7 @@ Requests are multipart forms unless noted. Every response carries `x-request-id`
 | `POST /v1/templates/validate` | List every problem in a template against sample `data`. Always `200`: read `ok` |
 | `POST /v1/templates/variables` | The data paths a template file reads, with an `example`. New in 0.1.3. Older images answer `404` |
 | `POST /v1/templates/preview` | One page of a template file rendered as a PNG (`page`, `width` or `dpi`). New in 0.1.3. Older images answer `404` |
-| `POST /v1/convert` | Convert `files` with LibreOffice (HTML with Fulgur). Several files come back as a ZIP, or as one PDF with `merge=true` |
+| `POST /v1/convert` | Convert `files` with LibreOffice (HTML with Fagus). Several files come back as a ZIP, or as one PDF with `merge=true` |
 | `POST /v1/pdf/*` | `merge`, `split`, `rotate`, `flatten`, `optimize`, `encrypt`, `convert` (PDF/A, PDF/UA), `watermark`, `stamp`, `overlay`, `sign`, `embed`, `factur-x`, `metadata/read`, `metadata/write`, `bookmarks/read`, `bookmarks/write`, `forms/fields`, `forms/fill`. The input goes in `files` |
 | `POST /v1/templates`, `GET /v1/templates`, `GET` and `DELETE /v1/templates/{id}`, `GET /v1/templates/{id}/content` | Store, list, show, delete and download templates. Needs `RUSTICDOC_STORE` on the service, or answers `501` |
 | `GET /v1/templates/{id}/variables`, `POST /v1/templates/{id}/preview` | Variables and preview for a stored template. `{id}` may be an alias, `name` or `name@3` |

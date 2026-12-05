@@ -82,7 +82,7 @@ The route acts at most once every 10 seconds. A second call inside that gets `42
 
 ## Map a font to a stand-in
 
-When you can't add a font, for its licence or because no one has it, you can say what draws it instead. Both engines follow the same rules: LibreOffice for Word, Excel and PowerPoint, and Fulgur for HTML. Validation reads them too.
+When you can't add a font, for its licence or because no one has it, you can say what draws it instead. Both engines follow the same rules: LibreOffice for Word, Excel and PowerPoint, and Fagus for HTML. Validation reads them too.
 
 Put fontconfig rule files in a directory, mount it at `/font-rules`, or wherever `RUSTICDOC_FONT_RULES_DIR` points, and call reload. A change to the directory counts as a change, so workers restart on the new rules.
 
@@ -164,7 +164,7 @@ Behind a proxy that serves several customers with one API key, send [`X-Library-
 Each engine uses the library this way:
 
 - **LibreOffice** converts on a worker started with the library's fonts. The worker is kept warm for the next request that brings the same library, and never takes any other job. The first request with a library waits for its worker to start, and the ones after it don't. At most half of `RUSTICDOC_WORKERS`, and at least one, are kept with libraries, and one that waits two minutes without a job gives its place to a plain worker. Your [stand-in rules](#map-a-font-to-a-stand-in) still apply.
-- **Fulgur** draws a family the library holds when an HTML page or its stylesheets name it, as in `font-family: "Brand Sans"`.
+- **Fagus** draws a family the library holds when an HTML page or its stylesheets name it, as in `font-family: "Brand Sans"`.
 - **Validation** counts the library's fonts as loaded. A font the template names that the library holds is in neither `missing_fonts` nor `font_substitutes`, and gets no warning.
 
 Libraries are unpacked to the temp directory, where all of them together take at most `RUSTICDOC_MAX_FONT_LIBRARY_SPACE`, 512 MB by default. The ones nothing uses are removed to make room, the one used longest ago first. A library a warm worker holds is in use. A library that takes more than the limit gets a `400`, and one that finds the room taken by others in use gets `503 busy`.

@@ -2119,7 +2119,7 @@ async fn a_changed_rules_directory_counts_as_a_change_and_skipped_files_are_name
 }
 
 #[tokio::test]
-async fn html_converts_with_fulgur_and_its_assets() {
+async fn html_converts_with_fagus_and_its_assets() {
     let router = app(AppState::new(config()));
     // A 1x1 PNG.
     let logo: Vec<u8> = vec![
@@ -2146,6 +2146,12 @@ async fn html_converts_with_fulgur_and_its_assets() {
         res.headers().get(header::CONTENT_DISPOSITION).unwrap(),
         "attachment; filename=\"invoice.pdf\""
     );
+    // Fagus keeps fonts in compressed object streams, which the header reads.
+    let fonts = res
+        .headers()
+        .get("x-fonts-used")
+        .map(|v| v.to_str().unwrap().to_string());
+    assert!(fonts.is_some_and(|f| !f.is_empty()));
     let pdf = bytes_of(res).await;
     assert!(pdf.starts_with(b"%PDF-"));
     assert!(String::from_utf8_lossy(&pdf).contains("/Image"));
@@ -2412,7 +2418,7 @@ async fn html_files_convert_to_email() {
 }
 
 #[tokio::test]
-async fn disabling_conversion_stops_fulgur_too() {
+async fn disabling_conversion_stops_fagus_too() {
     let mut c = config();
     c.convert_disabled = true;
     let router = app(AppState::new(c));
@@ -3342,7 +3348,8 @@ async fn html_pages_are_drawn_in_their_requests_font_library() {
     let zip = zip_of(&[("brand.ttf", &font)]);
     let hash = sha256(&zip);
     let page = b"<p style=\"font: 14pt 'Brand Grotesk'\">Hamburgefonstiv {{ n }}</p>".to_vec();
-    let fonts_in = |pdf: &[u8]| rusticdoc_core::fonts::pdf_font_names(pdf);
+    let fonts_in =
+        |pdf: &[u8]| rusticdoc_core::fonts::font_names_of(&lopdf::Document::load_mem(pdf).unwrap());
     let convert = |extra: Parts<'static>| {
         let router = router.clone();
         let page = page.clone();

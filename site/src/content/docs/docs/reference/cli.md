@@ -73,7 +73,7 @@ Options:
       --asset <ASSETS>
           An image, stylesheet or font an HTML page names by file name. Repeat it for each
       --html-engine <HTML_ENGINE>
-          What turns HTML into PDF: fulgur or libreoffice [default: fulgur]
+          What turns HTML into PDF: fagus or libreoffice [default: fagus]
   -o, --output <OUTPUT>
           Where to write the result. Defaults to the template's name with the output extension
   -h, --help
@@ -96,7 +96,7 @@ Options:
       --pdfa <PDFA>                Export PDF/A at this level instead of plain PDF
       --merge                      Merge all inputs into one PDF
       --asset <ASSETS>             An image, stylesheet or font an HTML page names by file name. Repeat it for each
-      --html-engine <HTML_ENGINE>  What turns HTML into PDF: fulgur or libreoffice [default: fulgur]
+      --html-engine <HTML_ENGINE>  What turns HTML into PDF: fagus or libreoffice [default: fagus]
   -o, --output <OUTPUT>            Output file (one input or --merge), or directory (several inputs)
   -h, --help                       Print help
 ```

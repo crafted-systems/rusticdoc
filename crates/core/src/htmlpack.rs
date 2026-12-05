@@ -130,7 +130,7 @@ fn image_type(name: &str) -> &'static str {
 
 /// Packs `html` with `files`. A stylesheet the page links to and `files` holds
 /// becomes a `<style>` in its place, and each of `sheets` a `<style>` at the
-/// end of the head, as Fulgur applies every stylesheet sent. Then each image
+/// end of the head, as Fagus applies every stylesheet sent and not linked. Then each image
 /// the page or its styles name that `files` holds is put inside, by `data:`
 /// URI or `cid:` part. Names `files` doesn't hold are left as written.
 ///

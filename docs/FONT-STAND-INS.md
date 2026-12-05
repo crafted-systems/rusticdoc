@@ -1,5 +1,7 @@
 # Font stand-ins: assessment of the SmartCollect suggestion
 
+> Since Fulgur was replaced by Fagus, HTML gets stand-ins the same way: the renamed copies of F2 are handed to Fagus as font data. The Fulgur and fontique details below are kept as the record of why.
+
 An assessment of "rusticdoc feature suggestion: control over font stand-ins" (SmartCollect, 2026-11-26, after moving 37 servers to 0.3.1). It checks each claim against the code and the stock `ghcr.io/crafted-systems/rusticdoc:0.3.1` image, scores it, and picks a solution.
 
 ## What was built

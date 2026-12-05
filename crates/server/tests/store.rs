@@ -2264,9 +2264,7 @@ async fn an_asset_stored_again_replaces_the_old_one_on_every_replica() {
         let html = b"<link rel=\"stylesheet\" href=\"brand/page.css\"><p>x</p>";
         let parts: &[Part<'_>] = &[("files", Some("p.html"), html)];
         let res = router.oneshot(post("/v1/convert", parts)).await.unwrap();
-        let pdf = String::from_utf8_lossy(&bytes(res).await).into_owned();
-        let at = pdf.find("/MediaBox").unwrap();
-        pdf[at..at + 40].contains("300")
+        first_width(&bytes(res).await) == 300
     };
     assert_eq!(
         store(b"@page { size: 200pt 400pt }").await,
@@ -2472,6 +2470,23 @@ fn no_store(configure: impl Fn(&mut Config)) -> (Router, tempfile::TempDir) {
     (app(AppState::new(config)), mount)
 }
 
+/// The first page's width in points. HTML conversions keep their pages in
+/// compressed object streams, so the file is parsed rather than searched.
+fn first_width(pdf: &[u8]) -> u32 {
+    let doc = lopdf::Document::load_mem(pdf).unwrap();
+    let (_, page) = doc.get_pages().into_iter().next().unwrap();
+    let media = doc
+        .get_dictionary(page)
+        .unwrap()
+        .get(b"MediaBox")
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .clone();
+    let f = |v: &lopdf::Object| v.as_float().unwrap_or_else(|_| v.as_i64().unwrap() as f32);
+    (f(&media[2]) - f(&media[0])).round() as u32
+}
+
 fn sha256(bytes: &[u8]) -> String {
     rusticdoc_core::template::template_hash(bytes)
 }
@@ -2487,11 +2502,8 @@ async fn page_width(router: &Router, extra: &[Part<'_>], key: Option<&str>) -> O
         .await
         .unwrap();
     assert_eq!(res.status(), StatusCode::OK);
-    let pdf = String::from_utf8_lossy(&bytes(res).await).into_owned();
-    let at = pdf.find("/MediaBox").unwrap();
-    [200, 300, 400]
-        .into_iter()
-        .find(|w| pdf[at..at + 24].contains(&format!(" {w}")))
+    let width = first_width(&bytes(res).await);
+    [200, 300, 400].into_iter().find(|w| *w == width)
 }
 
 fn css(width: u32) -> Vec<u8> {

@@ -75,7 +75,7 @@ done
 for f in ext.docx ext.html ext.fodt ext.rtf linked.docx; do
     convert "$f" txt /v1/convert -F to=txt
 done
-# HTML goes to Fulgur unless a request asks for LibreOffice, which loads a page
+# HTML goes to Fagus unless a request asks for LibreOffice, which loads a page
 # its own way.
 for f in ext.html ext.xhtml web.html web.xhtml frames.html; do
     convert "$f" libreoffice /v1/convert -F htmlEngine=libreoffice

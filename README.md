@@ -24,18 +24,18 @@
   <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/github/license/crafted-systems/rusticdoc?color=blue"></a>
   <a href="https://github.com/crafted-systems/rusticdoc/pkgs/container/rusticdoc"><img alt="Image" src="https://img.shields.io/badge/ghcr.io-amd64%20%7C%20arm64-2496ED?logo=docker&logoColor=white"></a>
   <a href="https://github.com/crafted-systems/rusticdoc/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/crafted-systems/rusticdoc/total?color=4c1&label=downloads"></a>
-  <a href="https://www.rust-lang.org"><img alt="Rust 1.88+" src="https://img.shields.io/badge/rust-1.88%2B-orange?logo=rust"></a>
+  <a href="https://www.rust-lang.org"><img alt="Rust 1.97+" src="https://img.shields.io/badge/rust-1.97%2B-orange?logo=rust"></a>
 </p>
 
 ---
 
-rusticdoc is a document engine written in Rust. It fills templates with tags like `{{ customer.name }}`, converts the result with LibreOffice or [Fulgur](https://github.com/fulgur-rs/fulgur), and finishes it with PDF operations, all in one multipart request. It handles documents, not live web pages: there's no Chromium, Node or Java in the image, no URL is fetched and no JavaScript runs.
+rusticdoc is a document engine written in Rust. It fills templates with tags like `{{ customer.name }}`, converts the result with LibreOffice or [Fagus](https://fagus.niklasforst.de), and finishes it with PDF operations, all in one multipart request. It handles documents, not live web pages: there's no Chromium, Node or Java in the image, no URL is fetched and no JavaScript runs.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/pipeline-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/pipeline-light.svg">
-    <img alt="A template and JSON data are filled, converted with LibreOffice or Fulgur, and finished with PDF operations, then returned as the response, posted to a signed webhook, or kept as a background job" src=".github/assets/pipeline-light.svg" width="751">
+    <img alt="A template and JSON data are filled, converted with LibreOffice or Fagus, and finished with PDF operations, then returned as the response, posted to a signed webhook, or kept as a background job" src=".github/assets/pipeline-light.svg" width="751">
   </picture>
 </p>
 
@@ -144,7 +144,7 @@ Tags work in `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp`, PDF form fields 
 |---|---|
 | `POST /v1/render` | Fills a template, then runs `steps` such as `convert`, `pdfa`, `merge`, `watermark`, `encrypt` or `sign` |
 | `POST /v1/render/batch` | Renders one template per element of an array and returns a ZIP |
-| `POST /v1/convert` | Converts files with LibreOffice, or HTML with Fulgur, to PDF by default |
+| `POST /v1/convert` | Converts files with LibreOffice, or HTML with Fagus, to PDF by default |
 | `POST /v1/pdf/*` | Merge, split, sign, fill forms, watermark, Factur-X and more |
 | `/v1/templates`, `/v1/fonts`, `/v1/assets`, `/v1/jobs` | Stored templates, fonts, images and stylesheets, and background jobs |
 

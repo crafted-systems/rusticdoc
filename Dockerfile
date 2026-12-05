@@ -22,10 +22,6 @@ RUN CGO_ENABLED=0 GOBIN=/out go install -ldflags "-s -w -X 'main.version=$PDFCPU
 # ----------------------------------------------
 FROM rust:1.99.1-slim-trixie@sha256:f6c4a35d21dbb3c89d7a8d056c193e94fc09037f2b58dd858b09c39a47dd02d7 AS build
 WORKDIR /src
-# Servo's style engine, under Fulgur, generates code with Python at build time.
-RUN apt-get update -qq \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3 \
-    && rm -rf /var/lib/apt/lists/*
 # Dependencies first, so source edits do not refetch them.
 COPY Cargo.toml Cargo.lock ./
 COPY crates/template/Cargo.toml crates/template/Cargo.toml

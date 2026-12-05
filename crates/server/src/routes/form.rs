@@ -585,19 +585,27 @@ pub async fn download(out: Output) -> Response {
     let (fonts, pages) = if out.content_type == "application/pdf"
         && out.bytes.len() <= 32 * 1024 * 1024
     {
-        let scanned = out.bytes.clone();
-        let fonts =
-            tokio::task::spawn_blocking(move || rusticdoc_core::fonts::pdf_font_names(&scanned));
         // Counting pages parses the file, so it goes where every other PDF
         // parse goes: behind the blocking permits and under a deadline. A
         // burst of downloads cannot take the runtime's blocking threads, and
-        // a file that is slow to read cannot hold a response.
+        // a file that is slow to read cannot hold a response. The same parse
+        // names the fonts, including those in compressed object streams.
         let doc = Document::new(out.name.clone(), out.bytes.clone());
-        let pages = rusticdoc_core::pdfops::page_count_off_thread(&doc, PAGE_COUNT_TIMEOUT);
-        let (fonts, pages) = tokio::join!(fonts, pages);
-        // A PDF that cannot be read back, or not in time, is still the
-        // caller's file: it goes out without a count rather than failing here.
-        (fonts.unwrap_or_default(), pages.ok())
+        match rusticdoc_core::pdfops::pages_and_fonts_off_thread(&doc, PAGE_COUNT_TIMEOUT).await {
+            Ok((pages, fonts)) => (fonts, Some(pages)),
+            // A PDF that cannot be read back, or not in time, is still the
+            // caller's file: it goes out without a count, and with the fonts
+            // its bytes name, rather than failing here.
+            Err(_) => {
+                let scanned = out.bytes.clone();
+                let fonts = tokio::task::spawn_blocking(move || {
+                    rusticdoc_core::fonts::pdf_font_names(&scanned)
+                })
+                .await
+                .unwrap_or_default();
+                (fonts, None)
+            }
+        }
     } else {
         (Vec::new(), None)
     };

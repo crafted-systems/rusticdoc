@@ -21,7 +21,7 @@ Read this list before you depend on rusticdoc. These are the things that don't w
 
 ## PDF output
 
-- HTML is laid out by Fulgur, not a browser. JavaScript never runs and no URL is rendered. Text in `@page` margin boxes ignores its alignment, and an image in a flex row with only one of its width and height set isn't drawn. See [HTML to PDF](/docs/guides/html/#limits).
+- HTML is laid out by Fagus, not a browser. JavaScript never runs and no URL is rendered. See [HTML to PDF](/docs/guides/html/#limits).
 - Watermark and stamp text is Latin only.
 
 ## PDF signatures

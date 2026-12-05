@@ -162,9 +162,9 @@ curl -H "X-Api-Key: $KEY" -X DELETE http://localhost:9027/v1/assets/brand/logo.p
 | Image | `<img src="brand/logo.png">`, or `url(brand/logo.png)` in CSS |
 | Stylesheet | `<link rel="stylesheet" href="brand/page.css">` |
 
-The service sends the layout engine only the assets a page names, so a large library costs a page nothing. Paths always start at the top of the library, including in a stylesheet that is itself in a folder. A leading `./` is ignored, but a leading `/` or `..` finds nothing, and neither does an `http://` address. HTML can't show WebP.
+The service sends the layout engine only the assets a page names, so a large library costs a page nothing. Paths always start at the top of the library, including in a stylesheet that is itself in a folder. A leading `./` is ignored, but a leading `/` or `..` finds nothing, and neither does an `http://` address.
 
-Linked stylesheets apply in the page's order, after the page's own `<style>` and before any sent with the request. A link with `media="screen"` is left out.
+A linked stylesheet applies where its link is, in the page's order, and a stylesheet sent with the request that no link names applies after the page's own styles. A link with `media="screen"` is left out.
 
 A page that names an asset nobody has shows nothing there, with no error. To get an error instead, name it with `asset`:
 
@@ -172,7 +172,7 @@ A page that names an asset nobody has shows nothing there, with no error. To get
 <img src="{{ asset('brand/logo.png') }}" width="120" height="40">
 ```
 
-`asset` looks in the request's library and at the mounted and stored assets, not at files sent as `assets`. This is for pages Fulgur lays out, so [`htmlEngine=libreoffice`](/docs/guides/html/#choose-libreoffice-instead) and PDF/A ignore assets.
+`asset` looks in the request's library and at the mounted and stored assets, not at files sent as `assets`. This is for pages Fagus lays out, so [`htmlEngine=libreoffice`](/docs/guides/html/#choose-libreoffice-instead) and PDF/A ignore assets.
 
 ## Use one in an Office template
 

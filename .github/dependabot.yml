@@ -13,11 +13,6 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: x509-cert
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      # Form shaping uses the Parley and Krilla inside Fulgur: move with Fulgur.
-      - dependency-name: parley
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      - dependency-name: krilla
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: npm
     directory: /site
     schedule:

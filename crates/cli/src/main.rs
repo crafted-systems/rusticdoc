@@ -128,8 +128,8 @@ struct RenderArgs {
     /// Repeat it for each.
     #[arg(long = "asset")]
     assets: Vec<PathBuf>,
-    /// What turns HTML into PDF: fulgur or libreoffice.
-    #[arg(long, default_value = "fulgur")]
+    /// What turns HTML into PDF: fagus or libreoffice.
+    #[arg(long, default_value = "fagus")]
     html_engine: String,
     /// Where to write the result. Defaults to the template's name with the
     /// output extension.
@@ -155,8 +155,8 @@ struct ConvertArgs {
     /// Repeat it for each.
     #[arg(long = "asset")]
     assets: Vec<PathBuf>,
-    /// What turns HTML into PDF: fulgur or libreoffice.
-    #[arg(long, default_value = "fulgur")]
+    /// What turns HTML into PDF: fagus or libreoffice.
+    #[arg(long, default_value = "fagus")]
     html_engine: String,
     /// Output file (one input or --merge), or directory (several inputs).
     #[arg(short, long)]
