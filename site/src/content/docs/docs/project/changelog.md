@@ -9,6 +9,31 @@ sidebar:
 
 rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. A new minor number, like 0.2.0, may change behaviour you rely on, and its entry here says what changed. A new patch number, like 0.1.1, fixes faults and may add features, without changing what works. Pin the exact version, and read the entry before you move to a new minor one.
 
+## 0.7.0
+
+Released on 5 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.7.0`, for amd64 and arm64.
+
+HTML is laid out by [Fagus](https://fagus.niklasforst.de/docs) in place of Fulgur. Fagus is also written in Rust and needs no browser or network, and it aims to print a page as Chrome does. Pages come out differently, so check your HTML templates before you upgrade. Read the [HTML guide](/docs/guides/html/) for what it can do.
+
+- Text in the `@page` margin boxes keeps its alignment, and a flex image with only its height set is drawn.
+- Footnotes with `float: footnote`, running elements, and page references with `target-counter()` now lay out.
+- `landscape=true` gives way to the page's own `@page { size }` rule, as the guide said. Fulgur turned the page anyway.
+- `pdfua=true` on a page without a `<title>`, a language or `alt` text gets a `422` that lists what's missing, where it got a `500` that named only the language.
+- A page that needs more than half of a render worker's memory gets a `413`.
+- WebP images are accepted as assets.
+- A stylesheet asset applies where the page links it. One the page doesn't link still goes after the page's own styles.
+- The PDF's producer is Fagus.
+- `htmlEngine=fagus` is the default. `fulgur` still works and means Fagus, in requests, the CLI and stored template settings.
+- Building from source needs Rust 1.97.
+
+A request can now set the size and margins of every page, over the document's own, on `/v1/convert`, `/v1/pdf/convert`, the render `convert` step and template previews:
+
+- [`paperSize`](/docs/guides/convert/#page-size-and-margins) is a named size such as `A4` or `Letter`, or a width and a height such as `210mm 297mm`. With `landscape=true` the paper is turned.
+- `margin` takes one to four lengths in CSS shorthand order.
+- `fitToWidth` shrinks each sheet of a spreadsheet so its columns fit the page width, and lets it run on down.
+- They win over an HTML page's `@page` rules and over Office page styles, so one template can come out on A4 or on Letter. Presentations keep their slide size.
+- Margins that leave no room on the page get a `400`, as do `fitToWidth` and `singlePageSheets` together.
+
 ## 0.6.1
 
 Released on 3 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.6.1`, for amd64 and arm64.

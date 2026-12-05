@@ -4306,7 +4306,7 @@ dependencies = [
 
 [[package]]
 name = "rusticdoc"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -4325,7 +4325,7 @@ dependencies = [
 
 [[package]]
 name = "rusticdoc-core"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "aho-corasick",
  "async-trait",
@@ -4370,7 +4370,7 @@ dependencies = [
 
 [[package]]
 name = "rusticdoc-server"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -4413,7 +4413,7 @@ dependencies = [
 
 [[package]]
 name = "rusticdoc-template"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
