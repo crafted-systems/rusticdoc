@@ -157,9 +157,9 @@ async fn a_ubl_invoice_is_signed_inside_its_signature_extension() {
             "<xades:SigningCertificate>",
             "</xades:SigningCertificate>",
         );
-        assert!(cert.contains("<ds:X509IssuerName>"), "{cert}");
+        assert!(cert.contains("<ds:X509IssuerName>"));
         let serial = inner(cert, "<ds:X509SerialNumber>", "</ds:X509SerialNumber>");
-        assert!(serial.bytes().all(|b| b.is_ascii_digit()), "{serial}");
+        assert!(!serial.is_empty() && serial.bytes().all(|b| b.is_ascii_digit()));
     }
 }
 

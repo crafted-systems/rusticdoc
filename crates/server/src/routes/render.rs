@@ -69,10 +69,12 @@ pub struct RenderForm {
     /// Comma-separated steps, run in the order given: `convert`, `pdfa`,
     /// `pdfua`, `merge`, `split`, `watermark`, `stamp`, `underlay`, `rotate`,
     /// `flatten`, `optimize`, `bookmarks`, `metadata`, `embed`, `factur-x`,
-    /// `encrypt`, `sign`. Each reads the fields described as its own. `sign`
-    /// signs cryptographically with the service's key; it must be last and
-    /// cannot be combined with `encrypt`. `factur-x` needs PDF/A-3b, so
-    /// `convert`, `pdfa`, `pdfua` and `encrypt` cannot follow it.
+    /// `order-x`, `ubl`, `encrypt`, `sign`. Each reads the fields described
+    /// as its own. `sign` signs cryptographically with the service's key; it
+    /// must be last and cannot be combined with `encrypt`. `factur-x` and
+    /// `order-x` need PDF/A-3b, so `convert`, `pdfa`, `pdfua` and `encrypt`
+    /// cannot follow them. `ubl` returns the UBL document with the PDF inside,
+    /// so only `sign` may follow it.
     #[schema(example = "convert,pdfa,encrypt")]
     pub steps: Option<String>,
     /// Output format for `convert`: `pdf`, `docx`, `xlsx`, `pptx`, `odt`,

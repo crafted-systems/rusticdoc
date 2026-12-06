@@ -307,4 +307,4 @@ The service passes these on to child engines from its own environment, and passe
 
 ## Tests only
 
-The test suites read `RUSTICDOC_WRITE_FIXTURES`, a directory to write PDF fixtures to, and `RICH_KEEP`, which keeps generated documents. The service never reads them.
+The test suites read `RUSTICDOC_WRITE_FIXTURES`, a directory to write PDF fixtures to, `RUSTICDOC_XADES_DUMP`, a directory to keep signed XML and ASiC-E containers in for checking with other tools, and `RICH_KEEP`, which keeps generated documents. The service never reads them.

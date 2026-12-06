@@ -41,7 +41,7 @@ pub struct XmlVerdict {
 /// `RUSTICDOC_EINVOICE_VALIDATOR_URL`, and returns its verdict. A document
 /// that fails is still a `200`, with `valid` false and the report saying why.
 #[utoipa::path(
-    post, path = "/v1/xml/validate", tag = "convert",
+    post, path = "/v1/xml/validate", tag = "convert", operation_id = "xml_validate",
     request_body(content_type = "multipart/form-data", content = XmlValidateForm),
     responses(
         (status = 200, description = "The verdict", body = XmlVerdict),
@@ -155,7 +155,7 @@ fn xml_sign_options(form: &Form) -> ApiResult<SignOptions> {
 /// Signs one XML document with an enveloped XAdES signature (ETSI EN 319
 /// 132-1) at `b-b` or `b-t`, with the service's key.
 #[utoipa::path(
-    post, path = "/v1/xml/sign", tag = "convert",
+    post, path = "/v1/xml/sign", tag = "convert", operation_id = "xml_sign",
     request_body(content_type = "multipart/form-data", content = XmlSignForm),
     responses(
         (status = 200, description = "The signed XML", content_type = "application/xml", body = BinaryFile),
@@ -209,7 +209,7 @@ pub async fn sign(
 /// an XML invoice that has no place for a signature, such as a CII one, is
 /// signed, together with its PDF if wanted.
 #[utoipa::path(
-    post, path = "/v1/xml/asic", tag = "convert",
+    post, path = "/v1/xml/asic", tag = "convert", operation_id = "xml_asic",
     request_body(content_type = "multipart/form-data", content = AsicForm),
     responses(
         (status = 200, description = "The container", content_type = "application/vnd.etsi.asic-e+zip", body = BinaryFile),

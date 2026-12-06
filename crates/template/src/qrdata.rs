@@ -1517,13 +1517,10 @@ mod tests {
             "currency": "764", "amount": 120.5, "country": "th", "name": "Shop", "city": "Bangkok"
         });
         let out = run("emvco", promptpay).unwrap();
-        assert!(out.starts_with("000201010212"), "{out}");
-        assert!(
-            out.contains("29370016A00000067701011101130066812345678"),
-            "{out}"
-        );
-        assert!(out.contains("53037645406120.50"), "{out}");
-        assert!(out.contains("5802TH"), "{out}");
+        assert!(out.starts_with("000201010212"));
+        assert!(out.contains("29370016A00000067701011101130066812345678"));
+        assert!(out.contains("53037645406120.50"));
+        assert!(out.contains("5802TH"));
         let crc = u16::from_str_radix(&out[out.len() - 4..], 16).unwrap();
         assert_eq!(crc, crc16(&out[..out.len() - 4]));
 

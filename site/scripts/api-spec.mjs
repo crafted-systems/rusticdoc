@@ -160,6 +160,14 @@ const SAMPLES = {
     },
     { label: 'Renew a timestamp', form: ['files=@signed.pdf', 'signature=renew'], out: 'renewed.pdf' },
   ],
+  xml_validate: [
+    { label: 'Invoice XML', form: ['files=@factur-x.xml'] },
+    { label: 'Hybrid PDF', form: ['files=@invoice.pdf'] },
+  ],
+  xml_sign: [{ form: ['files=@invoice.xml', 'level=b-t'], out: 'invoice-signed.xml' }],
+  xml_asic: [
+    { form: ['files=@factur-x.xml', 'files=@invoice.pdf', 'outputFilename=invoice'], out: 'invoice.asice' },
+  ],
   fields: [{ form: ['files=@form.pdf'] }],
   fill: [
     {

@@ -3227,7 +3227,7 @@
         ],
         "summary": "Make an ASiC-E container",
         "description": "Puts the files in an ASiC-E container (ETSI EN 319 162-1) with one\ndetached XAdES signature over all of them, at `b-b` or `b-t`. This is how\nan XML invoice that has no place for a signature, such as a CII one, is\nsigned, together with its PDF if wanted.",
-        "operationId": "asic",
+        "operationId": "xml_asic",
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -3287,7 +3287,7 @@
         ],
         "summary": "Sign XML",
         "description": "Signs one XML document with an enveloped XAdES signature (ETSI EN 319\n132-1) at `b-b` or `b-t`, with the service's key.",
-        "operationId": "sign",
+        "operationId": "xml_sign",
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -3347,7 +3347,7 @@
         ],
         "summary": "Check invoice XML",
         "description": "Sends the document to the EN 16931 validator the operator named with\n`RUSTICDOC_EINVOICE_VALIDATOR_URL`, and returns its verdict. A document\nthat fails is still a `200`, with `valid` false and the report saying why.",
-        "operationId": "validate",
+        "operationId": "xml_validate",
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -5052,7 +5052,7 @@
               "string",
               "null"
             ],
-            "description": "Comma-separated steps, run in the order given: `convert`, `pdfa`,\n`pdfua`, `merge`, `split`, `watermark`, `stamp`, `underlay`, `rotate`,\n`flatten`, `optimize`, `bookmarks`, `metadata`, `embed`, `factur-x`,\n`encrypt`, `sign`. Each reads the fields described as its own. `sign`\nsigns cryptographically with the service's key; it must be last and\ncannot be combined with `encrypt`. `factur-x` needs PDF/A-3b, so\n`convert`, `pdfa`, `pdfua` and `encrypt` cannot follow it.",
+            "description": "Comma-separated steps, run in the order given: `convert`, `pdfa`,\n`pdfua`, `merge`, `split`, `watermark`, `stamp`, `underlay`, `rotate`,\n`flatten`, `optimize`, `bookmarks`, `metadata`, `embed`, `factur-x`,\n`order-x`, `ubl`, `encrypt`, `sign`. Each reads the fields described\nas its own. `sign` signs cryptographically with the service's key; it\nmust be last and cannot be combined with `encrypt`. `factur-x` and\n`order-x` need PDF/A-3b, so `convert`, `pdfa`, `pdfua` and `encrypt`\ncannot follow them. `ubl` returns the UBL document with the PDF inside,\nso only `sign` may follow it.",
             "example": "convert,pdfa,encrypt"
           },
           "stripAnnotations": {
