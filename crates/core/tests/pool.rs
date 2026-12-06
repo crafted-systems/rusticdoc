@@ -12,7 +12,8 @@ use rusticdoc_core::{Document, Error, Format};
 /// A fake bridge in `mode`: `ok` answers every request; `fail` answers
 /// `ok:false`; `hang` never answers and keeps a `sleep` child in its own
 /// session, reported as the soffice pid; `slow` answers after 300 ms;
-/// `die-after:N` exits after N answers. It appends its own pid and its
+/// `slow-start` takes 500 ms to say it is ready; `die-after:N` exits after
+/// N answers. It appends its own pid and its
 /// child's to `pids-<mode>` next to the script, and echoes each request,
 /// plus its `TMPDIR` and profile, as the "converted" file.
 fn fake_bridge(dir: &tempfile::TempDir, mode: &str) -> PathBuf {
@@ -29,6 +30,8 @@ if MODE == "hang":
     child = subprocess.Popen(["sleep", "3600"], start_new_session=True).pid
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pids-" + MODE), "a") as f:
     f.write("%d %d\n" % (os.getpid(), child))
+if MODE == "slow-start":
+    time.sleep(0.5)
 print(json.dumps({{"ready": True, "soffice_pid": child}}), flush=True)
 served = 0
 for line in sys.stdin:
@@ -396,6 +399,70 @@ async fn warm_up_starts_every_worker() {
     // A second warm-up starts nothing.
     lo.warm_up().await.unwrap();
     assert_eq!(lo.health().await["started"], 3);
+}
+
+#[tokio::test]
+async fn warm_up_one_at_a_time_still_starts_every_worker() {
+    let dir = tempfile::tempdir().unwrap();
+    let lo = pool(&dir, "ok", 3).with_starts_at_once(1);
+    lo.warm_up().await.unwrap();
+    let health = lo.health().await;
+    assert_eq!(health["idle"], 3);
+    assert_eq!(health["started"], 3);
+    assert_eq!(health["busy"], 0);
+}
+
+/// On one processor the workers start one after another, and the first job
+/// is served by the first of them while the others are still starting. It
+/// used to wait for them all.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_job_is_served_by_the_first_worker_up_while_the_others_start() {
+    let dir = tempfile::tempdir().unwrap();
+    let lo = pool(&dir, "slow-start", 3).with_starts_at_once(1);
+    let warming = {
+        let lo = lo.clone();
+        tokio::spawn(async move { lo.warm_up().await })
+    };
+    // Let the warm-up take every place, as it does when the service starts.
+    while lo.health().await["busy"] != 3 {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    lo.convert(&docx(), Format::Pdf, None, Duration::from_secs(20))
+        .await
+        .unwrap();
+    // Each start takes half a second, so two are still to come up.
+    let health = lo.health().await;
+    assert!(health["started"].as_u64().unwrap() < 3, "{health}");
+    // No worker beyond the pool's three was started for the job.
+    warming.await.unwrap().unwrap();
+    settle(&lo, 3).await;
+    assert_eq!(lo.health().await["started"], 3);
+}
+
+/// With a processor for each, they start together, as they always did.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn warm_up_starts_as_many_at_once_as_it_is_given_processors() {
+    let dir = tempfile::tempdir().unwrap();
+    let lo = pool(&dir, "slow-start", 3).with_starts_at_once(3);
+    let warming = {
+        let lo = lo.clone();
+        tokio::spawn(async move { lo.warm_up().await })
+    };
+    // All three are under way before any is up. One at a time, the third
+    // would not begin until two were.
+    let begun = || {
+        std::fs::read_to_string(dir.path().join("pids-slow-start"))
+            .map_or(0, |pids| pids.lines().count())
+    };
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while begun() < 3 {
+        assert!(Instant::now() < deadline, "only {} began", begun());
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    let health = lo.health().await;
+    assert!(health["started"].as_u64().unwrap() < 2, "{health}");
+    warming.await.unwrap().unwrap();
+    assert_eq!(lo.health().await["idle"], 3);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
