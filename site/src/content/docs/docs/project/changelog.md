@@ -36,6 +36,12 @@ More e-invoice and document standards:
 
 LibreOffice workers start as many at a time as there are processors, and each takes conversions as soon as it is up, so the first conversion after a start on a small machine waits for one worker, not all of them.
 
+For a service that hands out [template previews](/docs/guides/stored-templates/#preview-a-page) in front of rusticdoc. Nothing changes for a request that sends neither header and has a page of an ordinary shape.
+
+- `X-Preview-Mark-Opacity` sets how strongly the `X-Preview-Mark` text is drawn, from `0.05` to `1`. It was a fixed `0.4`, and still is when the header isn't sent.
+- `X-Preview-Max-Dpi` caps a preview's resolution, from `18` to `300`, whatever `width` or `dpi` the form asks for. A request past it is drawn at the cap, not refused, so a small page like a receipt comes back narrower than asked.
+- A page much taller than it is wide gets the mark again for every 1.7 page widths of its height, up to eight times. Before, a very tall page had one line across its middle and the rest of it was bare. A4 and US Legal keep the one line.
+
 ## 0.7.0
 
 Released on 5 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.7.0`, for amd64 and arm64.
