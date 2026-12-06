@@ -5,6 +5,12 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # Form shaping is written against these APIs, and a new minor version
+      # of Parley or Krilla usually changes them. Apart, a bump that needs a
+      # port fails on its own and the other updates still land. fontique
+      # moves with Parley.
+      text:
+        patterns: ["parley", "fontique", "krilla"]
       rust:
         patterns: ["*"]
     ignore:
@@ -12,13 +18,6 @@ updates:
       - dependency-name: der
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: x509-cert
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      # Form shaping is written against Parley 0.6 and Krilla 0.7. Parley
-      # 0.12 changes the API and links the system fontconfig, so moving is a
-      # port, not a bump.
-      - dependency-name: parley
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      - dependency-name: krilla
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: npm
     directory: /site

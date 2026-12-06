@@ -315,7 +315,7 @@ fn to_unicode_targets(cmap: &str) -> Vec<String> {
 /// True when a face on this host has every glyph of `value`.
 fn drawable(value: &str) -> bool {
     let mut shaper = Shaper::new();
-    let mut layout = shaper.shape(value, FontChoice::SANS, 12.0);
+    let mut layout = shaper.shape(value, FontChoice::SANS, 12.0, false);
     layout.break_all_lines(None);
     layout.lines().all(|line| {
         line.items().all(|item| match item {
@@ -579,5 +579,46 @@ fn many_boxes_share_one_subset_of_each_face() {
     eprintln!(
         "300 boxes in {elapsed:?}, {} bytes, fonts {names:?}",
         out.len()
+    );
+}
+
+/// A single line breaks against the box's width only to be aligned in it:
+/// it never wraps, and a centred one sits in the middle.
+#[test]
+fn a_single_line_stays_one_line_and_aligns_in_its_box() {
+    let value = "Invoice number twelve, paid in full";
+    if !drawable(value) {
+        eprintln!("skipping: no Latin font on this host");
+        return;
+    }
+    let mut shaper = Shaper::new();
+    let mut text = TextBox {
+        text: value.into(),
+        width: 60.0,
+        height: 20.0,
+        size: 12.0,
+        align: Align::Centre,
+        multiline: false,
+        font: FontChoice::SANS,
+        colour: [0.0; 3],
+    };
+    let (layout, _) = shaper.layout(&text);
+    assert_eq!(layout.len(), 1, "a single line wrapped");
+
+    text.width = 600.0;
+    let (layout, _) = shaper.layout(&text);
+    let inner = text.width - 2.0 * PAD;
+    let offset = layout
+        .lines()
+        .flat_map(|line| line.items())
+        .find_map(|item| match item {
+            parley::PositionedLayoutItem::GlyphRun(run) => Some(run.offset()),
+            _ => None,
+        })
+        .unwrap();
+    let expected = (inner - layout.width()) / 2.0;
+    assert!(
+        (offset - expected).abs() < 1.0,
+        "centred at {offset}, expected {expected}"
     );
 }
