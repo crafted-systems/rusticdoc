@@ -9,7 +9,9 @@ sidebar:
 
 rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. A new minor number, like 0.2.0, may change behaviour you rely on, and its entry here says what changed. A new patch number, like 0.1.1, fixes faults and may add features, without changing what works. Pin the exact version, and read the entry before you move to a new minor one.
 
-## Unreleased
+## 0.8.0
+
+Released on 6 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.8.0`, for amd64 and arm64.
 
 E-invoices are a step of the conversion. A `convert` to PDF that a `factur-x` step follows exports PDF/A-3b, and so does `/v1/convert` with `facturxXml`, so a Factur-X or ZUGFeRD invoice no longer needs `pdfa=PDF/A-3b` in the request. [Make e-invoices](/docs/use-cases/e-invoices/) is a new guide, with an EN 16931 invoice XML template filled from JSON.
 
@@ -31,6 +33,14 @@ More e-invoice and document standards:
 - `pdfa` takes `PDF/A-2u` and `PDF/A-3u`. The service checks that every font maps its text to Unicode before it declares the level. Factur-X and Order-X accept `PDF/A-3u`.
 - `pdfua=PDF/UA-2` exports PDF/UA-2, which is PDF 2.0, alone or with `PDF/A-4`. `pdfua=true` still means PDF/UA-1. HTML goes to LibreOffice for PDF/UA-2.
 - The `qr` filter makes EMVCo merchant-presented codes with `qrdata("emvco", ...)`, the format of Pix, PromptPay, DuitNow, QRIS and other national payment codes. The checksum is worked out for you.
+
+LibreOffice workers start as many at a time as there are processors, and each takes conversions as soon as it is up, so the first conversion after a start on a small machine waits for one worker, not all of them.
+
+For a service that hands out [template previews](/docs/guides/stored-templates/#preview-a-page) in front of rusticdoc. Nothing changes for a request that sends neither header and has a page of an ordinary shape.
+
+- `X-Preview-Mark-Opacity` sets how strongly the `X-Preview-Mark` text is drawn, from `0.05` to `1`. It was a fixed `0.4`, and still is when the header isn't sent.
+- `X-Preview-Max-Dpi` caps a preview's resolution, from `18` to `300`, whatever `width` or `dpi` the form asks for. A request past it is drawn at the cap, not refused, so a small page like a receipt comes back narrower than asked.
+- A page much taller than it is wide gets the mark again for every 1.7 page widths of its height, up to eight times. Before, a very tall page had one line across its middle and the rest of it was bare. A4 and US Legal keep the one line.
 
 ## 0.7.0
 

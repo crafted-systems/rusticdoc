@@ -30,7 +30,7 @@ pub struct EngineStatus {
 
 #[derive(Serialize, ToSchema)]
 pub struct Version {
-    #[schema(example = "0.7.0")]
+    #[schema(example = "0.8.0")]
     pub version: &'static str,
     /// Paths of the engines in use, or null when absent.
     pub engines: serde_json::Value,
