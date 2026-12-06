@@ -21,8 +21,9 @@ use crate::webhook::{self, Hook};
 /// `exportFormFields`, `singlePageSheets`, `password`, ...) and
 /// post-processing fields (`merge`, `splitMode`, `watermarkSource`,
 /// `stampSource`, `rotateAngle`, `flatten`, `metadata`, `bookmarks`,
-/// `embeds`, `facturxXml`, `userPassword`, ...) are accepted as well.
-/// With `facturxXml`, the PDF is exported as PDF/A-3b.
+/// `embeds`, `facturxXml`, `orderxXml`, `ublXml`, `validateXml`,
+/// `userPassword`, ...) are accepted as well. With `facturxXml` or
+/// `orderxXml`, the PDF is exported as PDF/A-3b.
 #[derive(ToSchema)]
 #[allow(dead_code)]
 pub struct ConvertForm {
@@ -33,10 +34,12 @@ pub struct ConvertForm {
     /// `html` (images inside), `txt` or `eml` (an email ready to send).
     /// Default `pdf`.
     pub to: Option<String>,
-    /// PDF/A level: `PDF/A-1b`, `PDF/A-2b`, `PDF/A-3b`, `PDF/A-4`.
+    /// PDF/A level: `PDF/A-1b`, `PDF/A-2b`, `PDF/A-2u`, `PDF/A-3b`,
+    /// `PDF/A-3u`, `PDF/A-4`.
     pub pdfa: Option<String>,
-    /// Export as PDF/UA.
-    pub pdfua: Option<bool>,
+    /// Export as PDF/UA: `true` or `PDF/UA-1`, or `PDF/UA-2`, which is
+    /// PDF 2.0 and goes with `PDF/A-4` only.
+    pub pdfua: Option<String>,
     /// Merge several inputs into one PDF instead of returning a ZIP.
     pub merge: Option<bool>,
     /// Turn every page to landscape. With `paperSize`, the paper is turned.
@@ -137,6 +140,7 @@ pub async fn convert(
         .into_iter()
         .filter(|s| !matches!(s, Step::Pdfa { .. } | Step::Pdfua))
         .collect();
+    crate::validator::check_form_steps(&state, form.bool("validateXml"), &post).await?;
     let output_name = form.output_name();
     let files = std::mem::take(&mut form.files);
     let merge = post.first() == Some(&Step::Merge);
@@ -154,7 +158,10 @@ pub async fn convert(
                 // The other inputs are converted first, then merged in order.
                 // An invoice is PDF/A-3b throughout, as the first input is.
                 let mut extra_options = options.clone();
-                if post.iter().any(|s| matches!(s, Step::Facturx { .. })) {
+                if post
+                    .iter()
+                    .any(|s| matches!(s, Step::Facturx { .. } | Step::Orderx { .. }))
+                {
                     extra_options.pdfa.get_or_insert(PdfaLevel::A3b);
                 }
                 let mut extra = Vec::new();
@@ -223,6 +230,7 @@ pub async fn convert_pdf(
     }
     let options = options::convert_options(&form)?;
     let steps = options::post_steps(&mut form, false)?;
+    crate::validator::check_form_steps(&state, form.bool("validateXml"), &steps).await?;
     if !steps
         .iter()
         .any(|s| matches!(s, Step::Pdfa { .. } | Step::Pdfua))

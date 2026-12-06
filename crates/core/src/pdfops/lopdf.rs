@@ -16,7 +16,8 @@ use flate2::read::ZlibDecoder;
 
 use super::{
     Attachment, Bookmark, Deadline, EmbedMetadata, FacturxProfile, FacturxProperties, Metadata,
-    Overlay, OverlayKind, PdfEngine, Rotation, SplitMode, draw, pages, require_pdf, xmp,
+    OrderxKind, OrderxProfile, Overlay, OverlayKind, PdfEngine, Rotation, SplitMode, draw, pages,
+    require_pdf, xmp,
 };
 use crate::error::{Error, Result};
 use crate::job::Document;
@@ -370,6 +371,36 @@ impl PdfEngine for LopdfEngine {
         })
         .await
     }
+
+    async fn orderx(
+        &self,
+        doc: &Document,
+        xml: &[u8],
+        profile: OrderxProfile,
+        kind: OrderxKind,
+        timeout: Duration,
+    ) -> Result<Document> {
+        self.accept(doc)?;
+        self.accept_size(xml.len(), "order-x.xml")?;
+        let (doc, xml) = (doc.clone(), xml.to_vec());
+        blocking(timeout, move |deadline| {
+            let mut pdf = load(&doc)?;
+            cross_industry(
+                &mut pdf,
+                xml,
+                &CrossIndustry {
+                    standard: "Order-X",
+                    file_name: "order-x.xml",
+                    relationship: "Alternative",
+                    document_type: kind.document_type(),
+                    level: profile.level(),
+                },
+                deadline,
+            )?;
+            save(pdf, doc.name.clone())
+        })
+        .await
+    }
 }
 
 impl LopdfEngine {
@@ -601,6 +632,58 @@ pub(super) fn merge(docs: &[Document], deadline: Deadline) -> Result<Document> {
     out.prune_objects();
     out.renumber_objects();
     save(out, docs[0].with_extension("pdf"))
+}
+
+/// Declares a PDF/A-2b or 3b export as level "u", once every font is seen to
+/// map its text to Unicode, which is all "u" adds to "b". A font with no
+/// `ToUnicode` map and no standard encoding is refused, by name, since the
+/// file would claim what it does not keep.
+pub(crate) fn declare_unicode(doc: &Document, part: u8) -> Result<Document> {
+    let mut pdf = load(doc)?;
+    let mut packet = xmp_packet(&pdf).ok_or_else(|| Error::Engine {
+        engine: "libreoffice",
+        message: "the PDF/A export has no XMP metadata".into(),
+    })?;
+    let found = xmp::get(&packet, "pdfaid:part");
+    if found.as_deref() != Some(part.to_string().as_str()) {
+        return Err(Error::Engine {
+            engine: "libreoffice",
+            message: format!("the export is not PDF/A-{part} (it declares {found:?})"),
+        });
+    }
+    for object in pdf.objects.values() {
+        let Ok(font) = object.as_dict() else { continue };
+        if !matches!(font.get(b"Type"), Ok(Object::Name(n)) if n == b"Font") {
+            continue;
+        }
+        let subtype = font
+            .get(b"Subtype")
+            .and_then(Object::as_name)
+            .unwrap_or_default();
+        // A CID font is described by the Type0 font above it, which holds the map.
+        if subtype.starts_with(b"CIDFontType") || font.has(b"ToUnicode") {
+            continue;
+        }
+        let standard = subtype != b"Type0"
+            && subtype != b"Type3"
+            && matches!(
+                font.get(b"Encoding"),
+                Ok(Object::Name(n)) if n == b"WinAnsiEncoding" || n == b"MacRomanEncoding"
+            );
+        if !standard {
+            let name = font
+                .get(b"BaseFont")
+                .and_then(Object::as_name)
+                .map(|n| String::from_utf8_lossy(n).into_owned())
+                .unwrap_or_else(|_| "a font with no name".into());
+            return Err(Error::InvalidRequest(format!(
+                "PDF/A-{part}u needs every font to map its text to Unicode, and {name} does not; ask for PDF/A-{part}b"
+            )));
+        }
+    }
+    xmp::set_text(&mut packet, "pdfaid:conformance", Some("U"));
+    set_xmp_packet(&mut pdf, packet)?;
+    save(pdf, doc.name.clone())
 }
 
 /// The PDF/A part and conformance a PDF's XMP declares, such as `("3", "B")`.
@@ -1481,9 +1564,46 @@ fn facturx_with(
 }
 
 /// Embeds the invoice XML under the name its profile mandates and writes the
-/// Factur-X XMP. The input must already be PDF/A-3: anything else would come
-/// out as a hybrid invoice no validator accepts, so it is refused.
+/// Factur-X XMP.
 fn facturx(pdf: &mut Pdf, xml: Vec<u8>, profile: FacturxProfile, deadline: Deadline) -> Result<()> {
+    cross_industry(
+        pdf,
+        xml,
+        &CrossIndustry {
+            standard: "Factur-X",
+            file_name: profile.file_name(),
+            relationship: profile.relationship(),
+            document_type: "INVOICE",
+            level: profile.level(),
+        },
+        deadline,
+    )
+}
+
+/// A Cross Industry document embedded in a PDF/A-3, as Factur-X and Order-X
+/// describe it in the same XMP schema.
+struct CrossIndustry {
+    standard: &'static str,
+    file_name: &'static str,
+    relationship: &'static str,
+    document_type: &'static str,
+    level: &'static str,
+}
+
+/// The names a Cross Industry document is embedded under. The `fx:` XMP
+/// describes one of them, so embedding one removes the others.
+const CROSS_INDUSTRY_NAMES: [&str; 3] = ["factur-x.xml", "xrechnung.xml", "order-x.xml"];
+
+/// Embeds the XML and writes the `fx:` XMP. The input must already be
+/// PDF/A-3: anything else would come out as a document no validator
+/// accepts, so it is refused. The PDF/A conformance it declares (B, U or A)
+/// is kept.
+fn cross_industry(
+    pdf: &mut Pdf,
+    xml: Vec<u8>,
+    doc: &CrossIndustry,
+    deadline: Deadline,
+) -> Result<()> {
     let packet = xmp_packet(pdf);
     let part = packet.as_deref().and_then(|p| xmp::get(p, "pdfaid:part"));
     if part.as_deref() != Some("3") {
@@ -1492,38 +1612,37 @@ fn facturx(pdf: &mut Pdf, xml: Vec<u8>, profile: FacturxProfile, deadline: Deadl
             None => "not PDF/A".to_string(),
         };
         return Err(Error::InvalidRequest(format!(
-            "Factur-X needs a PDF/A-3 document, and this one is {found}; export it as PDF/A-3b first"
+            "{} needs a PDF/A-3 document, and this one is {found}; export it as PDF/A-3b first",
+            doc.standard
         )));
     }
-    // A run with another profile replaces the invoice, whatever its name.
-    for other in ["factur-x.xml", "xrechnung.xml"] {
-        if other != profile.file_name() {
+    for other in CROSS_INDUSTRY_NAMES {
+        if other != doc.file_name {
             unembed_file(pdf, other, deadline)?;
         }
     }
     embed_file(
         pdf,
         &Attachment {
-            name: profile.file_name().into(),
+            name: doc.file_name.into(),
             bytes: xml,
             mime: "text/xml".into(),
         },
-        profile.relationship(),
+        doc.relationship,
         deadline,
     )?;
     let mut packet = packet.unwrap_or_else(xmp::empty_packet);
     if !packet.contains(xmp::FACTURX_NS) {
         xmp::insert_description(&mut packet, xmp::FACTURX_SCHEMA);
     }
-    xmp::set_text(&mut packet, "fx:DocumentType", Some("INVOICE"));
-    xmp::set_text(
-        &mut packet,
-        "fx:DocumentFileName",
-        Some(profile.file_name()),
-    );
+    xmp::set_text(&mut packet, "fx:DocumentType", Some(doc.document_type));
+    xmp::set_text(&mut packet, "fx:DocumentFileName", Some(doc.file_name));
     xmp::set_text(&mut packet, "fx:Version", Some("1.0"));
-    xmp::set_text(&mut packet, "fx:ConformanceLevel", Some(profile.level()));
-    xmp::set_text(&mut packet, "pdfaid:conformance", Some("B"));
+    xmp::set_text(&mut packet, "fx:ConformanceLevel", Some(doc.level));
+    let conformance = xmp::get(&packet, "pdfaid:conformance").map(|c| c.to_ascii_uppercase());
+    if !matches!(conformance.as_deref(), Some("B" | "U" | "A")) {
+        xmp::set_text(&mut packet, "pdfaid:conformance", Some("B"));
+    }
     set_xmp_packet(pdf, packet)
 }
 

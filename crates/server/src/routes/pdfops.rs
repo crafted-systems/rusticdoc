@@ -191,6 +191,9 @@ pub struct FacturxForm {
     /// `XRECHNUNG`.
     #[schema(example = "EN16931")]
     pub profile: String,
+    /// `true` checks the XML with the service's EN 16931 validator first.
+    #[schema(rename = "validateXml")]
+    pub validate_xml: Option<bool>,
     #[schema(rename = "outputFilename")]
     pub output_filename: Option<String>,
 }
@@ -1044,6 +1047,15 @@ pub async fn facturx(
     let doc = form.files[pdf_pos].clone();
     require_pdf(&doc)?;
     let profile = FacturxProfile::parse(form.field("profile").unwrap_or("EN16931"))?;
+    crate::validator::check_form_steps(
+        &state,
+        form.bool("validateXml"),
+        &[rusticdoc_core::job::Step::Facturx {
+            xml: xml.clone(),
+            profile,
+        }],
+    )
+    .await?;
     let name = output_name(&form, &doc, "");
     let st = state.clone();
     let job = async move {

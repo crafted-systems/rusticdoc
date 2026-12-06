@@ -22,6 +22,16 @@ E-invoices are a step of the conversion. A `convert` to PDF that a `factur-x` st
 - Embedding with another profile replaces the invoice already in the PDF, whichever of the two names it has.
 - Merging PDFs that all declare the same PDF/A level keeps that level. Before, the merged file lost its PDF/A metadata, so `merge=true` with `facturxXml` on `/v1/convert` couldn't make a valid invoice.
 
+More e-invoice and document standards:
+
+- A `ubl` step attaches the PDF to a UBL 2.1 invoice or credit note, such as a Peppol BIS Billing 3.0 one, and returns the UBL XML. Send it as `ublXml`, or as `ublTemplate` to fill it from the request's `data`. A [sample Peppol template](/samples/e-invoice-ubl.xml) passes the EN 16931 rules.
+- An `order-x` step embeds a purchase order in a PDF/A-3, as Order-X, with `orderxXml` or `orderxTemplate`, `orderxProfile` and `orderxDocumentType`. It keeps the rules of `factur-x`, and the two don't go in one request. There's a [sample order template](/samples/e-order.xml).
+- `RUSTICDOC_EINVOICE_VALIDATOR_URL` names an EN 16931 validator that you run next to the service. It can be the KoSIT validator in daemon mode, or the one built on Mustang in `deploy/einvoice-validator`, which the Compose file starts with `--profile einvoice`. `validateXml=true` checks the XML a request embeds and refuses a failing one with a `422` and the report. `RUSTICDOC_EINVOICE_VALIDATOR_REQUIRED=true` checks every one. `/v1/xml/validate` checks one file.
+- XML takes XAdES signatures at `b-b` or `b-t`, with the PDF signing keys. `sign` after `ubl` signs the UBL invoice inside its signature extension, and `/v1/xml/sign` signs one XML file. `/v1/xml/asic` puts files in an ASiC-E container with one signature over all of them, which is how a CII invoice is signed.
+- `pdfa` takes `PDF/A-2u` and `PDF/A-3u`. The service checks that every font maps its text to Unicode before it declares the level. Factur-X and Order-X accept `PDF/A-3u`.
+- `pdfua=PDF/UA-2` exports PDF/UA-2, which is PDF 2.0, alone or with `PDF/A-4`. `pdfua=true` still means PDF/UA-1. HTML goes to LibreOffice for PDF/UA-2.
+- The `qr` filter makes EMVCo merchant-presented codes with `qrdata("emvco", ...)`, the format of Pix, PromptPay, DuitNow, QRIS and other national payment codes. The checksum is worked out for you.
+
 ## 0.7.0
 
 Released on 5 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.7.0`, for amd64 and arm64.

@@ -3219,6 +3219,186 @@
           }
         ]
       }
+    },
+    "/v1/xml/asic": {
+      "post": {
+        "tags": [
+          "convert"
+        ],
+        "summary": "Make an ASiC-E container",
+        "description": "Puts the files in an ASiC-E container (ETSI EN 319 162-1) with one\ndetached XAdES signature over all of them, at `b-b` or `b-t`. This is how\nan XML invoice that has no place for a signature, such as a CII one, is\nsigned, together with its PDF if wanted.",
+        "operationId": "asic",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AsicForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The container",
+            "content": {
+              "application/vnd.etsi.asic-e+zip": {
+                "schema": {
+                  "$ref": "#/components/schemas/BinaryFile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Signing is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api_key": []
+          },
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/xml/sign": {
+      "post": {
+        "tags": [
+          "convert"
+        ],
+        "summary": "Sign XML",
+        "description": "Signs one XML document with an enveloped XAdES signature (ETSI EN 319\n132-1) at `b-b` or `b-t`, with the service's key.",
+        "operationId": "sign",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/XmlSignForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The signed XML",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/BinaryFile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Signing is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api_key": []
+          },
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/xml/validate": {
+      "post": {
+        "tags": [
+          "convert"
+        ],
+        "summary": "Check invoice XML",
+        "description": "Sends the document to the EN 16931 validator the operator named with\n`RUSTICDOC_EINVOICE_VALIDATOR_URL`, and returns its verdict. A document\nthat fails is still a `200`, with `valid` false and the report saying why.",
+        "operationId": "validate",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/XmlValidateForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The verdict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XmlVerdict"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No file, or no validator on this service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The validator could not be reached or failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api_key": []
+          },
+          {
+            "bearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -3341,6 +3521,43 @@
           }
         }
       },
+      "AsicForm": {
+        "type": "object",
+        "description": "Multipart body of `/v1/xml/asic`.",
+        "required": [
+          "files"
+        ],
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "binary"
+            },
+            "description": "The files the container holds, signed together, such as an invoice\nXML and its PDF. Each needs its own plain file name."
+          },
+          "level": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`b-b` or `b-t`, as for `/v1/xml/sign`."
+          },
+          "outputFilename": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "File name of the container, without `.asice`. Default the first\nfile's name."
+          },
+          "signingKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "AssetSchema": {
         "type": "object",
         "description": "An asset templates and pages can name.",
@@ -3460,7 +3677,7 @@
       },
       "ConvertForm": {
         "type": "object",
-        "description": "The multipart form `/v1/convert` and `/v1/pdf/convert` accept.\nLibreOffice options (`nativePageRanges`,\n`exportFormFields`, `singlePageSheets`, `password`, ...) and\npost-processing fields (`merge`, `splitMode`, `watermarkSource`,\n`stampSource`, `rotateAngle`, `flatten`, `metadata`, `bookmarks`,\n`embeds`, `facturxXml`, `userPassword`, ...) are accepted as well.\nWith `facturxXml`, the PDF is exported as PDF/A-3b.",
+        "description": "The multipart form `/v1/convert` and `/v1/pdf/convert` accept.\nLibreOffice options (`nativePageRanges`,\n`exportFormFields`, `singlePageSheets`, `password`, ...) and\npost-processing fields (`merge`, `splitMode`, `watermarkSource`,\n`stampSource`, `rotateAngle`, `flatten`, `metadata`, `bookmarks`,\n`embeds`, `facturxXml`, `orderxXml`, `ublXml`, `validateXml`,\n`userPassword`, ...) are accepted as well. With `facturxXml` or\n`orderxXml`, the PDF is exported as PDF/A-3b.",
         "required": [
           "files"
         ],
@@ -3575,14 +3792,14 @@
               "string",
               "null"
             ],
-            "description": "PDF/A level: `PDF/A-1b`, `PDF/A-2b`, `PDF/A-3b`, `PDF/A-4`."
+            "description": "PDF/A level: `PDF/A-1b`, `PDF/A-2b`, `PDF/A-2u`, `PDF/A-3b`,\n`PDF/A-3u`, `PDF/A-4`."
           },
           "pdfua": {
             "type": [
-              "boolean",
+              "string",
               "null"
             ],
-            "description": "Export as PDF/UA."
+            "description": "Export as PDF/UA: `true` or `PDF/UA-1`, or `PDF/UA-2`, which is\nPDF 2.0 and goes with `PDF/A-4` only."
           },
           "to": {
             "type": [
@@ -3843,6 +4060,13 @@
             "type": "string",
             "description": "`MINIMUM`, `BASIC_WL`, `BASIC`, `EN16931` (default), `EXTENDED` or\n`XRECHNUNG`.",
             "example": "EN16931"
+          },
+          "validateXml": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "`true` checks the XML with the service's EN 16931 validator first."
           }
         }
       },
@@ -4658,6 +4882,30 @@
             ],
             "description": "JSON object of metadata fields for `metadata`, sent as text."
           },
+          "orderxDocumentType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For `order-x`: `ORDER` (default), `ORDER_CHANGE` or `ORDER_RESPONSE`."
+          },
+          "orderxProfile": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For `order-x`: `BASIC`, `COMFORT` (default) or `EXTENDED`."
+          },
+          "orderxTemplate": {
+            "type": "string",
+            "format": "binary",
+            "description": "For `order-x`, in place of `orderxXml`: the order XML as a `.xml`\ntemplate, filled with the same `data` as the document."
+          },
+          "orderxXml": {
+            "type": "string",
+            "format": "binary",
+            "description": "For `order-x`: the order XML to embed, a UN/CEFACT Cross Industry\nOrder. A `convert` to PDF before `order-x` exports PDF/A-3b."
+          },
           "outputFilename": {
             "type": [
               "string",
@@ -4686,7 +4934,14 @@
               "string",
               "null"
             ],
-            "description": "PDF/A level for `pdfa`: `PDF/A-1b`, `PDF/A-2b`, `PDF/A-3b`."
+            "description": "PDF/A level for `pdfa`: `PDF/A-1b`, `PDF/A-2b`, `PDF/A-2u`,\n`PDF/A-3b`, `PDF/A-3u`, `PDF/A-4`."
+          },
+          "pdfua": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "PDF/UA level for `pdfua`: `PDF/UA-1` (the default) or `PDF/UA-2`."
           },
           "reason": {
             "type": [
@@ -4848,6 +5103,16 @@
             ],
             "description": "Translations for `t`, by language, each a flat object of keys and texts.\nThey win over the service's dictionaries and the template's own. At most\n10,000 entries, keys of 256 bytes and texts of 16 KiB."
           },
+          "ublTemplate": {
+            "type": "string",
+            "format": "binary",
+            "description": "For `ubl`, in place of `ublXml`: the UBL document as a `.xml`\ntemplate, filled with the same `data` as the document."
+          },
+          "ublXml": {
+            "type": "string",
+            "format": "binary",
+            "description": "For `ubl`: a UBL 2.1 Invoice or CreditNote, such as a Peppol BIS\nBilling 3.0 invoice. The step attaches the PDF to it, and the UBL\ndocument is the result."
+          },
           "undefinedAsEmpty": {
             "type": [
               "boolean",
@@ -4866,6 +5131,13 @@
               "null"
             ],
             "description": "For `encrypt`: the password that opens the document."
+          },
+          "validateXml": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "`true` checks the XML that `factur-x`, `order-x` and `ubl` embed\nwith the service's EN 16931 validator first, and refuses it with a\n`422` and the validator's report when it fails. A `400` when the\nservice has no validator."
           },
           "watermark": {
             "type": "array",
@@ -5533,6 +5805,73 @@
           "version": {
             "type": "string",
             "example": "0.7.0"
+          }
+        }
+      },
+      "XmlSignForm": {
+        "type": "object",
+        "description": "Multipart body of `/v1/xml/sign`.",
+        "required": [
+          "files"
+        ],
+        "properties": {
+          "files": {
+            "type": "string",
+            "format": "binary",
+            "description": "One XML document. A UBL invoice or credit note takes the signature\nin its signature extension; other XML, as the root's last child. A\nCII invoice or Order-X order has no place for one: put it in an ASiC-E\ncontainer with `/v1/xml/asic`."
+          },
+          "level": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`b-b` or `b-t` (with an RFC 3161 timestamp). Default the service's\n`RUSTICDOC_SIGNING_LEVEL`, and `b-t` when that goes further.",
+            "example": "b-t"
+          },
+          "outputFilename": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "signingKey": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A named key instead of the default one."
+          }
+        }
+      },
+      "XmlValidateForm": {
+        "type": "object",
+        "description": "Multipart body of `/v1/xml/validate`.",
+        "required": [
+          "files"
+        ],
+        "properties": {
+          "files": {
+            "type": "string",
+            "format": "binary",
+            "description": "One invoice or order XML, in CII or UBL syntax. A hybrid PDF is sent\non when the validator reads PDFs, as the Mustang one does."
+          }
+        }
+      },
+      "XmlVerdict": {
+        "type": "object",
+        "description": "What the validator said.",
+        "required": [
+          "valid",
+          "report"
+        ],
+        "properties": {
+          "report": {
+            "type": "string",
+            "description": "The validator's report, as it sent it."
+          },
+          "valid": {
+            "type": "boolean",
+            "description": "True when the document passes."
           }
         }
       }

@@ -25,6 +25,8 @@ pub mod render;
 pub mod sfnt;
 pub mod store;
 pub mod template;
+pub mod ubl;
+pub mod xmlc14n;
 
 pub use config::Config;
 pub use error::{Error, Result};

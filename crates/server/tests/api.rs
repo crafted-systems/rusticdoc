@@ -3847,3 +3847,357 @@ async fn facturx_template_is_filled_with_the_request_data() {
     assert!(status.is_client_error(), "{status}: {body}");
     assert!(body.contains("facturxTemplate"), "{body}");
 }
+
+/// A validator in the manner of the KoSIT daemon: XML that says GOOD passes,
+/// BOOM breaks it, and anything else fails with a report.
+async fn stand_in_validator() -> String {
+    let validator = Router::new().route(
+        "/check",
+        post(|body: axum::body::Bytes| async move {
+            let says = |word: &[u8]| body.windows(word.len()).any(|w| w == word);
+            if says(b"BOOM") {
+                (StatusCode::INTERNAL_SERVER_ERROR, "broken")
+            } else if says(b"GOOD") {
+                (StatusCode::OK, "<report valid=\"true\"/>")
+            } else {
+                (
+                    StatusCode::NOT_ACCEPTABLE,
+                    "<report>BR-CO-15 failed</report>",
+                )
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, validator).await.unwrap() });
+    format!("http://{addr}/check")
+}
+
+#[tokio::test]
+async fn invoice_xml_is_checked_by_the_validator_the_operator_names() {
+    use rusticdoc_core::pdfops::fixtures;
+    let pdfa3 = String::from_utf8_lossy(&fixtures::pdfa_like())
+        .replace("<pdfaid:part>2", "<pdfaid:part>3")
+        .into_bytes();
+    let facturx = |xml: &[u8], extra: &[(&'static str, &'static [u8])]| {
+        let mut parts = vec![
+            ("files", Some("in.pdf"), pdfa3.clone()),
+            ("files", Some("invoice.xml"), xml.to_vec()),
+        ];
+        parts.extend(extra.iter().map(|(k, v)| (*k, None, v.to_vec())));
+        post_binary("/v1/pdf/factur-x", &parts)
+    };
+    let validate = |xml: &[u8]| {
+        post_binary(
+            "/v1/xml/validate",
+            &[("files", Some("invoice.xml"), xml.to_vec())],
+        )
+    };
+
+    // No validator: a check asked for is a 400 that says why.
+    let router = app(AppState::new(config()));
+    let res = router.clone().oneshot(validate(b"<GOOD/>")).await.unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert!(text(res).await.contains("RUSTICDOC_EINVOICE_VALIDATOR_URL"));
+    let res = router
+        .clone()
+        .oneshot(facturx(b"<GOOD/>", &[("validateXml", b"true")]))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+
+    let mut c = config();
+    let address = stand_in_validator().await;
+    c.einvoice_validator_url = Some(format!("{address}?token=s3cret"));
+    let router = app(AppState::new(c.clone()));
+
+    let res = router.clone().oneshot(validate(b"<GOOD/>")).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let verdict: serde_json::Value = serde_json::from_str(&text(res).await).unwrap();
+    assert_eq!(verdict["valid"], true);
+    let res = router.clone().oneshot(validate(b"<bad/>")).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let verdict: serde_json::Value = serde_json::from_str(&text(res).await).unwrap();
+    assert_eq!(verdict["valid"], false);
+    assert!(verdict["report"].as_str().unwrap().contains("BR-CO-15"));
+
+    // Asked for, a failing XML is refused with the report, and a passing one
+    // is embedded.
+    let res = router
+        .clone()
+        .oneshot(facturx(b"<bad/>", &[("validateXml", b"true")]))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let body = text(res).await;
+    assert!(
+        body.contains("xml_invalid") && body.contains("BR-CO-15"),
+        "{body}"
+    );
+    let res = router
+        .clone()
+        .oneshot(facturx(b"<GOOD/>", &[("validateXml", b"true")]))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK, "{}", text(res).await);
+    // Not asked for, nothing is checked.
+    let res = router
+        .clone()
+        .oneshot(facturx(b"<bad/>", &[]))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    // A validator that fails is a 502, not a verdict, and the answer holds
+    // neither what it said nor where it is.
+    let res = router
+        .clone()
+        .oneshot(facturx(b"<BOOM/>", &[("validateXml", b"true")]))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_GATEWAY);
+    let body = text(res).await;
+    assert!(body.contains("validator_failed"), "{body}");
+    assert!(
+        !body.contains("broken") && !body.contains("s3cret"),
+        "{body}"
+    );
+    let mut gone = c.clone();
+    let closed = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    gone.einvoice_validator_url = Some(format!(
+        "http://{}/check?token=s3cret",
+        closed.local_addr().unwrap()
+    ));
+    drop(closed);
+    let res = app(AppState::new(gone))
+        .oneshot(validate(b"<GOOD/>"))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_GATEWAY);
+    let body = text(res).await;
+    assert!(
+        !body.contains("s3cret") && !body.contains("127.0.0.1"),
+        "{body}"
+    );
+
+    // XML with a document type declaration, or not in UTF-8, never leaves.
+    for xml in [
+        &b"<!DOCTYPE i [<!ENTITY x SYSTEM \"file:///etc/passwd\">]><GOOD>&x;</GOOD>"[..],
+        &b"\xff\xfe<\0G\0O\0O\0D\0/\0>\0"[..],
+    ] {
+        let res = router.clone().oneshot(validate(xml)).await.unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    }
+
+    // Required by the operator, every embedded XML is checked.
+    c.einvoice_validator_required = true;
+    let router = app(AppState::new(c));
+    let res = router
+        .clone()
+        .oneshot(facturx(b"<bad/>", &[]))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+/// A UBL invoice template with one tag, enough for the `ubl` step.
+const UBL_TEMPLATE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+  xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+  xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  <cbc:ID>{{ number }}</cbc:ID>
+  <cac:AccountingSupplierParty><cac:Party/></cac:AccountingSupplierParty>
+</Invoice>"#;
+
+#[tokio::test]
+async fn order_x_and_ubl_steps_take_their_xml_from_templates() {
+    use rusticdoc_core::pdfops::fixtures;
+    let router = app(AppState::new(config()));
+    let pdfa3 = String::from_utf8_lossy(&fixtures::pdfa_like())
+        .replace("<pdfaid:part>2", "<pdfaid:part>3")
+        .into_bytes();
+
+    let res = router
+        .clone()
+        .oneshot(post_binary(
+            "/v1/render",
+            &[
+                ("template", Some("order.pdf"), pdfa3.clone()),
+                ("steps", None, b"order-x".to_vec()),
+                ("data", None, br#"{"number": "PO-7730"}"#.to_vec()),
+                ("orderxTemplate", Some("order.xml"), b"<rsm:SCRDMCCBDACIOMessageStructure><n>{{ number }}</n></rsm:SCRDMCCBDACIOMessageStructure>".to_vec()),
+                ("orderxDocumentType", None, b"ORDER_CHANGE".to_vec()),
+            ],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK, "{}", text(res).await);
+    let out = bytes_of(res).await;
+    let embedded = embedded_file(&out, "order-x.xml").expect("order-x.xml is embedded");
+    assert!(embedded.contains("<n>PO-7730</n>"), "{embedded}");
+    assert!(String::from_utf8_lossy(&out).contains("ORDER_CHANGE"));
+
+    // `ubl` turns the result around: the UBL document, with the PDF inside.
+    let res = router
+        .clone()
+        .oneshot(post_binary(
+            "/v1/render",
+            &[
+                ("template", Some("INV-7.pdf"), fixtures::pages(1)),
+                ("steps", None, b"ubl".to_vec()),
+                ("data", None, br#"{"number": "INV-7"}"#.to_vec()),
+                (
+                    "ublTemplate",
+                    Some("invoice.xml"),
+                    UBL_TEMPLATE.as_bytes().to_vec(),
+                ),
+            ],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK, "{}", text(res).await);
+    assert!(
+        res.headers()[header::CONTENT_TYPE]
+            .to_str()
+            .unwrap()
+            .contains("xml")
+    );
+    let ubl = text(res).await;
+    assert!(
+        ubl.contains("<cbc:ID>INV-7</cbc:ID><cac:Attachment>"),
+        "{ubl}"
+    );
+    assert!(
+        ubl.contains("mimeCode=\"application/pdf\" filename=\"INV-7.pdf\""),
+        "{ubl}"
+    );
+
+    let res = router
+        .clone()
+        .oneshot(post_binary(
+            "/v1/render",
+            &[
+                ("template", Some("INV-7.pdf"), fixtures::pages(1)),
+                ("steps", None, b"ubl,flatten".to_vec()),
+                (
+                    "ublXml",
+                    Some("invoice.xml"),
+                    UBL_TEMPLATE.replace("{{ number }}", "1").into_bytes(),
+                ),
+            ],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert!(text(res).await.contains("cannot follow 'ubl'"));
+}
+
+#[tokio::test]
+async fn xml_is_signed_with_xades_and_files_go_in_asic_e_containers() {
+    use rusticdoc_core::pdfops::fixtures;
+    let ubl = UBL_TEMPLATE.replace("{{ number }}", "INV-7").into_bytes();
+    let cii = b"<rsm:CrossIndustryInvoice xmlns:rsm=\"urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100\"><x/></rsm:CrossIndustryInvoice>".to_vec();
+
+    // No key: a 503 that names the setting.
+    let router = app(AppState::new(config()));
+    let res = router
+        .clone()
+        .oneshot(post_binary(
+            "/v1/xml/sign",
+            &[("files", Some("invoice.xml"), ubl.clone())],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::SERVICE_UNAVAILABLE);
+
+    let dir = tempfile::tempdir().unwrap();
+    let router = app(AppState::new(signing_config(dir.path())));
+    let res = router
+        .clone()
+        .oneshot(post_binary(
+            "/v1/xml/sign",
+            &[("files", Some("invoice.xml"), ubl.clone())],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK, "{}", text(res).await);
+    let signed = text(res).await;
+    assert!(
+        signed.contains("<sac:SignatureInformation><ds:Signature "),
+        "{signed}"
+    );
+    assert!(signed.contains("ecdsa-sha256"));
+
+    for (parts, expected) in [
+        (vec![("files", Some("cii.xml"), cii.clone())], "ASiC-E"),
+        (
+            vec![
+                ("files", Some("invoice.xml"), ubl.clone()),
+                ("reason", None, b"x".to_vec()),
+            ],
+            "PDF signature",
+        ),
+        (
+            vec![
+                ("files", Some("invoice.xml"), ubl.clone()),
+                ("level", None, b"b-lta".to_vec()),
+            ],
+            "up to b-t",
+        ),
+        (
+            vec![("files", Some("in.pdf"), fixtures::pages(1))],
+            "one XML file",
+        ),
+    ] {
+        let res = router
+            .clone()
+            .oneshot(post_binary("/v1/xml/sign", &parts))
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+        let body = text(res).await;
+        assert!(body.contains(expected), "{body}");
+    }
+
+    let res = router
+        .clone()
+        .oneshot(post_binary(
+            "/v1/xml/asic",
+            &[
+                ("files", Some("invoice.xml"), cii.clone()),
+                ("files", Some("invoice.pdf"), fixtures::pages(1)),
+            ],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK, "{}", text(res).await);
+    assert_eq!(
+        res.headers()[header::CONTENT_TYPE],
+        "application/vnd.etsi.asic-e+zip"
+    );
+    assert!(
+        res.headers()[header::CONTENT_DISPOSITION]
+            .to_str()
+            .unwrap()
+            .contains("invoice.asice")
+    );
+    let container = bytes_of(res).await;
+    assert_eq!(&container[30..38], b"mimetype");
+
+    // In one request: the UBL document carries the PDF and is signed.
+    let res = router
+        .clone()
+        .oneshot(post_binary(
+            "/v1/render",
+            &[
+                ("template", Some("INV-7.pdf"), fixtures::pages(1)),
+                ("steps", None, b"ubl,sign".to_vec()),
+                ("ublXml", Some("invoice.xml"), ubl.clone()),
+            ],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK, "{}", text(res).await);
+    let signed = text(res).await;
+    assert!(signed.contains("EmbeddedDocumentBinaryObject"));
+    assert!(signed.contains("<ds:Signature "));
+}

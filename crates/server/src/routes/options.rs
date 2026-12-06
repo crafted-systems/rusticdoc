@@ -11,8 +11,8 @@ use std::collections::BTreeMap;
 use rusticdoc_core::Step;
 use rusticdoc_core::job::PdfaLevel;
 use rusticdoc_core::pdfops::{
-    Attachment, Bookmark, FacturxProfile, Metadata, Overlay, OverlayKind, Position, Rotation,
-    SplitMode,
+    Attachment, Bookmark, FacturxProfile, Metadata, OrderxKind, OrderxProfile, Overlay,
+    OverlayKind, Position, Rotation, SplitMode,
 };
 
 use crate::error::{ApiError, ApiResult};
@@ -60,12 +60,12 @@ pub fn post_steps(form: &mut Form, allow_merge: bool) -> ApiResult<Vec<Step>> {
         steps.push(Step::Pdfa {
             level: PdfaLevel::parse(level).map_err(|_| {
                 ApiError::bad_request(format!(
-                    "The PDF format '{level}' is not supported. Valid formats include PDF/A-1b, PDF/A-2b, PDF/A-3b, PDF/A-4, and PDF/UA."
+                    "The PDF format '{level}' is not supported. Valid formats include PDF/A-1b, PDF/A-2b, PDF/A-2u, PDF/A-3b, PDF/A-3u, PDF/A-4, and PDF/UA."
                 ))
             })?,
         });
     }
-    if form.bool("pdfua") {
+    if pdfua_field(form)?.is_some() {
         steps.push(Step::Pdfua);
     }
     if let Some(raw) = form
@@ -128,6 +128,27 @@ pub fn post_steps(form: &mut Form, allow_merge: bool) -> ApiResult<Vec<Step>> {
         steps.push(Step::Facturx {
             xml: xml.bytes.to_vec(),
             profile,
+        });
+    }
+    if let Some(xml) = form.take_field("orderxXml").into_iter().next() {
+        let field = |name: &str| form.field(name).map(str::trim).filter(|s| !s.is_empty());
+        let profile = field("orderxProfile")
+            .map(OrderxProfile::parse)
+            .transpose()?
+            .unwrap_or(OrderxProfile::Comfort);
+        let kind = field("orderxDocumentType")
+            .map(OrderxKind::parse)
+            .transpose()?
+            .unwrap_or(OrderxKind::Order);
+        steps.push(Step::Orderx {
+            xml: xml.bytes.to_vec(),
+            profile,
+            kind,
+        });
+    }
+    if let Some(xml) = form.take_field("ublXml").into_iter().next() {
+        steps.push(Step::Ubl {
+            xml: xml.bytes.to_vec(),
         });
     }
     let user_password = form.field("userPassword").unwrap_or("").to_string();
@@ -336,6 +357,19 @@ fn bool_field(form: &Form, name: &str) -> ApiResult<Option<bool>> {
     }
 }
 
+/// The `pdfua` field: `true` or `PDF/UA-1`, `PDF/UA-2`, or none.
+fn pdfua_field(form: &Form) -> ApiResult<Option<rusticdoc_core::job::PdfuaLevel>> {
+    match form.field("pdfua") {
+        None => Ok(None),
+        Some(v) => rusticdoc_core::job::PdfuaLevel::parse(v).map_err(|_| {
+            ApiError::bad_request(format!(
+                "Invalid form data: form field 'pdfua' is invalid (got '{}', expected true, false, PDF/UA-1 or PDF/UA-2)",
+                v.trim()
+            ))
+        }),
+    }
+}
+
 /// LibreOffice conversion options from their form field names.
 pub fn convert_options(form: &Form) -> ApiResult<rusticdoc_core::convert::ConvertOptions> {
     use rusticdoc_core::convert::ConvertOptions;
@@ -394,7 +428,10 @@ pub fn convert_options(form: &Form) -> ApiResult<rusticdoc_core::convert::Conver
         &mut o.lossless_image_compression,
     )?;
     flag("reduceImageResolution", &mut o.reduce_image_resolution)?;
-    flag("pdfua", &mut o.pdfua)?;
+    if let Some(level) = pdfua_field(form)? {
+        o.pdfua = true;
+        o.pdfua_level = level;
+    }
     if let Some(v) = form
         .field("nativePageRanges")
         .map(str::trim)
@@ -430,7 +467,7 @@ pub fn convert_options(form: &Form) -> ApiResult<rusticdoc_core::convert::Conver
     if let Some(level) = form.field("pdfa").map(str::trim).filter(|s| !s.is_empty()) {
         o.pdfa = Some(PdfaLevel::parse(level).map_err(|_| {
             ApiError::bad_request(format!(
-                "The PDF format '{level}' is not supported. Valid formats include PDF/A-1b, PDF/A-2b, PDF/A-3b, PDF/A-4, and PDF/UA."
+                "The PDF format '{level}' is not supported. Valid formats include PDF/A-1b, PDF/A-2b, PDF/A-2u, PDF/A-3b, PDF/A-3u, PDF/A-4, and PDF/UA."
             ))
         })?);
     }

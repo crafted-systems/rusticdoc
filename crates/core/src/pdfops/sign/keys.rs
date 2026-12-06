@@ -313,6 +313,11 @@ impl Signer {
         }
     }
 
+    /// True for an ECDSA key, whose XML signatures carry `r || s`.
+    pub(super) fn is_ecdsa(&self) -> bool {
+        matches!(self.key, Key::P256(_) | Key::Token(_, TokenKind::P256))
+    }
+
     /// The longest signature this key produces, to size the placeholder.
     pub(super) fn max_signature_len(&self) -> usize {
         match &self.key {

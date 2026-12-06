@@ -333,6 +333,76 @@ impl FacturxProfile {
     }
 }
 
+/// Order-X profiles, from the least to the most detailed. Each is a
+/// subset of the UN/CEFACT Cross Industry Order, embedded as `order-x.xml`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum OrderxProfile {
+    Basic,
+    Comfort,
+    Extended,
+}
+
+impl OrderxProfile {
+    pub fn parse(s: &str) -> Result<Self> {
+        Ok(match s.trim().to_ascii_uppercase().as_str() {
+            "BASIC" => OrderxProfile::Basic,
+            "COMFORT" => OrderxProfile::Comfort,
+            "EXTENDED" => OrderxProfile::Extended,
+            other => {
+                return Err(Error::InvalidRequest(format!(
+                    "unknown Order-X profile '{other}'; use BASIC, COMFORT or EXTENDED"
+                )));
+            }
+        })
+    }
+
+    /// The `fx:ConformanceLevel` value.
+    pub fn level(self) -> &'static str {
+        match self {
+            OrderxProfile::Basic => "BASIC",
+            OrderxProfile::Comfort => "COMFORT",
+            OrderxProfile::Extended => "EXTENDED",
+        }
+    }
+}
+
+/// What an Order-X document is: an order, a change to one, or the
+/// supplier's response.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum OrderxKind {
+    Order,
+    OrderChange,
+    OrderResponse,
+}
+
+impl OrderxKind {
+    pub fn parse(s: &str) -> Result<Self> {
+        Ok(
+            match s.trim().to_ascii_uppercase().replace('-', "_").as_str() {
+                "ORDER" => OrderxKind::Order,
+                "ORDER_CHANGE" => OrderxKind::OrderChange,
+                "ORDER_RESPONSE" => OrderxKind::OrderResponse,
+                other => {
+                    return Err(Error::InvalidRequest(format!(
+                        "unknown Order-X document type '{other}'; use ORDER, ORDER_CHANGE or ORDER_RESPONSE"
+                    )));
+                }
+            },
+        )
+    }
+
+    /// The `fx:DocumentType` value.
+    pub fn document_type(self) -> &'static str {
+        match self {
+            OrderxKind::Order => "ORDER",
+            OrderxKind::OrderChange => "ORDER_CHANGE",
+            OrderxKind::OrderResponse => "ORDER_RESPONSE",
+        }
+    }
+}
+
 /// What a password-protected document still allows without its owner
 /// password. Everything is allowed by default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -620,6 +690,18 @@ pub trait PdfEngine: Send + Sync {
         let _ = (doc, xml, profile, timeout);
         Err(unsupported(self.name(), "facturx"))
     }
+    /// Embeds the Order-X XML and writes the PDF/A-3 metadata for it.
+    async fn orderx(
+        &self,
+        doc: &Document,
+        xml: &[u8],
+        profile: OrderxProfile,
+        kind: OrderxKind,
+        timeout: Duration,
+    ) -> Result<Document> {
+        let _ = (doc, xml, profile, kind, timeout);
+        Err(unsupported(self.name(), "orderx"))
+    }
 }
 
 fn unsupported(engine: &str, op: &str) -> Error {
@@ -867,6 +949,17 @@ impl MultiEngine {
         t: Duration,
     ) -> Result<Document> {
         fallback!(self, Op::Facturx, facturx, doc, xml, p, t)
+    }
+    /// Order-X follows the engine order of Factur-X, its sibling.
+    pub async fn orderx(
+        &self,
+        doc: &Document,
+        xml: &[u8],
+        p: OrderxProfile,
+        k: OrderxKind,
+        t: Duration,
+    ) -> Result<Document> {
+        fallback!(self, Op::Facturx, orderx, doc, xml, p, k, t)
     }
     pub async fn encrypt_with(
         &self,

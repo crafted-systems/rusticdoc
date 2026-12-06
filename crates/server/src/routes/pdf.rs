@@ -63,6 +63,7 @@ pub async fn merge(
     }
     let options = options::convert_options(&form)?;
     let post = options::post_steps(&mut form, false)?;
+    crate::validator::check_form_steps(&state, form.bool("validateXml"), &post).await?;
     let mut files = std::mem::take(&mut form.files);
     let mut req = RenderRequest::new(files.remove(0));
     req.templating = false;

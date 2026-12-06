@@ -87,7 +87,17 @@ head -c4 letter.pdf | grep -q %PDF
 
 `pdfua=true` on `/v1/convert`, or a `pdfua` step on `/v1/render`, makes Fagus write tagged PDF/UA-1 with bookmarks from the headings. The page needs a `<title>`, a language like `<html lang="en">`, and `alt` text on every image, empty for one that's only decoration. A page that lacks any of these gets a `422` that lists what's missing.
 
-PDF/A is written by LibreOffice, so with `pdfa` set, HTML goes to LibreOffice instead and gets its layout limits.
+PDF/A and PDF/UA-2 are written by LibreOffice, so with `pdfa` or `pdfua=PDF/UA-2` set, HTML goes to LibreOffice instead and gets its layout limits. PDF/UA-2 needs a document title too, which LibreOffice takes from the page's `<title>`:
+
+```bash test
+cat > page.html <<'HTML'
+<!doctype html><html lang="en"><head><title>Quarterly report</title></head>
+<body><h1>Quarterly report</h1><p>Sales grew.</p></body></html>
+HTML
+curl -F files=@page.html -F pdfua=PDF/UA-2 \
+  http://localhost:9027/v1/convert -o report.pdf
+grep -aqE 'pdfuaid:part(>|=")2' report.pdf
+```
 
 ## Fonts
 

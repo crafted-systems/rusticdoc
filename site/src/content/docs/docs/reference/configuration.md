@@ -215,7 +215,7 @@ The allow and deny lists hold comma-separated regular expressions, matched again
 
 ## PDF signing
 
-These are the keys and services behind [cryptographic signatures](/docs/guides/pdf-operations/#with-a-certificate), meaning `signature=certificate` on `/v1/pdf/sign` and the `sign` step. A request never carries a key. At most it chooses one of these by name.
+These are the keys and services behind [cryptographic signatures](/docs/guides/pdf-operations/#with-a-certificate), meaning `signature=certificate` on `/v1/pdf/sign` and the `sign` step. The same keys make XAdES signatures on `/v1/xml/sign`, `/v1/xml/asic` and `sign` after `ubl`, at `b-b` or `b-t`. A level past `b-t` here gives XML signatures `b-t`. A request never carries a key. At most it chooses one of these by name.
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -284,6 +284,20 @@ Otherwise the request fails with `502`.
 Revocation data is checked the same way before it goes in the DSS. The issuer is the certificate whose key verifies the certificate's signature, never one that only has its name. An OCSP response must be for exactly the certificate that was asked about, and be signed by that issuer or by a responder certificate the issuer signed with `id-kp-OCSPSigning`, which is the only certificate taken from the response. It must also be current, meaning this update is no later than now and next update is after now, with five minutes' clock skew either way. A CRL must be signed with the issuer's key and be current. Data that fails is set aside for the next source, OCSP first and then CRLs, and the request fails with `502` when none is left.
 
 These requests follow the same rules as webhooks. The URL is checked against the lists with its host normalised, private addresses are refused unless you allow them, the connection is pinned to the addresses that were checked, redirects aren't followed, and `RUSTICDOC_OUTBOUND_PROXY` applies. A whole signature, network requests included, keeps to `RUSTICDOC_API_TIMEOUT`, and one signature makes at most 32 requests for validation data.
+
+## E-invoice validation
+
+A validator that checks invoice and order XML against EN 16931, run next to the service. See [check against EN 16931](/docs/use-cases/e-invoices/#check-against-en-16931).
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `RUSTICDOC_EINVOICE_VALIDATOR_URL` | None | The `http` or `https` URL the service posts each document to. With none, `validateXml=true` and `/v1/xml/validate` get a `400` |
+| `RUSTICDOC_EINVOICE_VALIDATOR_TIMEOUT` | `30s` | Time limit for one check |
+| `RUSTICDOC_EINVOICE_VALIDATOR_REQUIRED` | `false` | `true` checks the XML of every `factur-x`, `order-x` and `ubl` step, asked or not. Needs the URL |
+
+The URL is the operator's choice, so it may be a private address, such as a container beside the service. The service follows no redirects to it and uses no proxy. When a check cannot be made, the client gets a `502` with `validator_failed`; the details go to the service's log, with the query cut from the URL.
+
+XML sent for a check must be UTF-8 with no document type declaration, as invoice syntaxes are; anything else is a `400` and never reaches the validator.
 
 ## Passed to engines and otherwise unused
 

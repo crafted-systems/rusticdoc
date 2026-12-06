@@ -11,6 +11,7 @@ pub mod pdf;
 pub mod pdfops;
 pub mod render;
 pub mod templates;
+pub mod xml;
 
 use axum::Router;
 use axum::http::{HeaderValue, header};
@@ -29,6 +30,9 @@ pub fn router(config: &Config) -> Router<AppState> {
     let mut router = Router::new()
         .route("/v1/render", post(render::render))
         .route("/v1/templates/validate", post(render::validate))
+        .route("/v1/xml/validate", post(xml::validate))
+        .route("/v1/xml/sign", post(xml::sign))
+        .route("/v1/xml/asic", post(xml::asic))
         .route("/v1/templates/variables", post(templates::draft_variables))
         .route("/v1/templates/preview", post(templates::draft_preview))
         .route("/v1/version", get(health::version))

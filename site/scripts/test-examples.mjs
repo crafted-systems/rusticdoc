@@ -62,6 +62,9 @@ cpSync(join(root, 'public/samples/invoice-template.docx'), join(fixtures, 'invoi
 cpSync(join(root, 'samples/invoice.json'), join(fixtures, 'invoice.json'));
 cpSync(join(root, 'public/samples/e-invoice.xml'), join(fixtures, 'e-invoice.xml'));
 cpSync(join(root, 'public/samples/e-invoice.json'), join(fixtures, 'e-invoice.json'));
+cpSync(join(root, 'public/samples/e-invoice-ubl.xml'), join(fixtures, 'e-invoice-ubl.xml'));
+cpSync(join(root, 'public/samples/e-order.xml'), join(fixtures, 'e-order.xml'));
+cpSync(join(root, 'public/samples/e-order.json'), join(fixtures, 'e-order.json'));
 const container = process.env.CONTAINER ?? NAME;
 const fontPath = docker('exec', container, 'sh', '-c', 'find / -name "Caladea-Regular.ttf" 2>/dev/null | head -1').trim();
 docker('cp', `${container}:${fontPath}`, join(fixtures, 'font.ttf'));

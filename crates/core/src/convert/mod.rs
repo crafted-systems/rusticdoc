@@ -362,6 +362,30 @@ impl LibreOffice {
         options: &ConvertOptions,
         timeout: Duration,
     ) -> Result<Document> {
+        let out = self.export(doc, to, options, timeout).await?;
+        match options.pdfa {
+            Some(level) if to == Format::Pdf && level.is_unicode() => {
+                tokio::task::spawn_blocking(move || {
+                    crate::pdfops::lopdf::declare_unicode(&out, level.part())
+                })
+                .await
+                .map_err(|e| Error::Engine {
+                    engine: "libreoffice",
+                    message: e.to_string(),
+                })?
+            }
+            _ => Ok(out),
+        }
+    }
+
+    /// What LibreOffice writes, on a worker of the pool.
+    async fn export(
+        &self,
+        doc: &Document,
+        to: Format,
+        options: &ConvertOptions,
+        timeout: Duration,
+    ) -> Result<Document> {
         let ext = doc.extension();
         if ext.is_empty() {
             return Err(Error::InvalidRequest(format!(
