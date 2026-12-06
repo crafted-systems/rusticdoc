@@ -44,6 +44,7 @@ async-trait = "0.1.92"
 
 [dev-dependencies]
 lopdf = "0.47.0"
+png = "0.18.1"
 rcgen = { version = "0.14.10", default-features = false, features = ["aws_lc_rs", "pem"] }
 tempfile = "3.27.0"
 tokio = { version = "1.54.1", features = ["full"] }
