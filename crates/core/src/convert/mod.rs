@@ -142,6 +142,8 @@ struct Settings {
     library_workers: usize,
     /// How long an idle worker with a font library is kept.
     library_idle: Duration,
+    /// Most workers a warm-up starts at the same moment.
+    starts_at_once: usize,
 }
 
 struct Inner {
@@ -216,6 +218,9 @@ impl LibreOffice {
             sandbox: true,
             library_workers: (workers / 2).max(1),
             library_idle: DEFAULT_FONT_LIBRARY_IDLE,
+            // One for each processor this process may use. A container held to
+            // one processor, or to part of one, starts them one after another.
+            starts_at_once: std::thread::available_parallelism().map_or(1, usize::from),
         })
     }
 
@@ -252,6 +257,12 @@ impl LibreOffice {
     /// How long a worker may take to start.
     pub fn with_start_timeout(self, timeout: Duration) -> Self {
         self.rebuild(|s| s.start_timeout = timeout)
+    }
+
+    /// Most workers a warm-up starts at the same moment; by default one for
+    /// each processor the process may use. See [`LibreOffice::warm_up`].
+    pub fn with_starts_at_once(self, workers: usize) -> Self {
+        self.rebuild(|s| s.starts_at_once = workers.max(1))
     }
 
     /// Most one conversion may write to disk. Past it the worker is killed and
@@ -622,8 +633,16 @@ impl LibreOffice {
         left
     }
 
-    /// Starts every worker that is not running yet, in parallel, so the
-    /// first requests find them warm.
+    /// Starts every worker that is not running yet, so the first requests
+    /// find them warm.
+    ///
+    /// No more start at the same moment than there are processors to start
+    /// them on (`starts_at_once`), and each is handed over as soon as it is
+    /// up. Starting LibreOffice is processor work: on one processor four
+    /// started together take four times as long as one, and all of them come
+    /// up at the same late moment. The first request after a start used to
+    /// wait for every worker; it now waits for the first. With a processor
+    /// for each worker they all start together, as before.
     pub async fn warm_up(&self) -> Result<()> {
         let mut permits = Vec::new();
         while let Ok(permit) = self.inner.slots.clone().try_acquire_owned() {
@@ -632,15 +651,33 @@ impl LibreOffice {
         let missing = permits
             .len()
             .saturating_sub(self.inner.idle.lock().await.len());
+        // A place whose worker is already there is free at once. The places
+        // kept are those being filled: one permit for each worker to start.
+        permits.truncate(missing);
         let mut starts = tokio::task::JoinSet::new();
-        for _ in 0..missing {
+        let mut waiting = missing;
+        let start = |starts: &mut tokio::task::JoinSet<Result<Worker>>| {
             let pool = self.clone();
             starts.spawn(async move { pool.start_worker(None).await });
+        };
+        for _ in 0..missing.min(self.inner.settings.starts_at_once) {
+            start(&mut starts);
+            waiting -= 1;
         }
         let mut first_error = None;
         while let Some(started) = starts.join_next().await {
+            // The next one starts as this one's processor comes free.
+            if waiting > 0 {
+                start(&mut starts);
+                waiting -= 1;
+            }
             match started {
-                Ok(Ok(worker)) => self.inner.idle.lock().await.push(worker),
+                Ok(Ok(worker)) => {
+                    // Into the pool first and its place freed after, so a job
+                    // that takes the place finds the worker there.
+                    self.inner.idle.lock().await.push(worker);
+                    permits.pop();
+                }
                 Ok(Err(e)) => first_error = first_error.or(Some(e)),
                 Err(e) => {
                     first_error = first_error.or(Some(Error::Engine {
