@@ -308,6 +308,12 @@ The container image includes `pdftoppm`. Anywhere else, install poppler or set `
 
 To mark a preview, send `X-Preview-Mark` with a line of text, like `X-Preview-Mark: SAMPLE`. The text is drawn in grey across every page, over the content, so the page you get has it whatever the template draws. A viewer draws annotations above a page's content, where one could cover the mark, so a marked preview draws a PDF's form fields into the page first, under the mark, and leaves its other annotations, like notes and shapes, out of the picture. It's 1 to 64 printable ASCII characters, and anything else gets a `400`. It's a header so that a service in front of rusticdoc can mark the previews it hands out, and a form passed on from its customer can't take the mark off. Both preview routes take it.
 
+The mark is drawn at 40% strength. To make it fainter, so it doesn't get in the way of reading the page, or stronger, send `X-Preview-Mark-Opacity` with a number from `0.05` to `1`, like `X-Preview-Mark-Opacity: 0.15`. Anything else gets a `400`. Without `X-Preview-Mark` it changes nothing.
+
+The mark is one line across the middle of the page. A page much taller than it is wide, like a till receipt, gets the line again for every 1.7 page widths of its height, up to eight times, so no stretch of it the size of an ordinary page is left bare.
+
+A mark discourages passing a preview off as the document. It doesn't make that impossible: a translucent mark can be worked out of a picture by someone who sets out to. To keep previews for looking at, also limit how sharp they are. Send `X-Preview-Max-Dpi` with a whole number from `18` to `300`, like `X-Preview-Max-Dpi: 120`, and no preview is drawn at a higher resolution, whatever `width` or `dpi` the form asks for. A request past it isn't refused. It's drawn at the limit, so a small page asked for at `width=800` comes back narrower. It's a header for the same reason the mark is.
+
 To preview a draft without storing it, send it as `template` to `POST /v1/templates/preview`, a form with the same fields. It needs no store, and it answers as above:
 
 ```bash

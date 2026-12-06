@@ -4366,6 +4366,7 @@ dependencies = [
  "lopdf",
  "mime",
  "minijinja",
+ "png",
  "prometheus-client",
  "rcgen",
  "regex",

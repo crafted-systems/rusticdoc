@@ -728,10 +728,68 @@ fn preview_mark(headers: &HeaderMap) -> ApiResult<Option<String>> {
     Ok(Some(text.to_string()))
 }
 
+/// The header that says how strongly the mark is drawn.
+const PREVIEW_MARK_OPACITY: &str = "x-preview-mark-opacity";
+/// How strongly a mark is drawn when the request does not say.
+const DEFAULT_MARK_OPACITY: f32 = 0.4;
+/// The faintest a mark may be asked for. Below this it can no longer be seen
+/// on a white page, and a mark nobody can see is no mark.
+const MIN_MARK_OPACITY: f32 = 0.05;
+
+/// The request's `X-Preview-Mark-Opacity`: a number from 0.05 (barely there)
+/// to 1 (solid), for a mark that should not get in the way of reading the
+/// page. Without the header a mark is drawn as it always was. A value outside
+/// the range is refused, never rounded into it.
+fn preview_mark_opacity(headers: &HeaderMap) -> ApiResult<f32> {
+    let mut sent = headers.get_all(PREVIEW_MARK_OPACITY).iter();
+    let Some(value) = sent.next() else {
+        return Ok(DEFAULT_MARK_OPACITY);
+    };
+    let text = value.to_str().unwrap_or("").trim();
+    // Plain decimals only: `f32::from_str` would also take `inf`, `nan` and
+    // exponents, none of which a caller means here.
+    let plain = !text.is_empty()
+        && text.len() <= 8
+        && text.bytes().all(|b| b.is_ascii_digit() || b == b'.');
+    match text.parse::<f32>() {
+        Ok(n) if plain && sent.next().is_none() && (MIN_MARK_OPACITY..=1.0).contains(&n) => Ok(n),
+        _ => Err(ApiError::bad_request(format!(
+            "'X-Preview-Mark-Opacity' is a number from {MIN_MARK_OPACITY} to 1"
+        ))),
+    }
+}
+
+/// The header that says how sharp a preview may be at most.
+const PREVIEW_MAX_DPI: &str = "x-preview-max-dpi";
+
+/// The request's `X-Preview-Max-Dpi`: a whole number from 18 to 300. A
+/// preview is then drawn at no more than that resolution, whatever `width` or
+/// `dpi` the form asks for: lowered to it, never refused. In a header for the
+/// reason the mark is: a service in front of this one sets it, and a form it
+/// passes on cannot ask for more.
+fn preview_max_dpi(headers: &HeaderMap) -> ApiResult<Option<u32>> {
+    let mut sent = headers.get_all(PREVIEW_MAX_DPI).iter();
+    let Some(value) = sent.next() else {
+        return Ok(None);
+    };
+    match crate::preview::parse_max_dpi(value.to_str().unwrap_or("")) {
+        Some(n) if sent.next().is_none() => Ok(Some(n)),
+        _ => Err(ApiError::bad_request(format!(
+            "'X-Preview-Max-Dpi' is a whole number from {} to {}",
+            crate::preview::MIN_DPI,
+            crate::preview::MAX_DPI
+        ))),
+    }
+}
+
 /// What a preview asks for, read and checked before the template is found.
 struct PreviewAsk {
     /// The text to draw across the page, when the request asked for a mark.
     mark: Option<String>,
+    /// How strongly the mark is drawn, from 0.05 to 1.
+    mark_opacity: f32,
+    /// The highest resolution the page may be drawn at, when the request set one.
+    max_dpi: Option<u32>,
     form: Form,
     data: serde_json::Value,
     ctx: serde_json::Value,
@@ -753,6 +811,8 @@ impl PreviewAsk {
         }
         let started = std::time::Instant::now();
         let mark = preview_mark(req.headers())?;
+        let mark_opacity = preview_mark_opacity(req.headers())?;
+        let max_dpi = preview_max_dpi(req.headers())?;
         let mut form = Form::from_request(req, state).await?;
         // First, because the first file left is the template.
         let data = form.json("data")?;
@@ -774,6 +834,8 @@ impl PreviewAsk {
         let size = crate::preview::Size::parse(form.field("width"), form.field("dpi"))?;
         Ok(Self {
             mark,
+            mark_opacity,
+            max_dpi,
             form,
             data,
             ctx,
@@ -789,6 +851,8 @@ impl PreviewAsk {
     async fn draw(self, state: &AppState, template: Document) -> ApiResult<Response> {
         let Self {
             mark,
+            mark_opacity,
+            max_dpi,
             form,
             data,
             ctx,
@@ -846,10 +910,17 @@ impl PreviewAsk {
         // cover the mark: form fields are flattened into the content first,
         // where the mark goes over them, and the page is then drawn without
         // its annotations.
+        //
+        // One line across the middle leaves most of a very tall page bare: a
+        // template can make its page any height, and the top of such a
+        // picture would be a whole unmarked page. So the page that is drawn
+        // gets a further line for each stretch of its height, when it is that
+        // tall (`preview::mark_rows`).
         let marked = mark.is_some();
         let pdf = match mark {
             None => pdf,
             Some(text) => {
+                let mark_text_len = text.chars().count();
                 let left = timeout.saturating_sub(started.elapsed());
                 let pdf = state
                     .engines
@@ -864,23 +935,61 @@ impl PreviewAsk {
                         colour: "#808080".into(),
                     },
                     position: rusticdoc_core::pdfops::Position::Center,
-                    opacity: 0.4,
+                    opacity: mark_opacity,
                     rotation: 30.0,
                     scale: 0.62,
                     pages: String::new(),
                     placement: None,
                 };
                 let left = timeout.saturating_sub(started.elapsed());
-                state
-                    .engines
-                    .pdf
-                    .stamp(&Document::new("preview.pdf", pdf), &overlay, left)
-                    .await?
-                    .bytes
+                let shape = crate::preview::unturned_shape(pdf.clone(), page, left).await?;
+                let rows = shape
+                    .map(|(w, h)| (w, crate::preview::mark_rows(w, h)))
+                    .filter(|(_, rows)| rows.len() > 1);
+                match rows {
+                    None => {
+                        let left = timeout.saturating_sub(started.elapsed());
+                        state
+                            .engines
+                            .pdf
+                            .stamp(&Document::new("preview.pdf", pdf), &overlay, left)
+                            .await?
+                            .bytes
+                    }
+                    Some((page_width, rows)) => {
+                        // Each row where the one in the middle would be, moved
+                        // up or down: as wide, as strong, at the same angle.
+                        let width = overlay.scale * page_width;
+                        // A line of this text is about as tall as its width
+                        // over half its letters; its height only centres it.
+                        let height = width / (0.5 * mark_text_len.max(1) as f32);
+                        let mut pdf = pdf;
+                        for middle in rows {
+                            let row = rusticdoc_core::pdfops::Overlay {
+                                pages: page.to_string(),
+                                placement: Some(rusticdoc_core::pdfops::Placement {
+                                    x: (page_width - width) / 2.0,
+                                    y: middle - height / 2.0,
+                                    width: Some(width),
+                                }),
+                                ..overlay.clone()
+                            };
+                            let left = timeout.saturating_sub(started.elapsed());
+                            pdf = state
+                                .engines
+                                .pdf
+                                .stamp(&Document::new("preview.pdf", pdf), &row, left)
+                                .await?
+                                .bytes;
+                        }
+                        pdf
+                    }
+                }
             }
         };
         let left = timeout.saturating_sub(started.elapsed());
-        let drawn = crate::preview::draw(bin.as_deref(), pdf, page, size, !marked, left).await?;
+        let drawn =
+            crate::preview::draw(bin.as_deref(), pdf, page, size, max_dpi, !marked, left).await?;
         Ok((
             [
                 (header::CONTENT_TYPE, "image/png".to_string()),
