@@ -60,6 +60,8 @@ const fixtures = mkdtempSync(join(tmpdir(), 'rusticdoc-fixtures-'));
 cpSync(join(root, 'samples/fixtures'), fixtures, { recursive: true });
 cpSync(join(root, 'public/samples/invoice-template.docx'), join(fixtures, 'invoice.docx'));
 cpSync(join(root, 'samples/invoice.json'), join(fixtures, 'invoice.json'));
+cpSync(join(root, 'public/samples/e-invoice.xml'), join(fixtures, 'e-invoice.xml'));
+cpSync(join(root, 'public/samples/e-invoice.json'), join(fixtures, 'e-invoice.json'));
 const container = process.env.CONTAINER ?? NAME;
 const fontPath = docker('exec', container, 'sh', '-c', 'find / -name "Caladea-Regular.ttf" 2>/dev/null | head -1').trim();
 docker('cp', `${container}:${fontPath}`, join(fixtures, 'font.ttf'));

@@ -33,6 +33,7 @@ const SPECIAL_FIELDS: &[&str] = &[
     "facturx",
     "facturX",
     "facturxXml",
+    "facturxTemplate",
     "fonts",
     "assets",
     "assetLibrary",

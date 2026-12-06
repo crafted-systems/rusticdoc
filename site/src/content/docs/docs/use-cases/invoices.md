@@ -125,21 +125,16 @@ In a real batch, put everything that changes per invoice in each element, like t
 
 ## PDF/A and Factur-X
 
-For archiving, `steps=pdfa` converts straight to PDF/A. For an electronic invoice, the `factur-x` step embeds the invoice XML you send as `facturxXml`:
+For archiving, `steps=pdfa` converts straight to PDF/A:
 
 ```bash test
-cat > factur-x.xml <<'EOF'
-<rsm:CrossIndustryInvoice
-  xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"/>
-EOF
 curl -F template=@invoice.docx -F "data=<invoice.json" \
-  -F steps=pdfa,factur-x -F pdfa=PDF/A-3b -F facturxXml=@factur-x.xml \
-  http://localhost:9027/v1/render -o e-invoice.pdf
-grep -aq pdfaid e-invoice.pdf
-grep -aq factur-x.xml e-invoice.pdf
+  -F steps=pdfa -F pdfa=PDF/A-2b \
+  http://localhost:9027/v1/render -o archive.pdf
+grep -aq pdfaid archive.pdf
 ```
 
-The service doesn't check the XML against a Factur-X schema, so you generate and validate it yourself. `facturxConformanceLevel` sets the profile, and `EN16931` is the default.
+For an e-invoice, the `factur-x` step embeds EN 16931 invoice XML in a PDF/A-3, which makes a Factur-X or ZUGFeRD invoice. [Make e-invoices](/docs/use-cases/e-invoices/) fills the XML from the same JSON and covers the profiles, XRechnung among them.
 
 ## Other variations
 

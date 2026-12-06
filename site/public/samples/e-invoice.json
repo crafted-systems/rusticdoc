@@ -1,0 +1,33 @@
+{
+  "number": "INV-2041",
+  "issued": "2026-11-06",
+  "delivered": "2026-11-05",
+  "due": "2026-12-06",
+  "currency": "EUR",
+  "vat_rate": 21,
+  "seller": {
+    "name": "Northwind Coffee B.V.",
+    "street": "12 Example Road",
+    "postcode": "1011 AB",
+    "city": "Amsterdam",
+    "country": "NL",
+    "vat_id": "NL000099998B57",
+    "iban": "NL91ABNA0417164300",
+    "address": "12 Example Road, 1011 AB Amsterdam"
+  },
+  "customer": {
+    "name": "Harbour Café",
+    "street": "48 Sample Avenue",
+    "postcode": "3011 CD",
+    "city": "Rotterdam",
+    "country": "NL",
+    "address": "48 Sample Avenue, 3011 CD Rotterdam"
+  },
+  "items": [
+    { "name": "Single-origin beans, 1 kg", "qty": 12, "price": 24.0 },
+    { "name": "Paper filters, box of 100", "qty": 6, "price": 9.5 },
+    { "name": "Delivery", "qty": 1, "price": 18.0 }
+  ],
+  "total": 439.23,
+  "payment_url": "https://pay.example.com/INV-2041"
+}

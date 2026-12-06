@@ -71,7 +71,8 @@ pub struct RenderForm {
     /// `flatten`, `optimize`, `bookmarks`, `metadata`, `embed`, `factur-x`,
     /// `encrypt`, `sign`. Each reads the fields described as its own. `sign`
     /// signs cryptographically with the service's key; it must be last and
-    /// cannot be combined with `encrypt`.
+    /// cannot be combined with `encrypt`. `factur-x` needs PDF/A-3b, so
+    /// `convert`, `pdfa`, `pdfua` and `encrypt` cannot follow it.
     #[schema(example = "convert,pdfa,encrypt")]
     pub steps: Option<String>,
     /// Output format for `convert`: `pdf`, `docx`, `xlsx`, `pptx`, `odt`,
@@ -186,11 +187,17 @@ pub struct RenderForm {
     /// `{"mimeType": "..."}`, sent as text.
     #[schema(rename = "embedsMetadata", value_type = Option<Object>)]
     pub embeds_metadata: Option<serde_json::Value>,
-    /// For `factur-x`: the invoice XML to embed.
+    /// For `factur-x`: the invoice XML to embed, in CII syntax. A `convert`
+    /// to PDF before `factur-x` exports PDF/A-3b, which the invoice needs.
     #[schema(rename = "facturxXml", value_type = String, format = Binary, required = false)]
     pub facturx_xml: Option<String>,
-    /// For `factur-x`: `MINIMUM`, `BASIC_WL`, `BASIC`, `EN16931` (default) or
-    /// `EXTENDED`.
+    /// For `factur-x`, in place of `facturxXml`: the invoice XML as a `.xml`
+    /// template, filled with the same `data` as the document, so one request
+    /// makes both.
+    #[schema(rename = "facturxTemplate", value_type = String, format = Binary, required = false)]
+    pub facturx_template: Option<String>,
+    /// For `factur-x`: `MINIMUM`, `BASIC_WL`, `BASIC`, `EN16931` (default),
+    /// `EXTENDED` or `XRECHNUNG`.
     #[schema(rename = "facturxConformanceLevel")]
     pub facturx_conformance_level: Option<String>,
     /// With a PDF template and data, `true` fixes the filled values into the
@@ -437,6 +444,7 @@ pub async fn render(
     options.pdfa = None;
     options.pdfua = false;
     req.convert_options = options;
+    fill_facturx_template(&mut form, &state, &req).await?;
     req.steps = named_steps(&mut form)?;
     sign_appearance(&mut form, &mut req.steps)?;
     // Here, so a webhook request hears about a bad step list at once.
@@ -591,6 +599,61 @@ fn named_steps(form: &mut Form) -> ApiResult<Vec<Step>> {
         }
     }
     Ok(steps)
+}
+
+/// `facturxTemplate`: the invoice XML as a template. It is filled with the
+/// request's data and stands in for `facturxXml`, so the `factur-x` step
+/// embeds what the same data made of it.
+async fn fill_facturx_template(
+    form: &mut Form,
+    state: &AppState,
+    req: &RenderRequest,
+) -> ApiResult<()> {
+    let mut sent = form.take_field("facturxTemplate");
+    let Some(template) = sent.pop() else {
+        return Ok(());
+    };
+    if !sent.is_empty() {
+        return Err(ApiError::bad_request("send at most one 'facturxTemplate'"));
+    }
+    if form
+        .by_field
+        .get("facturxXml")
+        .is_some_and(|x| !x.is_empty())
+    {
+        return Err(ApiError::bad_request(
+            "send 'facturxXml' or 'facturxTemplate', not both",
+        ));
+    }
+    if template.extension() != "xml" {
+        return Err(ApiError::bad_request(format!(
+            "'facturxTemplate' is an XML template, and '{}' is not a .xml file",
+            template.name
+        )));
+    }
+    let xml = state
+        .pipeline
+        .renderer()
+        .render(
+            &template,
+            &req.data,
+            &req.ctx,
+            state.config.max_render_bytes,
+            state.config.api_timeout,
+            &req.render_options,
+        )
+        .await
+        .map_err(|e| match e {
+            rusticdoc_core::Error::Template(m) => {
+                rusticdoc_core::Error::Template(format!("facturxTemplate: {m}"))
+            }
+            other => other,
+        })?;
+    form.by_field
+        .entry("facturxXml".to_string())
+        .or_default()
+        .push(xml);
+    Ok(())
 }
 
 /// The `sign` step's appearance, from the fields `/v1/pdf/sign` reads: an

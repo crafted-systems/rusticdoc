@@ -2,7 +2,7 @@
 title: Excel reports from JSON
 description: Fill an Excel or ODS report template from JSON, with a row per record, SUM totals that grow with the rows, one sheet per group, and a PDF of the result.
 sidebar:
-  order: 3
+  order: 4
 ---
 
 A report usually has a fixed header, a row per record and totals underneath. Build that sheet in Excel or LibreOffice Calc with its formats, widths and formulas, type tags in the cells, and send the records as JSON. The layout and the formulas stay in the workbook, not in your code.

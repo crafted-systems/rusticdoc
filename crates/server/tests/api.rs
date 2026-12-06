@@ -3680,3 +3680,170 @@ async fn an_annotation_cannot_cover_a_previews_mark() {
     assert_ne!(covered_and_marked, covered, "the mark is over the field");
     assert_ne!(covered_and_marked, marked, "the field is still drawn");
 }
+
+#[tokio::test]
+async fn factur_x_needs_pdfa_3_and_offers_xrechnung() {
+    use rusticdoc_core::pdfops::fixtures;
+    let router = app(AppState::new(config()));
+    let xml = b"<rsm:CrossIndustryInvoice/>".to_vec();
+    let pdfa3 = String::from_utf8_lossy(&fixtures::pdfa_like())
+        .replace("<pdfaid:part>2", "<pdfaid:part>3")
+        .into_bytes();
+
+    // A PDF that isn't PDF/A-3 would come out as an invoice no validator
+    // accepts, so it is refused.
+    let res = router
+        .clone()
+        .oneshot(post_binary(
+            "/v1/pdf/factur-x",
+            &[
+                ("files", Some("in.pdf"), fixtures::pages(1)),
+                ("files", Some("invoice.xml"), xml.clone()),
+            ],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert!(text(res).await.contains("needs a PDF/A-3 document"));
+
+    let res = router
+        .clone()
+        .oneshot(post_binary(
+            "/v1/pdf/factur-x",
+            &[
+                ("files", Some("invoice.xml"), xml.clone()),
+                ("files", Some("in.pdf"), pdfa3),
+                ("profile", None, b"XRECHNUNG".to_vec()),
+            ],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK, "{}", text(res).await);
+    let out = String::from_utf8_lossy(&bytes_of(res).await).into_owned();
+    assert!(out.contains("xrechnung.xml"));
+    assert!(!out.contains("factur-x.xml"));
+
+    // Steps that can't give a valid invoice are refused before any work.
+    for (steps, pdfa, expected) in [
+        ("pdfa,factur-x", "PDF/A-2b", "asks for PDF/A-2b"),
+        (
+            "factur-x,pdfa",
+            "PDF/A-3b",
+            "'pdfa' cannot follow 'factur-x'",
+        ),
+    ] {
+        let res = router
+            .clone()
+            .oneshot(post_binary(
+                "/v1/render",
+                &[
+                    ("template", Some("in.pdf"), fixtures::pages(1)),
+                    ("steps", None, steps.as_bytes().to_vec()),
+                    ("pdfa", None, pdfa.as_bytes().to_vec()),
+                    ("facturxXml", Some("invoice.xml"), xml.clone()),
+                ],
+            ))
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST, "{steps}");
+        let body = text(res).await;
+        assert!(body.contains(expected), "{steps}: {body}");
+    }
+}
+
+/// The text of the file a PDF embeds under `name`.
+fn embedded_file(pdf: &[u8], name: &str) -> Option<String> {
+    let doc = lopdf::Document::load_mem(pdf).ok()?;
+    doc.objects.values().find_map(|object| {
+        let spec = object.as_dict().ok()?;
+        let file = spec.get(b"UF").or_else(|_| spec.get(b"F")).ok()?;
+        if file.as_str().ok()? != name.as_bytes() {
+            return None;
+        }
+        let id = spec
+            .get(b"EF")
+            .ok()?
+            .as_dict()
+            .ok()?
+            .get(b"F")
+            .ok()?
+            .as_reference()
+            .ok()?;
+        let stream = doc.get_object(id).ok()?.as_stream().ok()?;
+        let bytes = stream
+            .decompressed_content()
+            .unwrap_or_else(|_| stream.content.clone());
+        String::from_utf8(bytes).ok()
+    })
+}
+
+#[tokio::test]
+async fn facturx_template_is_filled_with_the_request_data() {
+    use rusticdoc_core::pdfops::fixtures;
+    let router = app(AppState::new(config()));
+    let pdfa3 = String::from_utf8_lossy(&fixtures::pdfa_like())
+        .replace("<pdfaid:part>2", "<pdfaid:part>3")
+        .into_bytes();
+    let template = b"<rsm:CrossIndustryInvoice><n>{{ number }}</n><s>{{ seller }}</s></rsm:CrossIndustryInvoice>".to_vec();
+    let send = |fields: Vec<(&'static str, Option<&'static str>, Vec<u8>)>| {
+        let mut all = vec![
+            ("template", Some("in.pdf"), pdfa3.clone()),
+            ("steps", None, b"factur-x".to_vec()),
+        ];
+        all.extend(fields);
+        router.clone().oneshot(post_binary("/v1/render", &all))
+    };
+
+    // One request: the XML template is filled with the document's data,
+    // escaped for XML, and embedded.
+    let res = send(vec![
+        (
+            "data",
+            None,
+            br#"{"number": "INV-7", "seller": "Smith & Sons"}"#.to_vec(),
+        ),
+        ("facturxTemplate", Some("invoice.xml"), template.clone()),
+    ])
+    .await
+    .unwrap();
+    assert_eq!(res.status(), StatusCode::OK, "{}", text(res).await);
+    let out = bytes_of(res).await;
+    let embedded = embedded_file(&out, "factur-x.xml").expect("factur-x.xml is embedded");
+    assert!(embedded.contains("<n>INV-7</n>"), "{embedded}");
+    assert!(embedded.contains("Smith &amp; Sons"), "{embedded}");
+
+    let res = send(vec![
+        ("facturxTemplate", Some("invoice.xml"), template.clone()),
+        (
+            "facturxXml",
+            Some("ready.xml"),
+            b"<rsm:CrossIndustryInvoice/>".to_vec(),
+        ),
+    ])
+    .await
+    .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert!(text(res).await.contains("not both"));
+
+    let res = send(vec![(
+        "facturxTemplate",
+        Some("invoice.txt"),
+        template.clone(),
+    )])
+    .await
+    .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert!(text(res).await.contains("not a .xml file"));
+
+    let res = send(vec![(
+        "facturxTemplate",
+        Some("invoice.xml"),
+        b"<i>{{ broken </i>".to_vec(),
+    )])
+    .await
+    .unwrap();
+    let status = res.status();
+    let body = text(res).await;
+    assert!(status.is_client_error(), "{status}: {body}");
+    assert!(body.contains("facturxTemplate"), "{body}");
+}

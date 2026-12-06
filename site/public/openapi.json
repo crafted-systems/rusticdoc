@@ -1372,7 +1372,7 @@
           "pdf"
         ],
         "summary": "Embed Factur-X XML",
-        "description": "Embeds Factur-X invoice XML and marks the PDF for it.",
+        "description": "Embeds Factur-X invoice XML in a PDF/A-3 and marks the PDF for it, which\nmakes a Factur-X or ZUGFeRD invoice. `XRECHNUNG` embeds `xrechnung.xml`.",
         "operationId": "facturx",
         "requestBody": {
           "content": {
@@ -3460,7 +3460,7 @@
       },
       "ConvertForm": {
         "type": "object",
-        "description": "The multipart form `/v1/convert` and `/v1/pdf/convert` accept.\nLibreOffice options (`nativePageRanges`,\n`exportFormFields`, `singlePageSheets`, `password`, ...) and\npost-processing fields (`merge`, `splitMode`, `watermarkSource`,\n`stampSource`, `rotateAngle`, `flatten`, `metadata`, `bookmarks`,\n`embeds`, `facturxXml`, `userPassword`, ...) are accepted as well.",
+        "description": "The multipart form `/v1/convert` and `/v1/pdf/convert` accept.\nLibreOffice options (`nativePageRanges`,\n`exportFormFields`, `singlePageSheets`, `password`, ...) and\npost-processing fields (`merge`, `splitMode`, `watermarkSource`,\n`stampSource`, `rotateAngle`, `flatten`, `metadata`, `bookmarks`,\n`embeds`, `facturxXml`, `userPassword`, ...) are accepted as well.\nWith `facturxXml`, the PDF is exported as PDF/A-3b.",
         "required": [
           "files"
         ],
@@ -3831,7 +3831,7 @@
               "type": "string",
               "format": "binary"
             },
-            "description": "The PDF/A-3 invoice, then the Factur-X XML."
+            "description": "The PDF/A-3 invoice and the invoice XML, in CII syntax, in either\norder. A PDF that isn't PDF/A-3 is refused."
           },
           "outputFilename": {
             "type": [
@@ -3841,7 +3841,7 @@
           },
           "profile": {
             "type": "string",
-            "description": "`MINIMUM`, `BASIC_WL`, `BASIC`, `EN16931` or `EXTENDED`.",
+            "description": "`MINIMUM`, `BASIC_WL`, `BASIC`, `EN16931` (default), `EXTENDED` or\n`XRECHNUNG`.",
             "example": "EN16931"
           }
         }
@@ -4566,12 +4566,17 @@
               "string",
               "null"
             ],
-            "description": "For `factur-x`: `MINIMUM`, `BASIC_WL`, `BASIC`, `EN16931` (default) or\n`EXTENDED`."
+            "description": "For `factur-x`: `MINIMUM`, `BASIC_WL`, `BASIC`, `EN16931` (default),\n`EXTENDED` or `XRECHNUNG`."
+          },
+          "facturxTemplate": {
+            "type": "string",
+            "format": "binary",
+            "description": "For `factur-x`, in place of `facturxXml`: the invoice XML as a `.xml`\ntemplate, filled with the same `data` as the document, so one request\nmakes both."
           },
           "facturxXml": {
             "type": "string",
             "format": "binary",
-            "description": "For `factur-x`: the invoice XML to embed."
+            "description": "For `factur-x`: the invoice XML to embed, in CII syntax. A `convert`\nto PDF before `factur-x` exports PDF/A-3b, which the invoice needs."
           },
           "files": {
             "type": "array",
@@ -4792,7 +4797,7 @@
               "string",
               "null"
             ],
-            "description": "Comma-separated steps, run in the order given: `convert`, `pdfa`,\n`pdfua`, `merge`, `split`, `watermark`, `stamp`, `underlay`, `rotate`,\n`flatten`, `optimize`, `bookmarks`, `metadata`, `embed`, `factur-x`,\n`encrypt`, `sign`. Each reads the fields described as its own. `sign`\nsigns cryptographically with the service's key; it must be last and\ncannot be combined with `encrypt`.",
+            "description": "Comma-separated steps, run in the order given: `convert`, `pdfa`,\n`pdfua`, `merge`, `split`, `watermark`, `stamp`, `underlay`, `rotate`,\n`flatten`, `optimize`, `bookmarks`, `metadata`, `embed`, `factur-x`,\n`encrypt`, `sign`. Each reads the fields described as its own. `sign`\nsigns cryptographically with the service's key; it must be last and\ncannot be combined with `encrypt`. `factur-x` needs PDF/A-3b, so\n`convert`, `pdfa`, `pdfua` and `encrypt` cannot follow it.",
             "example": "convert,pdfa,encrypt"
           },
           "stripAnnotations": {

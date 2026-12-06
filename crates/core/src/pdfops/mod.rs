@@ -269,7 +269,10 @@ pub struct Attachment {
     pub mime: String,
 }
 
-/// Factur-X profiles, from the least to the most detailed.
+/// Factur-X profiles, from the least to the most detailed, then XRECHNUNG:
+/// an EN 16931 invoice that also follows the XRechnung rules, embedded as
+/// `xrechnung.xml`. MINIMUM and BASIC WL carry no invoice lines, so they are
+/// not full EN 16931 invoices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum FacturxProfile {
@@ -278,6 +281,7 @@ pub enum FacturxProfile {
     Basic,
     En16931,
     Extended,
+    Xrechnung,
 }
 
 impl FacturxProfile {
@@ -289,6 +293,7 @@ impl FacturxProfile {
                 "BASIC" => FacturxProfile::Basic,
                 "EN16931" | "EN_16931" | "COMFORT" => FacturxProfile::En16931,
                 "EXTENDED" => FacturxProfile::Extended,
+                "XRECHNUNG" => FacturxProfile::Xrechnung,
                 other => {
                     return Err(Error::InvalidRequest(format!(
                         "unknown Factur-X profile '{other}'"
@@ -296,6 +301,35 @@ impl FacturxProfile {
                 }
             },
         )
+    }
+
+    /// The `fx:ConformanceLevel` value.
+    pub fn level(self) -> &'static str {
+        match self {
+            FacturxProfile::Minimum => "MINIMUM",
+            FacturxProfile::BasicWl => "BASIC WL",
+            FacturxProfile::Basic => "BASIC",
+            FacturxProfile::En16931 => "EN 16931",
+            FacturxProfile::Extended => "EXTENDED",
+            FacturxProfile::Xrechnung => "XRECHNUNG",
+        }
+    }
+
+    /// The name the embedded XML must have.
+    pub fn file_name(self) -> &'static str {
+        match self {
+            FacturxProfile::Xrechnung => "xrechnung.xml",
+            _ => "factur-x.xml",
+        }
+    }
+
+    /// The `/AFRelationship` of the embedded XML: `Data` for the profiles
+    /// that are not a full invoice, `Alternative` for the others.
+    pub fn relationship(self) -> &'static str {
+        match self {
+            FacturxProfile::Minimum | FacturxProfile::BasicWl => "Data",
+            _ => "Alternative",
+        }
     }
 }
 

@@ -15,7 +15,7 @@ Routes that return a PDF also take `outputFilename`, without an extension. Witho
 
 ### `POST /v1/pdf/merge`
 
-Joins PDFs in the order you send them.
+Joins PDFs in the order you send them. When every PDF declares the same PDF/A level, the result keeps it.
 
 | Field | Required | Meaning |
 |---|---|---|
@@ -282,19 +282,21 @@ grep -aq pdfaid archive.pdf
 
 ### `POST /v1/pdf/factur-x`
 
-Embeds Factur-X invoice XML and marks the PDF for it. The XML isn't checked against a Factur-X schema.
+Embeds invoice XML in a PDF/A-3 and marks the PDF for it, which makes a Factur-X or ZUGFeRD invoice. A PDF that isn't PDF/A-3 gets a `400`: make one with `/v1/pdf/convert` and `pdfa=PDF/A-3b`. The XML isn't checked against the EN 16931 rules. See [make e-invoices](/docs/use-cases/e-invoices/).
 
 | Field | Required | Meaning |
 |---|---|---|
 | `files` | Yes | Exactly one `.pdf` and one `.xml`, in either order |
-| `profile` | No | `MINIMUM`, `BASIC_WL`, `BASIC`, `EN16931` (default) or `EXTENDED` |
+| `profile` | No | `MINIMUM`, `BASIC_WL`, `BASIC`, `EN16931` (default), `EXTENDED` or `XRECHNUNG`. `XRECHNUNG` embeds the XML as `xrechnung.xml`, the others as `factur-x.xml` |
 
 ```bash test
 cat > factur-x.xml <<'EOF'
 <rsm:CrossIndustryInvoice
   xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"/>
 EOF
-curl -F files=@a.pdf -F files=@factur-x.xml -F profile=EN16931 \
+curl -F files=@a.pdf -F pdfa=PDF/A-3b \
+  http://localhost:9027/v1/pdf/convert -o a3.pdf
+curl -F files=@a3.pdf -F files=@factur-x.xml -F profile=EN16931 \
   http://localhost:9027/v1/pdf/factur-x -o invoice.pdf
 grep -aq factur-x.xml invoice.pdf
 ```

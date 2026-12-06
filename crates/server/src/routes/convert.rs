@@ -3,6 +3,7 @@ use axum::extract::{Multipart, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
 use rusticdoc_core::convert::{self, ConvertOptions};
+use rusticdoc_core::job::PdfaLevel;
 use rusticdoc_core::{Document, Format, Output, RenderRequest, Step};
 use utoipa::ToSchema;
 
@@ -21,6 +22,7 @@ use crate::webhook::{self, Hook};
 /// post-processing fields (`merge`, `splitMode`, `watermarkSource`,
 /// `stampSource`, `rotateAngle`, `flatten`, `metadata`, `bookmarks`,
 /// `embeds`, `facturxXml`, `userPassword`, ...) are accepted as well.
+/// With `facturxXml`, the PDF is exported as PDF/A-3b.
 #[derive(ToSchema)]
 #[allow(dead_code)]
 pub struct ConvertForm {
@@ -150,11 +152,16 @@ pub async fn convert(
             req.steps = vec![Step::Convert { to }];
             if merge && files.len() > 1 {
                 // The other inputs are converted first, then merged in order.
+                // An invoice is PDF/A-3b throughout, as the first input is.
+                let mut extra_options = options.clone();
+                if post.iter().any(|s| matches!(s, Step::Facturx { .. })) {
+                    extra_options.pdfa.get_or_insert(PdfaLevel::A3b);
+                }
                 let mut extra = Vec::new();
                 for doc in &files[1..] {
                     let mut r = RenderRequest::new(doc.clone());
                     r.templating = false;
-                    r.convert_options = options.clone();
+                    r.convert_options = extra_options.clone();
                     r.steps = vec![Step::Convert { to: Format::Pdf }];
                     let out = tokio::time::timeout(st.config.api_timeout, st.pipeline.run(r))
                         .await

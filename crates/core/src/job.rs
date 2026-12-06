@@ -187,6 +187,16 @@ impl PdfaLevel {
         })
     }
 
+    /// The level as the API names it, such as `PDF/A-3b`.
+    pub fn name(self) -> &'static str {
+        match self {
+            PdfaLevel::A1b => "PDF/A-1b",
+            PdfaLevel::A2b => "PDF/A-2b",
+            PdfaLevel::A3b => "PDF/A-3b",
+            PdfaLevel::A4 => "PDF/A-4",
+        }
+    }
+
     /// LibreOffice's `SelectPdfVersion` value.
     pub fn libreoffice_version(self) -> u32 {
         match self {

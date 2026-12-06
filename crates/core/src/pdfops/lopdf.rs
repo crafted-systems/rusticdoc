@@ -489,10 +489,22 @@ pub(super) fn merge(docs: &[Document], deadline: Deadline) -> Result<Document> {
     let mut bookmarks: Vec<Bookmark> = Vec::new();
     let mut fields: Vec<Object> = Vec::new();
     let mut acroform: Option<Dictionary> = None;
+    // The PDF/A level every input declares, and the first input's metadata,
+    // output intents and file identifier, which the merged file keeps when
+    // they all agree.
+    let mut pdfa: Option<Option<(String, String)>> = None;
+    let mut identity: Vec<(&[u8], Object)> = Vec::new();
+    let mut file_id: Option<Object> = None;
     let mut next_id = 1;
     for doc in docs {
         deadline.check()?;
         let mut pdf = load(doc)?;
+        let level = pdfa_level(&pdf);
+        pdfa = Some(match pdfa {
+            None => level,
+            Some(seen) if seen == level => seen,
+            Some(_) => None,
+        });
         let offset = page_ids.len() as u32;
         let mut outline = read_outline(&pdf, deadline)?;
         shift_pages(&mut outline, offset);
@@ -514,6 +526,17 @@ pub(super) fn merge(docs: &[Document], deadline: Deadline) -> Result<Document> {
         }
         pdf.renumber_objects_with(next_id);
         next_id = pdf.max_id + 1;
+        if file_id.is_none() {
+            file_id = pdf.trailer.get(b"ID").ok().cloned();
+        }
+        if identity.is_empty() {
+            let catalog = pdf.catalog()?;
+            for key in [&b"Metadata"[..], b"OutputIntents"] {
+                if let Ok(value) = catalog.get(key) {
+                    identity.push((key, value.clone()));
+                }
+            }
+        }
         if let Ok(form) = pdf.catalog()?.get(b"AcroForm")
             && let Ok((_, Object::Dictionary(form))) = pdf.dereference(form)
         {
@@ -561,12 +584,31 @@ pub(super) fn merge(docs: &[Document], deadline: Deadline) -> Result<Document> {
         form.set("Fields", fields);
         catalog.set("AcroForm", form);
     }
+    // Merged PDF/A files are still that PDF/A level: the pages keep their
+    // fonts and colour spaces, and the catalog keeps what declares the level.
+    let keeps_pdfa = pdfa.flatten().is_some();
+    if keeps_pdfa {
+        for (key, value) in identity {
+            catalog.set(key.to_vec(), value);
+        }
+    }
     let catalog_id = out.add_object(catalog);
     out.trailer.set("Root", catalog_id);
+    if let Some(id) = file_id.filter(|_| keeps_pdfa) {
+        out.trailer.set("ID", id);
+    }
     write_outline(&mut out, &bookmarks, deadline)?;
     out.prune_objects();
     out.renumber_objects();
     save(out, docs[0].with_extension("pdf"))
+}
+
+/// The PDF/A part and conformance a PDF's XMP declares, such as `("3", "B")`.
+fn pdfa_level(pdf: &Pdf) -> Option<(String, String)> {
+    let packet = xmp_packet(pdf)?;
+    let part = xmp::get(&packet, "pdfaid:part")?;
+    let conformance = xmp::get(&packet, "pdfaid:conformance").unwrap_or_default();
+    Some((part, conformance.to_ascii_uppercase()))
 }
 
 fn shift_pages(bookmarks: &mut [Bookmark], offset: u32) {
@@ -1271,6 +1313,39 @@ pub(super) fn embed_file(
     Ok(())
 }
 
+/// Takes a file out of the `EmbeddedFiles` name tree and the catalog's `/AF`.
+/// A name that isn't there is no error.
+fn unembed_file(pdf: &mut Pdf, name: &str, deadline: Deadline) -> Result<()> {
+    let Some(tree) = embedded_files_tree(pdf) else {
+        return Ok(());
+    };
+    let mut entries = Vec::new();
+    name_tree_entries(pdf, &tree, &mut entries, deadline)?;
+    let before = entries.len();
+    entries.retain(|(k, _)| k != name.as_bytes());
+    if entries.len() == before {
+        return Ok(());
+    }
+    let flat: Vec<Object> = entries
+        .into_iter()
+        .flat_map(|(k, v)| [Object::String(k, StringFormat::Literal), v])
+        .collect();
+    catalog_dict_mut(pdf, b"Names")?.set("EmbeddedFiles", dictionary! { "Names" => flat });
+    if let Ok(Object::Array(list)) = pdf
+        .catalog()?
+        .get(b"AF")
+        .and_then(|a| pdf.dereference(a).map(|(_, o)| o))
+    {
+        let af: Vec<Object> = list
+            .clone()
+            .into_iter()
+            .filter(|o| !is_filespec_named(pdf, o, name))
+            .collect();
+        pdf.catalog_mut()?.set("AF", af);
+    }
+    Ok(())
+}
+
 fn is_filespec_named(pdf: &Pdf, spec: &Object, name: &str) -> bool {
     pdf.dereference(spec)
         .ok()
@@ -1405,39 +1480,50 @@ fn facturx_with(
     set_xmp_packet(pdf, packet)
 }
 
-/// Embeds `factur-x.xml` and writes the Factur-X XMP. The PDF/A identification
-/// is only touched when the input already declares PDF/A-3 (its conformance
-/// becomes `B`); a plain PDF gets the attachment and the `fx:` properties but
-/// no PDF/A claim, since true PDF/A-3 needs the input exported as PDF/A-3.
+/// Embeds the invoice XML under the name its profile mandates and writes the
+/// Factur-X XMP. The input must already be PDF/A-3: anything else would come
+/// out as a hybrid invoice no validator accepts, so it is refused.
 fn facturx(pdf: &mut Pdf, xml: Vec<u8>, profile: FacturxProfile, deadline: Deadline) -> Result<()> {
-    let (level, relationship) = match profile {
-        FacturxProfile::Minimum => ("MINIMUM", "Data"),
-        FacturxProfile::BasicWl => ("BASIC WL", "Data"),
-        FacturxProfile::Basic => ("BASIC", "Alternative"),
-        FacturxProfile::En16931 => ("EN 16931", "Alternative"),
-        FacturxProfile::Extended => ("EXTENDED", "Alternative"),
-    };
+    let packet = xmp_packet(pdf);
+    let part = packet.as_deref().and_then(|p| xmp::get(p, "pdfaid:part"));
+    if part.as_deref() != Some("3") {
+        let found = match part {
+            Some(part) => format!("PDF/A-{part}"),
+            None => "not PDF/A".to_string(),
+        };
+        return Err(Error::InvalidRequest(format!(
+            "Factur-X needs a PDF/A-3 document, and this one is {found}; export it as PDF/A-3b first"
+        )));
+    }
+    // A run with another profile replaces the invoice, whatever its name.
+    for other in ["factur-x.xml", "xrechnung.xml"] {
+        if other != profile.file_name() {
+            unembed_file(pdf, other, deadline)?;
+        }
+    }
     embed_file(
         pdf,
         &Attachment {
-            name: "factur-x.xml".into(),
+            name: profile.file_name().into(),
             bytes: xml,
             mime: "text/xml".into(),
         },
-        relationship,
+        profile.relationship(),
         deadline,
     )?;
-    let mut packet = xmp_packet(pdf).unwrap_or_else(xmp::empty_packet);
+    let mut packet = packet.unwrap_or_else(xmp::empty_packet);
     if !packet.contains(xmp::FACTURX_NS) {
         xmp::insert_description(&mut packet, xmp::FACTURX_SCHEMA);
     }
     xmp::set_text(&mut packet, "fx:DocumentType", Some("INVOICE"));
-    xmp::set_text(&mut packet, "fx:DocumentFileName", Some("factur-x.xml"));
+    xmp::set_text(
+        &mut packet,
+        "fx:DocumentFileName",
+        Some(profile.file_name()),
+    );
     xmp::set_text(&mut packet, "fx:Version", Some("1.0"));
-    xmp::set_text(&mut packet, "fx:ConformanceLevel", Some(level));
-    if xmp::get(&packet, "pdfaid:part").as_deref() == Some("3") {
-        xmp::set_text(&mut packet, "pdfaid:conformance", Some("B"));
-    }
+    xmp::set_text(&mut packet, "fx:ConformanceLevel", Some(profile.level()));
+    xmp::set_text(&mut packet, "pdfaid:conformance", Some("B"));
     set_xmp_packet(pdf, packet)
 }
 

@@ -19,7 +19,7 @@ and **pdfcpu** when their binaries are configured (`RUSTICDOC_QPDF_BIN`,
 | write_bookmarks  | yes                                                        | no                                                      | `bookmarks import --replace`                      |
 | embed            | yes: `EmbeddedFiles` tree, `/AFRelationship /Data`, `/AF`  | no                                                      | no                                                |
 | stamp, watermark | yes: text (Helvetica), PNG/JPEG, PDF pages                 | no                                                      | `stamp add`, `watermark add` (text, image, pdf)   |
-| facturx          | yes: `factur-x.xml`, `/AF`, `fx:` XMP, extension schema    | no                                                      | no                                                |
+| facturx          | yes: PDF/A-3 only, `/AF`, `fx:` XMP, extension schema      | no                                                      | no                                                |
 
 Because lopdf is first, the process engines only ever serve `optimize` and
 `encrypt` in the standard order; the rest of their implementations are
@@ -69,12 +69,13 @@ a binary exists on the machine.
   entries. A `null` value removes the key. Dates are accepted as PDF
   (`D:20240102030405Z`) or ISO 8601 and written in the form each place
   expects. A document without XMP gets none, so a plain PDF stays plain.
-- `facturx` embeds `factur-x.xml` (`/AFRelationship /Data` for MINIMUM and
-  BASIC WL, `/Alternative` otherwise), adds the Factur-X extension schema
-  and `fx:` properties, and sets `pdfaid:conformance B` only when the input
-  already declares `pdfaid:part 3`. A valid PDF/A-3 result needs an input
-  exported as PDF/A-3 (`steps=pdfa` with `PDF/A-3b`); the engine does not
-  embed fonts or add output intents.
+- `facturx` refuses an input whose XMP doesn't declare `pdfaid:part 3`: the
+  engine does not embed fonts or add output intents, so PDF/A-3 has to come
+  from the export (a `convert` before `factur-x` exports PDF/A-3b). It embeds
+  `factur-x.xml`, or `xrechnung.xml` for XRECHNUNG, removing the other name
+  if present (`/AFRelationship /Data` for MINIMUM and BASIC WL,
+  `/Alternative` otherwise), adds the Factur-X extension schema and `fx:`
+  properties, and sets `pdfaid:conformance B`.
 - The `xmp` sub-object of `read_metadata` lists the XMP properties found
   (`dc:title`, `dc:creator`, `pdf:Producer`, `xmp:CreateDate`, ...,
   `pdfaid:part`, `pdfaid:conformance`); Info values win for the top-level

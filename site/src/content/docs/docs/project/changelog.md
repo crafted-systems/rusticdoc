@@ -9,6 +9,19 @@ sidebar:
 
 rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. A new minor number, like 0.2.0, may change behaviour you rely on, and its entry here says what changed. A new patch number, like 0.1.1, fixes faults and may add features, without changing what works. Pin the exact version, and read the entry before you move to a new minor one.
 
+## Unreleased
+
+E-invoices are a step of the conversion. A `convert` to PDF that a `factur-x` step follows exports PDF/A-3b, and so does `/v1/convert` with `facturxXml`, so a Factur-X or ZUGFeRD invoice no longer needs `pdfa=PDF/A-3b` in the request. [Make e-invoices](/docs/use-cases/e-invoices/) is a new guide, with an EN 16931 invoice XML template filled from JSON.
+
+- `facturxTemplate` on `/v1/render` takes the invoice XML as a template and fills it with the same `data` as the document, so one request makes the PDF, the XML and the invoice that holds both.
+- The `XRECHNUNG` profile embeds the XML as `xrechnung.xml`, on the render and convert routes, `/v1/pdf/factur-x` and `rusticdoc pdf facturx`.
+- Requests that can't give a valid invoice get a `400` that says what to change. Before, they made a PDF that validators reject:
+  - `factur-x` on a PDF that isn't PDF/A-3. Convert it first with `/v1/pdf/convert` and `pdfa=PDF/A-3b`, or put `convert` before `factur-x`.
+  - A `pdfa` level other than `PDF/A-3b` with `factur-x`.
+  - `convert`, `pdfa`, `pdfua` or `encrypt` after `factur-x`, which includes `userPassword` with `facturxXml` on `/v1/convert`.
+- Embedding with another profile replaces the invoice already in the PDF, whichever of the two names it has.
+- Merging PDFs that all declare the same PDF/A level keeps that level. Before, the merged file lost its PDF/A metadata, so `merge=true` with `facturxXml` on `/v1/convert` couldn't make a valid invoice.
+
 ## 0.7.0
 
 Released on 5 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.7.0`, for amd64 and arm64.

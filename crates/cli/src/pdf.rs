@@ -195,11 +195,12 @@ pub enum PdfOp {
         #[arg(short, long)]
         output: PathBuf,
     },
-    /// Embed Factur-X invoice XML.
+    /// Embed Factur-X invoice XML in a PDF/A-3.
     Facturx {
         file: PathBuf,
         #[arg(long)]
         xml: PathBuf,
+        /// MINIMUM, BASIC_WL, BASIC, EN16931, EXTENDED or XRECHNUNG.
         #[arg(long, default_value = "EN16931")]
         profile: String,
         #[arg(short, long)]

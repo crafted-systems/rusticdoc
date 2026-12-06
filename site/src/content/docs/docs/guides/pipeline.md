@@ -76,6 +76,7 @@ A file in any other format gets `501 not_supported` if you send `data` with it, 
 | `underlay` | File | The PDF that the `underlay` step lays the document over |
 | `embeds` | Files | Attachments for the `embed` step |
 | `facturxXml` | File | The invoice XML for the `factur-x` step |
+| `facturxTemplate` | File | In place of `facturxXml`, the invoice XML as a `.xml` template, filled with the same `data` as the document |
 | `flatten` | Text | With a PDF template and data, fixes the filled values into the page |
 | `stripAnnotations` | Text | With a PDF template and data, `false` keeps the annotations that held tags. They're removed by default |
 | `downloadFrom` | Text, JSON array | Fetches files from URLs instead of uploading them, as `[{"url": "..."}]`. At most 10 entries. Private addresses are refused unless `RUSTICDOC_DOWNLOAD_FROM_ALLOW_PRIVATE=true` |
@@ -104,7 +105,7 @@ Steps run in the order `steps` lists them, each on the document or documents in 
 | `bookmarks` | `bookmarks`, a JSON array of `{"title", "page", "children"}` | Replaces the outline |
 | `metadata` | `metadata`, a JSON object like `{"Title": "Invoice"}` | Writes the metadata keys you send and keeps the others |
 | `embed` | `embeds`; `embedsMetadata`, a JSON object mapping a file name to `{"mimeType": "..."}` | Attaches files |
-| `factur-x` | `facturxXml`; `facturxConformanceLevel`, default `EN16931`: `MINIMUM`, `BASIC_WL`, `BASIC`, `EN16931`, `EXTENDED` | Embeds Factur-X invoice XML |
+| `factur-x` | `facturxXml` or `facturxTemplate`; `facturxConformanceLevel`, default `EN16931`: `MINIMUM`, `BASIC_WL`, `BASIC`, `EN16931`, `EXTENDED`, `XRECHNUNG` | Embeds invoice XML in a PDF/A-3. A `convert` to PDF before it exports PDF/A-3b. `convert`, `pdfa`, `pdfua` and `encrypt` can't follow it. See [make e-invoices](/docs/use-cases/e-invoices/) |
 | `encrypt` | `userPassword`, `ownerPassword`, at least one of them. A missing owner password takes the user password | Encrypts the PDF |
 | `sign` | `reason`, `location`, `contactInfo`, `signerName`, `level`, `certify`, `signingKey`, and for a visible signature `page`, `x`, `y`, `width` and an image under `signatureImage`, all optional | Signs the PDF cryptographically, the way `/v1/pdf/sign` does with `signature=certificate`. The signature is invisible, or shown as the image or a box of text at `x` and `y`. See [signing with a certificate](/docs/guides/pdf-operations/#with-a-certificate) |
 

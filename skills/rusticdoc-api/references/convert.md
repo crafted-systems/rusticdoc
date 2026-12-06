@@ -149,7 +149,7 @@ The text reflows to the new page, as it would if you changed the page setup in W
 | Optimize | `optimizeImages=true`, or any `imageQuality`. The value isn't used on this route |
 | Bookmarks, metadata | `bookmarks`, `metadata` as JSON |
 | Embed | `embeds` files, optionally `embedsMetadata` |
-| Factur-X | `facturxXml` file, optionally `facturxConformanceLevel` |
+| Factur-X | `facturxXml` file, optionally `facturxConformanceLevel`. The PDF is exported as PDF/A-3b, and encryption can't be added. See [make e-invoices](https://rusticdoc.com/docs/use-cases/e-invoices/) |
 | Encrypt | `userPassword` or `ownerPassword` |
 
 ```bash

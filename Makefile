@@ -3,7 +3,7 @@ PORT ?= 9027
 PYTHON ?= python3
 GENERATOR ?= openapitools/openapi-generator-cli:v7.12.0
 
-.PHONY: build test lint fmt run openapi agent-docs skills docker up down outbound isolation disk replicas sign-check golden barcodes office thirdparty load sdk sdk-typescript sdk-python sdk-go clean
+.PHONY: build test lint fmt run openapi agent-docs skills docker up down outbound isolation disk replicas sign-check golden barcodes einvoice office thirdparty load sdk sdk-typescript sdk-python sdk-go clean
 
 build:
 	cargo build --release -p rusticdoc
@@ -82,6 +82,11 @@ golden:
 # Every barcode symbology, decoded with ZXing and ZBar.
 barcodes:
 	PYTHON=$(PYTHON) test/barcodes/check.sh $(IMAGE)
+
+# E-invoices from the sample XML template, embedded on every route and
+# validated as PDF/A-3b with veraPDF.
+einvoice:
+	test/einvoice/check.sh $(IMAGE)
 
 # The Office-made templates, filled for opening in Word, Excel and PowerPoint.
 office:
