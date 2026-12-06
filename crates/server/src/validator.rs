@@ -151,24 +151,50 @@ pub fn rejected(what: &str, report: &str) -> ApiError {
 
 /// Refuses XML with a document type declaration before it leaves for the
 /// validator. Invoice syntaxes have none, and a declaration is how external
-/// entities would reach the validator's parser. XML in UTF-16 or UTF-32 is
-/// refused too, as those would hide one from this check; invoice syntaxes
-/// are UTF-8.
+/// entities would reach the validator's parser. The XML must be UTF-8, and
+/// say so if its declaration names an encoding: in any other encoding
+/// (UTF-16, EBCDIC and the like) a declaration would not show as the bytes
+/// this looks for, yet the validator would read it.
 fn refuse_doctype(xml: &[u8]) -> Result<(), ApiError> {
-    if xml.iter().take(4).any(|b| *b == 0)
-        || xml.starts_with(&[0xfe, 0xff])
-        || xml.starts_with(&[0xff, 0xfe])
-    {
-        return Err(ApiError::bad_request(
-            "the XML for the EN 16931 check must be UTF-8",
-        ));
+    let not_utf8 = || ApiError::bad_request("the XML for the EN 16931 check must be UTF-8");
+    let text = std::str::from_utf8(xml).map_err(|_| not_utf8())?;
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    if text.contains('\0') {
+        return Err(not_utf8());
     }
-    if xml.windows(9).any(|w| w == b"<!DOCTYPE") {
+    if let Some(encoding) = declared_encoding(text)
+        && !encoding.eq_ignore_ascii_case("utf-8")
+    {
+        return Err(not_utf8());
+    }
+    if text.contains("<!DOCTYPE") {
         return Err(ApiError::bad_request(
             "the XML for the EN 16931 check has a document type declaration; invoice XML has none, so remove it",
         ));
     }
     Ok(())
+}
+
+/// The encoding an XML declaration names, if there is a declaration and it
+/// names one. A declaration that can't be read is taken as naming one that
+/// isn't UTF-8.
+fn declared_encoding(text: &str) -> Option<&str> {
+    let declaration = text.strip_prefix("<?xml")?;
+    let Some(end) = declaration.find("?>") else {
+        return Some("");
+    };
+    let declaration = &declaration[..end];
+    let at = declaration.find("encoding")?;
+    let rest = declaration[at + "encoding".len()..].trim_start();
+    let Some(rest) = rest.strip_prefix('=') else {
+        return Some("");
+    };
+    let rest = rest.trim_start();
+    let Some(quote) = rest.chars().next().filter(|c| *c == '"' || *c == '\'') else {
+        return Some("");
+    };
+    let value = &rest[1..];
+    Some(value.find(quote).map_or("", |end| &value[..end]))
 }
 
 fn unreachable_validator(detail: &str) -> ApiError {

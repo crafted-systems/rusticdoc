@@ -297,7 +297,7 @@ A validator that checks invoice and order XML against EN 16931, run next to the 
 
 The URL is the operator's choice, so it may be a private address, such as a container beside the service. The service follows no redirects to it and uses no proxy. When a check cannot be made, the client gets a `502` with `validator_failed`; the details go to the service's log, with the query cut from the URL.
 
-XML sent for a check must be UTF-8 with no document type declaration, as invoice syntaxes are; anything else is a `400` and never reaches the validator.
+XML sent for a check must be UTF-8 with no document type declaration, as invoice syntaxes are; anything else is a `400` and never reaches the validator. A PDF sent for a check must be one. The XML inside a hybrid PDF is read by the validator alone, so a validator of your own must refuse external entities, as the sidecar does.
 
 ## Passed to engines and otherwise unused
 

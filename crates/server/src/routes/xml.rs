@@ -75,6 +75,10 @@ pub async fn validate(
             )));
         }
     };
+    if content_type == "application/pdf" {
+        // Sent as a PDF, the bytes skip the XML checks, so they must be one.
+        rusticdoc_core::pdfops::require_pdf(&doc)?;
+    }
     let verdict = validator.check(&doc.bytes, content_type).await?;
     Ok(Json(XmlVerdict {
         valid: verdict.valid,

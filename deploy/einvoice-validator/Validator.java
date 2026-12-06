@@ -52,6 +52,10 @@ public final class Validator {
             }
             String type = exchange.getRequestHeaders().getFirst("Content-Type");
             boolean pdf = type != null && type.toLowerCase().startsWith("application/pdf");
+            if (pdf && !startsWith(body, "%PDF".getBytes(StandardCharsets.US_ASCII))) {
+                reply(exchange, 400, "text/plain", "the document sent as a PDF is not one");
+                return;
+            }
             if (!pdf && contains(body, "<!DOCTYPE".getBytes(StandardCharsets.US_ASCII))) {
                 reply(exchange, 400, "text/plain", "invoice XML has no document type declaration; remove it");
                 return;
@@ -70,6 +74,14 @@ public final class Validator {
             }
             reply(exchange, valid ? 200 : 406, "application/xml", report);
         }
+    }
+
+    private static boolean startsWith(byte[] bytes, byte[] prefix) {
+        if (bytes.length < prefix.length) return false;
+        for (int i = 0; i < prefix.length; i++) {
+            if (bytes[i] != prefix[i]) return false;
+        }
+        return true;
     }
 
     private static boolean contains(byte[] haystack, byte[] needle) {

@@ -3983,10 +3983,37 @@ async fn invoice_xml_is_checked_by_the_validator_the_operator_names() {
     for xml in [
         &b"<!DOCTYPE i [<!ENTITY x SYSTEM \"file:///etc/passwd\">]><GOOD>&x;</GOOD>"[..],
         &b"\xff\xfe<\0G\0O\0O\0D\0/\0>\0"[..],
+        // "<?xml version="1.0" encoding="IBM037"?><!DOCTYPE" in EBCDIC.
+        &b"\x4c\x6f\xa7\x94\x93\x40\xa5\x85\x99\xa2\x89\x96\x95\x7e\x7f\xf1\x4b\xf0\x7f\x6f\x6e\x4c\x5a\xc4\xd6\xc3"[..],
+        &b"<?xml version=\"1.0\" encoding=\"UTF-7\"?><GOOD>+ADw-!DOCTYPE</GOOD>"[..],
+        &b"<?xml version='1.0' encoding='ISO-8859-1'?><GOOD/>"[..],
+        &b"<?xml version=\"1.0\" encoding=UTF-8?><GOOD/>"[..],
     ] {
         let res = router.clone().oneshot(validate(xml)).await.unwrap();
-        assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST, "{xml:?}");
     }
+    // UTF-8, said or not, goes through.
+    for xml in [
+        &b"<?xml version=\"1.0\" encoding=\"utf-8\"?><GOOD/>"[..],
+        &b"\xef\xbb\xbf<?xml version='1.0'?><GOOD/>"[..],
+    ] {
+        let res = router.clone().oneshot(validate(xml)).await.unwrap();
+        assert_eq!(res.status(), StatusCode::OK, "{xml:?}");
+    }
+    // XML named as a PDF is not sent as one.
+    let res = router
+        .clone()
+        .oneshot(post_binary(
+            "/v1/xml/validate",
+            &[(
+                "files",
+                Some("invoice.pdf"),
+                b"<!DOCTYPE i><GOOD/>".to_vec(),
+            )],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
 
     // Required by the operator, every embedded XML is checked.
     c.einvoice_validator_required = true;
