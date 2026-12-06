@@ -3596,6 +3596,213 @@ async fn a_preview_is_marked_when_the_request_asks() {
     }
 }
 
+/// `X-Preview-Mark-Opacity` says how strongly the mark is drawn. A faint one
+/// is still a mark, and a value that is no strength at all is refused.
+#[tokio::test]
+async fn a_preview_mark_is_as_faint_as_the_request_asks() {
+    let c = config();
+    if c.pdftoppm_bin.is_none() {
+        eprintln!("skipped: no pdftoppm here");
+        return;
+    }
+    let router = app(AppState::new(c));
+    let preview = |mark: bool, opacity: Option<&'static str>| {
+        let mut req = post_form(
+            "/v1/templates/preview",
+            &[
+                ("template", Some("page.html"), "<h1>Hello {{ name }}</h1>"),
+                ("data", None, r#"{"name":"Ada"}"#),
+                ("width", None, "300"),
+            ],
+        );
+        if mark {
+            req.headers_mut()
+                .insert("x-preview-mark", "TEST PREVIEW".parse().unwrap());
+        }
+        if let Some(opacity) = opacity {
+            req.headers_mut()
+                .insert("x-preview-mark-opacity", opacity.parse().unwrap());
+        }
+        router.clone().oneshot(req)
+    };
+    let picture = |mark: bool, opacity: Option<&'static str>| {
+        let asked = preview(mark, opacity);
+        async move {
+            let res = asked.await.unwrap();
+            assert_eq!(res.status(), StatusCode::OK, "{opacity:?}");
+            bytes_of(res).await
+        }
+    };
+    let plain = picture(false, None).await;
+    let usual = picture(true, None).await;
+    // Unsaid, it is what it was before the header.
+    assert_eq!(picture(true, Some("0.4")).await, usual);
+    // Fainter is another picture, and still not the unmarked page.
+    let faint = picture(true, Some("0.1")).await;
+    assert_ne!(faint, usual);
+    assert_ne!(faint, plain);
+    assert_ne!(picture(true, Some("1")).await, usual);
+    // The faintest there is still draws something.
+    assert_ne!(picture(true, Some("0.05")).await, plain);
+    // With no mark to draw there is nothing for it to change.
+    assert_eq!(picture(false, Some("0.1")).await, plain);
+
+    // Not a strength: refused, with a mark or without, never drawn at a guess.
+    for wrong in [
+        "", "0", "0.01", "1.5", "-0.2", "faint", "1e-1", "nan", "inf", "0.2,0.9",
+    ] {
+        for mark in [true, false] {
+            let res = preview(mark, Some(wrong)).await.unwrap();
+            assert_eq!(res.status(), StatusCode::BAD_REQUEST, "{wrong:?}");
+        }
+    }
+}
+
+/// A PNG's width and height, and its pixels as rows of bytes.
+fn png_rows(bytes: &[u8]) -> (u32, u32, Vec<Vec<u8>>) {
+    let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
+        .read_info()
+        .unwrap();
+    let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
+    let info = reader.next_frame(&mut pixels).unwrap();
+    let rows = pixels[..info.buffer_size()]
+        .chunks(info.line_size)
+        .map(<[u8]>::to_vec)
+        .collect();
+    (info.width, info.height, rows)
+}
+
+/// A template can make its page any height. One line across the middle
+/// would leave the top of a very tall one a whole page with no mark on it,
+/// so such a page has the mark in every stretch of its height.
+#[tokio::test]
+async fn a_tall_page_is_marked_all_the_way_down() {
+    let c = config();
+    if c.pdftoppm_bin.is_none() {
+        eprintln!("skipped: no pdftoppm here");
+        return;
+    }
+    let router = app(AppState::new(c));
+    let preview = |size: &'static str, mark: bool| {
+        let page: &'static str = Box::leak(
+            format!("<style>@page {{ size: {size}; margin: 10mm }}</style><p>Hello</p>")
+                .into_boxed_str(),
+        );
+        let mut req = post_form(
+            "/v1/templates/preview",
+            &[
+                ("template", Some("page.html"), page),
+                ("width", None, "300"),
+            ],
+        );
+        if mark {
+            req.headers_mut()
+                .insert("x-preview-mark", "TEST PREVIEW".parse().unwrap());
+        }
+        let router = router.clone();
+        async move {
+            let res = router.oneshot(req).await.unwrap();
+            assert_eq!(res.status(), StatusCode::OK, "{size}");
+            bytes_of(res).await
+        }
+    };
+    // The rows of the picture the mark changed, as shares of its height.
+    let marked_at = |size: &'static str| {
+        let (plain, marked) = (preview(size, false), preview(size, true));
+        async move {
+            let (_, height, plain) = png_rows(&plain.await);
+            let (_, _, marked) = png_rows(&marked.await);
+            assert_eq!(plain.len(), marked.len());
+            plain
+                .iter()
+                .zip(&marked)
+                .enumerate()
+                .filter(|(_, (a, b))| a != b)
+                .map(|(row, _)| row as f32 / height as f32)
+                .collect::<Vec<f32>>()
+        }
+    };
+
+    // An ordinary page: the one line across its middle, as before.
+    let a4 = marked_at("210mm 297mm").await;
+    assert!(!a4.is_empty());
+    assert!(a4.iter().all(|at| (0.25..0.75).contains(at)), "{a4:?}");
+
+    // 210 mm by 800 mm. No stretch as tall as an A4 page (0.37 of this one)
+    // is left bare: from the top, between any two marked rows, to the bottom.
+    let tall = marked_at("210mm 800mm").await;
+    let mut edges = vec![0.0];
+    edges.extend(&tall);
+    edges.push(1.0);
+    let widest = edges.windows(2).map(|w| w[1] - w[0]).fold(0.0, f32::max);
+    assert!(widest < 0.3, "a bare stretch of {widest} of the page");
+    for third in [0.0..0.34, 0.34..0.67, 0.67..1.0] {
+        assert!(tall.iter().any(|at| third.contains(at)), "{third:?}");
+    }
+}
+
+/// `X-Preview-Max-Dpi` is a ceiling on how sharp a preview is, whatever the
+/// form asks for. A request past it is drawn at the ceiling, not refused.
+#[tokio::test]
+async fn a_preview_is_no_sharper_than_the_request_allows() {
+    let c = config();
+    if c.pdftoppm_bin.is_none() {
+        eprintln!("skipped: no pdftoppm here");
+        return;
+    }
+    let router = app(AppState::new(c));
+    let preview =
+        |size: &'static str, asked: (&'static str, &'static str), max: Option<&'static str>| {
+            let page: &'static str = Box::leak(
+                format!("<style>@page {{ size: {size}; margin: 5mm }}</style><p>Hello</p>")
+                    .into_boxed_str(),
+            );
+            let mut req = post_form(
+                "/v1/templates/preview",
+                &[
+                    ("template", Some("page.html"), page),
+                    (asked.0, None, asked.1),
+                ],
+            );
+            if let Some(max) = max {
+                req.headers_mut()
+                    .insert("x-preview-max-dpi", max.parse().unwrap());
+            }
+            router.clone().oneshot(req)
+        };
+    let width =
+        |size: &'static str, asked: (&'static str, &'static str), max: Option<&'static str>| {
+            let sent = preview(size, asked, max);
+            async move {
+                let res = sent.await.unwrap();
+                assert_eq!(res.status(), StatusCode::OK, "{size} {asked:?} {max:?}");
+                png_rows(&bytes_of(res).await).0
+            }
+        };
+    // A receipt 80 mm wide at 800 pixels would be 254 dpi. At 120 it is 378.
+    assert_eq!(width("80mm 200mm", ("width", "800"), None).await, 800);
+    assert_eq!(
+        width("80mm 200mm", ("width", "800"), Some("120")).await,
+        378
+    );
+    // A4 at 800 pixels is 97 dpi, under the ceiling: as asked.
+    assert_eq!(
+        width("210mm 297mm", ("width", "800"), Some("120")).await,
+        800
+    );
+    // A resolution past the ceiling is the ceiling: A4 at 120 dpi is 992 wide.
+    assert_eq!(width("210mm 297mm", ("dpi", "300"), Some("120")).await, 992);
+    assert_eq!(width("210mm 297mm", ("dpi", "96"), Some("120")).await, 793);
+
+    // Not a resolution: refused, never drawn without a ceiling.
+    for wrong in ["", "0", "17", "301", "96.5", "1e2", "high", "96,300"] {
+        let res = preview("210mm 297mm", ("width", "300"), Some(wrong))
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST, "{wrong:?}");
+    }
+}
+
 /// A one-page PDF with an annotation of `subtype` whose appearance paints the
 /// whole page black, above the page's own content.
 fn covered_pdf(subtype: &str) -> Vec<u8> {

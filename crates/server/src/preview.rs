@@ -67,6 +67,71 @@ impl Size {
             Size::Dpi(d) => (width / 72.0 * d as f32, height / 72.0 * d as f32),
         }
     }
+
+    /// As [`Size::pixels`], at no more than `max_dpi` when one is given: a
+    /// width that would draw a small page sharper than that is drawn at
+    /// `max_dpi` instead, as large as the page is.
+    fn pixels_within(self, width: f32, height: f32, max_dpi: Option<u32>) -> (f32, f32) {
+        let (w, h) = self.pixels(width, height);
+        match max_dpi {
+            Some(max) if w * 72.0 / width.max(1.0) > max as f32 => {
+                Size::Dpi(max).pixels(width, height)
+            }
+            _ => (w, h),
+        }
+    }
+}
+
+/// A ceiling on a preview's resolution, from the text of a header: a whole
+/// number in the range `dpi` itself may have.
+pub fn parse_max_dpi(text: &str) -> Option<u32> {
+    let text = text.trim();
+    let plain = !text.is_empty() && text.len() <= 3 && text.bytes().all(|b| b.is_ascii_digit());
+    text.parse::<u32>()
+        .ok()
+        .filter(|n| plain && (MIN_DPI..=MAX_DPI).contains(n))
+}
+
+/// Where a mark's rows go on a page `width` by `height` points: the distance
+/// of each row's middle from the bottom of the page. A page of an ordinary
+/// shape has one, in its middle. A page much taller than it is wide has one
+/// for every [`MARK_ROW_EVERY`] widths of its height, so that no stretch of it
+/// the size of an ordinary page is left without a mark.
+pub fn mark_rows(width: f32, height: f32) -> Vec<f32> {
+    let rows = (height / (MARK_ROW_EVERY * width.max(1.0))).ceil() as usize;
+    let rows = rows.clamp(1, MAX_MARK_ROWS);
+    (0..rows)
+        .map(|i| height * (i as f32 + 0.5) / rows as f32)
+        .collect()
+}
+
+/// A mark's rows are at most this many page widths apart. A4 is 1.41 widths
+/// tall and US Legal 1.65, so both keep the one row they always had.
+const MARK_ROW_EVERY: f32 = 1.7;
+/// Each row is drawn in a pass over the document, so there are only so many.
+const MAX_MARK_ROWS: usize = 8;
+
+/// The size in points of page `page` as its content sees it, when the page
+/// is there and is shown unturned. `None` for a page that is not there, and
+/// for one shown turned: its rows would run across it.
+pub async fn unturned_shape(
+    pdf: bytes::Bytes,
+    page: u32,
+    timeout: Duration,
+) -> ApiResult<Option<(f32, f32)>> {
+    let shape = rusticdoc_core::pdfops::blocking(timeout, move |_| {
+        let (_, shape) = measure(&pdf, page)?;
+        let turned = lopdf::Document::load_mem(&pdf)
+            .ok()
+            .and_then(|doc| {
+                let id = *doc.get_pages().get(&page)?;
+                inherited(&doc, id, b"Rotate")?.as_i64().ok()
+            })
+            .is_some_and(|r| r.rem_euclid(360) != 0);
+        Ok(shape.filter(|_| !turned))
+    })
+    .await?;
+    Ok(shape)
 }
 
 /// A drawn page, and how many the document has.
@@ -150,14 +215,16 @@ fn inherited(doc: &lopdf::Document, mut id: ObjectId, key: &[u8]) -> Option<Obje
 const MAX_DRAWINGS: usize = 4;
 static DRAWINGS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(MAX_DRAWINGS);
 
-/// Draws page `page` (from 1) of `pdf` as a PNG of `size`. With `annotations`
-/// off, only the page's own content is drawn: what a mark in that content
-/// needs, since a viewer draws annotations above it.
+/// Draws page `page` (from 1) of `pdf` as a PNG of `size`, at no more than
+/// `max_dpi` when one is given. With `annotations` off, only the page's own
+/// content is drawn: what a mark in that content needs, since a viewer draws
+/// annotations above it.
 pub async fn draw(
     bin: Option<&Path>,
     pdf: bytes::Bytes,
     page: u32,
     size: Size,
+    max_dpi: Option<u32>,
     annotations: bool,
     timeout: Duration,
 ) -> ApiResult<Drawn> {
@@ -177,7 +244,7 @@ pub async fn draw(
             "page {page} was asked for, and the document has {pages}"
         )));
     };
-    let (w, h) = size.pixels(width, height);
+    let (w, h) = size.pixels_within(width, height, max_dpi);
     if w > MAX_SIDE as f32 || h > MAX_SIDE as f32 {
         return Err(ApiError::bad_request(format!(
             "this page would be {} by {} pixels; the limit is {MAX_SIDE} on a side, so ask for a smaller 'width' or 'dpi'",
@@ -263,6 +330,59 @@ mod tests {
         ] {
             assert!(Size::parse(w, d).is_err(), "{w:?} {d:?}");
         }
+    }
+
+    #[test]
+    fn a_ceiling_on_resolution_lowers_only_what_passes_it() {
+        // A4 at 800 pixels wide is 97 dpi: under a ceiling of 120, as asked.
+        let a4 = (595.0, 842.0);
+        assert_eq!(
+            Size::Width(800).pixels_within(a4.0, a4.1, Some(120)),
+            Size::Width(800).pixels(a4.0, a4.1)
+        );
+        // A receipt 80 mm wide at 800 pixels is 254 dpi: drawn at 120.
+        let receipt = (226.8, 600.0);
+        assert_eq!(
+            Size::Width(800).pixels_within(receipt.0, receipt.1, Some(120)),
+            Size::Dpi(120).pixels(receipt.0, receipt.1)
+        );
+        assert_eq!(
+            Size::Dpi(300).pixels_within(a4.0, a4.1, Some(120)),
+            Size::Dpi(120).pixels(a4.0, a4.1)
+        );
+        assert_eq!(
+            Size::Dpi(96).pixels_within(a4.0, a4.1, Some(120)),
+            Size::Dpi(96).pixels(a4.0, a4.1)
+        );
+        // No ceiling, no change.
+        assert_eq!(
+            Size::Dpi(300).pixels_within(a4.0, a4.1, None),
+            Size::Dpi(300).pixels(a4.0, a4.1)
+        );
+        assert_eq!(parse_max_dpi("120"), Some(120));
+        assert_eq!(parse_max_dpi(" 18 "), Some(18));
+        for wrong in ["", "17", "301", "1e2", "+96", "96.0", "0120", "dpi"] {
+            assert_eq!(parse_max_dpi(wrong), None, "{wrong:?}");
+        }
+    }
+
+    #[test]
+    fn a_tall_page_has_a_mark_in_every_stretch_of_it() {
+        // The shapes people print on keep the one row in the middle.
+        for (w, h) in [
+            (595.0, 842.0),
+            (612.0, 792.0),
+            (612.0, 1008.0),
+            (842.0, 595.0),
+        ] {
+            assert_eq!(mark_rows(w, h), vec![h / 2.0], "{w} by {h}");
+        }
+        // 210 mm by 800 mm: rows no further apart than 1.7 widths.
+        let rows = mark_rows(595.0, 2268.0);
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows, vec![378.0, 1134.0, 1890.0]);
+        // A roll of any length gets no more than the passes allow.
+        assert_eq!(mark_rows(227.0, 14_400.0).len(), MAX_MARK_ROWS);
     }
 
     #[test]
