@@ -69,17 +69,23 @@ pub struct RenderForm {
     /// Comma-separated steps, run in the order given: `convert`, `pdfa`,
     /// `pdfua`, `merge`, `split`, `watermark`, `stamp`, `underlay`, `rotate`,
     /// `flatten`, `optimize`, `bookmarks`, `metadata`, `embed`, `factur-x`,
-    /// `encrypt`, `sign`. Each reads the fields described as its own. `sign`
-    /// signs cryptographically with the service's key; it must be last and
-    /// cannot be combined with `encrypt`.
+    /// `order-x`, `ubl`, `encrypt`, `sign`. Each reads the fields described
+    /// as its own. `sign` signs cryptographically with the service's key; it
+    /// must be last and cannot be combined with `encrypt`. `factur-x` and
+    /// `order-x` need PDF/A-3b, so `convert`, `pdfa`, `pdfua` and `encrypt`
+    /// cannot follow them. `ubl` returns the UBL document with the PDF inside,
+    /// so only `sign` may follow it.
     #[schema(example = "convert,pdfa,encrypt")]
     pub steps: Option<String>,
     /// Output format for `convert`: `pdf`, `docx`, `xlsx`, `pptx`, `odt`,
     /// `ods`, `odp`, `html` (images inside), `txt` or `eml` (an email ready
     /// to send). Default `pdf`.
     pub to: Option<String>,
-    /// PDF/A level for `pdfa`: `PDF/A-1b`, `PDF/A-2b`, `PDF/A-3b`.
+    /// PDF/A level for `pdfa`: `PDF/A-1b`, `PDF/A-2b`, `PDF/A-2u`,
+    /// `PDF/A-3b`, `PDF/A-3u`, `PDF/A-4`.
     pub pdfa: Option<String>,
+    /// PDF/UA level for `pdfua`: `PDF/UA-1` (the default) or `PDF/UA-2`.
+    pub pdfua: Option<String>,
     /// JSON object of metadata fields for `metadata`, sent as text.
     #[schema(value_type = Option<String>)]
     pub metadata: Option<serde_json::Value>,
@@ -186,13 +192,48 @@ pub struct RenderForm {
     /// `{"mimeType": "..."}`, sent as text.
     #[schema(rename = "embedsMetadata", value_type = Option<Object>)]
     pub embeds_metadata: Option<serde_json::Value>,
-    /// For `factur-x`: the invoice XML to embed.
+    /// For `factur-x`: the invoice XML to embed, in CII syntax. A `convert`
+    /// to PDF before `factur-x` exports PDF/A-3b, which the invoice needs.
     #[schema(rename = "facturxXml", value_type = String, format = Binary, required = false)]
     pub facturx_xml: Option<String>,
-    /// For `factur-x`: `MINIMUM`, `BASIC_WL`, `BASIC`, `EN16931` (default) or
-    /// `EXTENDED`.
+    /// For `factur-x`, in place of `facturxXml`: the invoice XML as a `.xml`
+    /// template, filled with the same `data` as the document, so one request
+    /// makes both.
+    #[schema(rename = "facturxTemplate", value_type = String, format = Binary, required = false)]
+    pub facturx_template: Option<String>,
+    /// For `order-x`: the order XML to embed, a UN/CEFACT Cross Industry
+    /// Order. A `convert` to PDF before `order-x` exports PDF/A-3b.
+    #[schema(rename = "orderxXml", value_type = String, format = Binary, required = false)]
+    pub orderx_xml: Option<String>,
+    /// For `order-x`, in place of `orderxXml`: the order XML as a `.xml`
+    /// template, filled with the same `data` as the document.
+    #[schema(rename = "orderxTemplate", value_type = String, format = Binary, required = false)]
+    pub orderx_template: Option<String>,
+    /// For `ubl`: a UBL 2.1 Invoice or CreditNote, such as a Peppol BIS
+    /// Billing 3.0 invoice. The step attaches the PDF to it, and the UBL
+    /// document is the result.
+    #[schema(rename = "ublXml", value_type = String, format = Binary, required = false)]
+    pub ubl_xml: Option<String>,
+    /// For `ubl`, in place of `ublXml`: the UBL document as a `.xml`
+    /// template, filled with the same `data` as the document.
+    #[schema(rename = "ublTemplate", value_type = String, format = Binary, required = false)]
+    pub ubl_template: Option<String>,
+    /// For `order-x`: `BASIC`, `COMFORT` (default) or `EXTENDED`.
+    #[schema(rename = "orderxProfile")]
+    pub orderx_profile: Option<String>,
+    /// For `order-x`: `ORDER` (default), `ORDER_CHANGE` or `ORDER_RESPONSE`.
+    #[schema(rename = "orderxDocumentType")]
+    pub orderx_document_type: Option<String>,
+    /// For `factur-x`: `MINIMUM`, `BASIC_WL`, `BASIC`, `EN16931` (default),
+    /// `EXTENDED` or `XRECHNUNG`.
     #[schema(rename = "facturxConformanceLevel")]
     pub facturx_conformance_level: Option<String>,
+    /// `true` checks the XML that `factur-x`, `order-x` and `ubl` embed
+    /// with the service's EN 16931 validator first, and refuses it with a
+    /// `422` and the validator's report when it fails. A `400` when the
+    /// service has no validator.
+    #[schema(rename = "validateXml")]
+    pub validate_xml: Option<bool>,
     /// With a PDF template and data, `true` fixes the filled values into the
     /// page.
     pub flatten: Option<bool>,
@@ -437,10 +478,14 @@ pub async fn render(
     options.pdfa = None;
     options.pdfua = false;
     req.convert_options = options;
+    for (template, xml) in XML_TEMPLATES {
+        fill_xml_template(&mut form, &state, &req, template, xml).await?;
+    }
     req.steps = named_steps(&mut form)?;
     sign_appearance(&mut form, &mut req.steps)?;
     // Here, so a webhook request hears about a bad step list at once.
     state.engines.check_steps(&req.steps)?;
+    crate::validator::check_form_steps(&state, form.bool("validateXml"), &req.steps).await?;
     req.output_name = form.output_name();
     req.extra = std::mem::take(&mut form.files);
 
@@ -575,6 +620,8 @@ fn named_steps(form: &mut Form) -> ApiResult<Vec<Step>> {
             "stamp" => Some(|s| matches!(s, Step::Stamp { .. })),
             "embed" => Some(|s| matches!(s, Step::Embed { .. })),
             "factur-x" | "facturx" => Some(|s| matches!(s, Step::Facturx { .. })),
+            "order-x" | "orderx" => Some(|s| matches!(s, Step::Orderx { .. })),
+            "ubl" => Some(|s| matches!(s, Step::Ubl { .. })),
             _ => None,
         };
         match wanted {
@@ -591,6 +638,67 @@ fn named_steps(form: &mut Form) -> ApiResult<Vec<Step>> {
         }
     }
     Ok(steps)
+}
+
+/// The fields that take an XML document as a template, and the field the
+/// filled document stands in for.
+const XML_TEMPLATES: [(&str, &str); 3] = [
+    ("facturxTemplate", "facturxXml"),
+    ("orderxTemplate", "orderxXml"),
+    ("ublTemplate", "ublXml"),
+];
+
+/// `facturxTemplate` and its kind: the XML as a template. It is filled with
+/// the request's data and stands in for `facturxXml`, so the step embeds
+/// what the same data made of it.
+async fn fill_xml_template(
+    form: &mut Form,
+    state: &AppState,
+    req: &RenderRequest,
+    field: &str,
+    stands_for: &str,
+) -> ApiResult<()> {
+    let mut sent = form.take_field(field);
+    let Some(template) = sent.pop() else {
+        return Ok(());
+    };
+    if !sent.is_empty() {
+        return Err(ApiError::bad_request(format!("send at most one '{field}'")));
+    }
+    if form.by_field.get(stands_for).is_some_and(|x| !x.is_empty()) {
+        return Err(ApiError::bad_request(format!(
+            "send '{stands_for}' or '{field}', not both"
+        )));
+    }
+    if template.extension() != "xml" {
+        return Err(ApiError::bad_request(format!(
+            "'{field}' is an XML template, and '{}' is not a .xml file",
+            template.name
+        )));
+    }
+    let xml = state
+        .pipeline
+        .renderer()
+        .render(
+            &template,
+            &req.data,
+            &req.ctx,
+            state.config.max_render_bytes,
+            state.config.api_timeout,
+            &req.render_options,
+        )
+        .await
+        .map_err(|e| match e {
+            rusticdoc_core::Error::Template(m) => {
+                rusticdoc_core::Error::Template(format!("{field}: {m}"))
+            }
+            other => other,
+        })?;
+    form.by_field
+        .entry(stands_for.to_string())
+        .or_default()
+        .push(xml);
+    Ok(())
 }
 
 /// The `sign` step's appearance, from the fields `/v1/pdf/sign` reads: an

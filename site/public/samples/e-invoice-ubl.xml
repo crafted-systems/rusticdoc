@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+{%- set ns = namespace(net=0) %}
+{%- for item in items %}{% set ns.net = ns.net + (item.qty * item.price) | round(2) %}{% endfor %}
+{%- set tax = (ns.net * vat_rate / 100) | round(2) %}
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+  xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+  xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  <cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0</cbc:CustomizationID>
+  <cbc:ProfileID>urn:fdc:peppol.eu:2017:poacc:billing:01:1.0</cbc:ProfileID>
+  <cbc:ID>{{ number }}</cbc:ID>
+  <cbc:IssueDate>{{ issued }}</cbc:IssueDate>
+  <cbc:DueDate>{{ due }}</cbc:DueDate>
+  <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>
+  <cbc:DocumentCurrencyCode>{{ currency }}</cbc:DocumentCurrencyCode>
+  <cbc:BuyerReference>{{ buyer_reference }}</cbc:BuyerReference>
+  <cac:AccountingSupplierParty>
+    <cac:Party>
+      <cbc:EndpointID schemeID="{{ seller.peppol.scheme }}">{{ seller.peppol.id }}</cbc:EndpointID>
+      <cac:PostalAddress>
+        <cbc:StreetName>{{ seller.street }}</cbc:StreetName>
+        <cbc:CityName>{{ seller.city }}</cbc:CityName>
+        <cbc:PostalZone>{{ seller.postcode }}</cbc:PostalZone>
+        <cac:Country>
+          <cbc:IdentificationCode>{{ seller.country }}</cbc:IdentificationCode>
+        </cac:Country>
+      </cac:PostalAddress>
+      <cac:PartyTaxScheme>
+        <cbc:CompanyID>{{ seller.vat_id }}</cbc:CompanyID>
+        <cac:TaxScheme>
+          <cbc:ID>VAT</cbc:ID>
+        </cac:TaxScheme>
+      </cac:PartyTaxScheme>
+      <cac:PartyLegalEntity>
+        <cbc:RegistrationName>{{ seller.name }}</cbc:RegistrationName>
+      </cac:PartyLegalEntity>
+    </cac:Party>
+  </cac:AccountingSupplierParty>
+  <cac:AccountingCustomerParty>
+    <cac:Party>
+      <cbc:EndpointID schemeID="{{ customer.peppol.scheme }}">{{ customer.peppol.id }}</cbc:EndpointID>
+      <cac:PostalAddress>
+        <cbc:StreetName>{{ customer.street }}</cbc:StreetName>
+        <cbc:CityName>{{ customer.city }}</cbc:CityName>
+        <cbc:PostalZone>{{ customer.postcode }}</cbc:PostalZone>
+        <cac:Country>
+          <cbc:IdentificationCode>{{ customer.country }}</cbc:IdentificationCode>
+        </cac:Country>
+      </cac:PostalAddress>
+      <cac:PartyLegalEntity>
+        <cbc:RegistrationName>{{ customer.name }}</cbc:RegistrationName>
+      </cac:PartyLegalEntity>
+    </cac:Party>
+  </cac:AccountingCustomerParty>
+  <cac:Delivery>
+    <cbc:ActualDeliveryDate>{{ delivered }}</cbc:ActualDeliveryDate>
+  </cac:Delivery>
+  <cac:PaymentMeans>
+    <cbc:PaymentMeansCode>58</cbc:PaymentMeansCode>
+    <cbc:PaymentID>{{ number }}</cbc:PaymentID>
+    <cac:PayeeFinancialAccount>
+      <cbc:ID>{{ seller.iban }}</cbc:ID>
+    </cac:PayeeFinancialAccount>
+  </cac:PaymentMeans>
+  <cac:TaxTotal>
+    <cbc:TaxAmount currencyID="{{ currency }}">{{ "%.2f" | format(tax) }}</cbc:TaxAmount>
+    <cac:TaxSubtotal>
+      <cbc:TaxableAmount currencyID="{{ currency }}">{{ "%.2f" | format(ns.net) }}</cbc:TaxableAmount>
+      <cbc:TaxAmount currencyID="{{ currency }}">{{ "%.2f" | format(tax) }}</cbc:TaxAmount>
+      <cac:TaxCategory>
+        <cbc:ID>S</cbc:ID>
+        <cbc:Percent>{{ vat_rate }}</cbc:Percent>
+        <cac:TaxScheme>
+          <cbc:ID>VAT</cbc:ID>
+        </cac:TaxScheme>
+      </cac:TaxCategory>
+    </cac:TaxSubtotal>
+  </cac:TaxTotal>
+  <cac:LegalMonetaryTotal>
+    <cbc:LineExtensionAmount currencyID="{{ currency }}">{{ "%.2f" | format(ns.net) }}</cbc:LineExtensionAmount>
+    <cbc:TaxExclusiveAmount currencyID="{{ currency }}">{{ "%.2f" | format(ns.net) }}</cbc:TaxExclusiveAmount>
+    <cbc:TaxInclusiveAmount currencyID="{{ currency }}">{{ "%.2f" | format(ns.net + tax) }}</cbc:TaxInclusiveAmount>
+    <cbc:PayableAmount currencyID="{{ currency }}">{{ "%.2f" | format(ns.net + tax) }}</cbc:PayableAmount>
+  </cac:LegalMonetaryTotal>
+{%- for item in items %}
+  <cac:InvoiceLine>
+    <cbc:ID>{{ loop.index }}</cbc:ID>
+    <cbc:InvoicedQuantity unitCode="C62">{{ item.qty }}</cbc:InvoicedQuantity>
+    <cbc:LineExtensionAmount currencyID="{{ currency }}">{{ "%.2f" | format((item.qty * item.price) | round(2)) }}</cbc:LineExtensionAmount>
+    <cac:Item>
+      <cbc:Name>{{ item.name }}</cbc:Name>
+      <cac:ClassifiedTaxCategory>
+        <cbc:ID>S</cbc:ID>
+        <cbc:Percent>{{ vat_rate }}</cbc:Percent>
+        <cac:TaxScheme>
+          <cbc:ID>VAT</cbc:ID>
+        </cac:TaxScheme>
+      </cac:ClassifiedTaxCategory>
+    </cac:Item>
+    <cac:Price>
+      <cbc:PriceAmount currencyID="{{ currency }}">{{ "%.2f" | format(item.price) }}</cbc:PriceAmount>
+    </cac:Price>
+  </cac:InvoiceLine>
+{%- endfor %}
+</Invoice>

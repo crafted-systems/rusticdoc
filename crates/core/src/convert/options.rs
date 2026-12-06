@@ -21,6 +21,8 @@ pub struct ConvertOptions {
     pub pdfa: Option<PdfaLevel>,
     /// `PDFUACompliance`.
     pub pdfua: bool,
+    /// Which PDF/UA, with `pdfua`. PDF/UA-2 exports PDF 2.0, or PDF/A-4.
+    pub pdfua_level: crate::job::PdfuaLevel,
     /// Turn every page to landscape before exporting.
     pub landscape: bool,
     /// Give every page this size, over the document's own. With
@@ -141,6 +143,7 @@ impl Default for ConvertOptions {
         Self {
             pdfa: None,
             pdfua: false,
+            pdfua_level: crate::job::PdfuaLevel::Ua1,
             landscape: false,
             paper_size: None,
             margins: None,
@@ -214,8 +217,19 @@ impl ConvertOptions {
         self.paper_size.map(|p| p.oriented(self.landscape))
     }
 
+    /// True when the export is to be PDF/UA-2.
+    pub fn pdfua_2(&self) -> bool {
+        self.pdfua && self.pdfua_level == crate::job::PdfuaLevel::Ua2
+    }
+
     /// Rejects values LibreOffice would refuse or silently change.
     pub fn validate(&self) -> Result<()> {
+        if let Some(level) = self.pdfa.filter(|l| self.pdfua_2() && l.part() < 4) {
+            return Err(Error::InvalidRequest(format!(
+                "PDF/UA-2 is built on PDF 2.0, and {} is not; ask for PDF/A-4 with it, or for PDF/UA-1",
+                level.name()
+            )));
+        }
         crate::fonts::check_uploads(&self.fonts)?;
         if !self.fonts.is_empty() && self.font_library.is_some() {
             return Err(Error::InvalidRequest(
@@ -338,6 +352,9 @@ impl ConvertOptions {
                 "SelectPdfVersion".into(),
                 Value::from(level.libreoffice_version()),
             );
+        } else if self.pdfua_2() {
+            // PDF 2.0, which PDF/UA-2 is built on.
+            m.insert("SelectPdfVersion".into(), Value::from(20));
         }
         if let Some(ranges) = &self.native_page_ranges {
             m.insert("PageRange".into(), Value::from(ranges.trim()));
@@ -435,5 +452,43 @@ mod tests {
         };
         let s = format!("{o:?}");
         assert!(s.contains("redacted") && !s.contains("hunter2"));
+    }
+
+    #[test]
+    fn pdfua_2_exports_pdf_2_and_goes_with_pdfa_4_only() {
+        use crate::job::PdfuaLevel;
+        let mut o = ConvertOptions {
+            pdfua: true,
+            pdfua_level: PdfuaLevel::Ua2,
+            ..ConvertOptions::default()
+        };
+        assert_eq!(o.filter_data()["SelectPdfVersion"], 20);
+        assert_eq!(o.filter_data()["PDFUACompliance"], true);
+        o.pdfa = Some(PdfaLevel::A4);
+        assert_eq!(o.filter_data()["SelectPdfVersion"], 4);
+        assert!(o.validate().is_ok());
+        o.pdfa = Some(PdfaLevel::A3u);
+        let err = o.validate().unwrap_err().to_string();
+        assert!(err.contains("PDF/A-3u is not"), "{err}");
+        // PDF/UA-1 leaves the version to the PDF/A level, or to LibreOffice.
+        o.pdfua_level = PdfuaLevel::Ua1;
+        assert!(o.validate().is_ok());
+        o.pdfa = None;
+        assert!(!o.filter_data().contains_key("SelectPdfVersion"));
+    }
+
+    #[test]
+    fn unicode_levels_export_as_their_part() {
+        assert_eq!(PdfaLevel::parse("pdf/a-3u").unwrap(), PdfaLevel::A3u);
+        assert_eq!(PdfaLevel::parse("2U").unwrap().libreoffice_version(), 2);
+        assert!(PdfaLevel::A2u.is_unicode() && !PdfaLevel::A2b.is_unicode());
+        use crate::job::PdfuaLevel;
+        assert_eq!(PdfuaLevel::parse("true").unwrap(), Some(PdfuaLevel::Ua1));
+        assert_eq!(
+            PdfuaLevel::parse("PDF/UA-2").unwrap(),
+            Some(PdfuaLevel::Ua2)
+        );
+        assert_eq!(PdfuaLevel::parse("false").unwrap(), None);
+        assert!(PdfuaLevel::parse("PDF/UA-3").is_err());
     }
 }

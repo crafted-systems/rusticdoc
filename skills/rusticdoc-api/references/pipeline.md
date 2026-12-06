@@ -75,6 +75,10 @@ A file in any other format gets `501 not_supported` if you send `data` with it, 
 | `underlay` | File | The PDF that the `underlay` step lays the document over |
 | `embeds` | Files | Attachments for the `embed` step |
 | `facturxXml` | File | The invoice XML for the `factur-x` step |
+| `facturxTemplate` | File | In place of `facturxXml`, the invoice XML as a `.xml` template, filled with the same `data` as the document |
+| `orderxXml`, `orderxTemplate` | File | The order XML for the `order-x` step, filled or as a template |
+| `ublXml`, `ublTemplate` | File | The UBL invoice for the `ubl` step, filled or as a template |
+| `validateXml` | Text | `true` checks the XML of `factur-x`, `order-x` and `ubl` with the service's EN 16931 validator first. See [check against EN 16931](https://rusticdoc.com/docs/use-cases/e-invoices/#check-against-en-16931) |
 | `flatten` | Text | With a PDF template and data, fixes the filled values into the page |
 | `stripAnnotations` | Text | With a PDF template and data, `false` keeps the annotations that held tags. They're removed by default |
 | `downloadFrom` | Text, JSON array | Fetches files from URLs instead of uploading them, as `[{"url": "..."}]`. At most 10 entries. Private addresses are refused unless `RUSTICDOC_DOWNLOAD_FROM_ALLOW_PRIVATE=true` |
@@ -90,8 +94,8 @@ Steps run in the order `steps` lists them, each on the document or documents in 
 | Step | Fields | What it does |
 |---|---|---|
 | `convert` | `to`, default `pdf`: `pdf`, `docx`, `xlsx`, `pptx`, `odt`, `ods`, `odp`, `html`, `txt`, `eml` | Converts with LibreOffice. `html` and `eml` carry their images, see [HTML and email](https://rusticdoc.com/docs/guides/email/) |
-| `pdfa` | `pdfa`, default `PDF/A-2b`: `PDF/A-1b`, `PDF/A-2b`, `PDF/A-3b`, `PDF/A-4` | Exports as PDF/A with LibreOffice |
-| `pdfua` | None | Exports as PDF/UA with LibreOffice |
+| `pdfa` | `pdfa`, default `PDF/A-2b`: `PDF/A-1b`, `PDF/A-2b`, `PDF/A-2u`, `PDF/A-3b`, `PDF/A-3u`, `PDF/A-4` | Exports as PDF/A with LibreOffice |
+| `pdfua` | `pdfua`, default `PDF/UA-1`: `PDF/UA-1`, `PDF/UA-2` | Exports as PDF/UA with LibreOffice |
 | `merge` | `files` | Appends the extra PDFs, in the order sent. After a `split`, it joins the parts back together |
 | `split` | `splitMode` (`pages` or `intervals`) and `splitSpan`, both required; `splitUnify` | Splits into several documents |
 | `watermark` | `watermarkSource`, `watermarkExpression`, `watermarkOptions`, `watermarkPages`, `watermark` | Draws text, an image or a PDF under the page content |
@@ -103,9 +107,11 @@ Steps run in the order `steps` lists them, each on the document or documents in 
 | `bookmarks` | `bookmarks`, a JSON array of `{"title", "page", "children"}` | Replaces the outline |
 | `metadata` | `metadata`, a JSON object like `{"Title": "Invoice"}` | Writes the metadata keys you send and keeps the others |
 | `embed` | `embeds`; `embedsMetadata`, a JSON object mapping a file name to `{"mimeType": "..."}` | Attaches files |
-| `factur-x` | `facturxXml`; `facturxConformanceLevel`, default `EN16931`: `MINIMUM`, `BASIC_WL`, `BASIC`, `EN16931`, `EXTENDED` | Embeds Factur-X invoice XML |
+| `factur-x` | `facturxXml` or `facturxTemplate`; `facturxConformanceLevel`, default `EN16931`: `MINIMUM`, `BASIC_WL`, `BASIC`, `EN16931`, `EXTENDED`, `XRECHNUNG` | Embeds invoice XML in a PDF/A-3. A `convert` to PDF before it exports PDF/A-3b. `convert`, `pdfa`, `pdfua` and `encrypt` can't follow it. See [make e-invoices](https://rusticdoc.com/docs/use-cases/e-invoices/) |
+| `order-x` | `orderxXml` or `orderxTemplate`; `orderxProfile`, default `COMFORT`: `BASIC`, `COMFORT`, `EXTENDED`; `orderxDocumentType`, default `ORDER`: `ORDER`, `ORDER_CHANGE`, `ORDER_RESPONSE` | Embeds order XML in a PDF/A-3, with the same rules as `factur-x`. See [orders with Order-X](https://rusticdoc.com/docs/use-cases/e-invoices/#orders-with-order-x) |
+| `ubl` | `ublXml` or `ublTemplate` | Attaches the PDF to a UBL 2.1 invoice or credit note, such as a Peppol one. The result is the UBL XML, and only `sign` may follow. See [Peppol and UBL](https://rusticdoc.com/docs/use-cases/e-invoices/#peppol-and-ubl) |
 | `encrypt` | `userPassword`, `ownerPassword`, at least one of them. A missing owner password takes the user password | Encrypts the PDF |
-| `sign` | `reason`, `location`, `contactInfo`, `signerName`, `level`, `certify`, `signingKey`, and for a visible signature `page`, `x`, `y`, `width` and an image under `signatureImage`, all optional | Signs the PDF cryptographically, the way `/v1/pdf/sign` does with `signature=certificate`. The signature is invisible, or shown as the image or a box of text at `x` and `y`. See [signing with a certificate](pdf-operations.md#with-a-certificate) |
+| `sign` | `reason`, `location`, `contactInfo`, `signerName`, `level`, `certify`, `signingKey`, and for a visible signature `page`, `x`, `y`, `width` and an image under `signatureImage`, all optional | Signs the PDF cryptographically, the way `/v1/pdf/sign` does with `signature=certificate`. The signature is invisible, or shown as the image or a box of text at `x` and `y`. See [signing with a certificate](pdf-operations.md#with-a-certificate). After `ubl`, it signs the XML with XAdES at `b-b` or `b-t` |
 
 Every step from `merge` down needs a PDF, so if the template isn't one, put `convert`, `pdfa` or `pdfua` first. Otherwise you get a `400` that says `'letter.txt' is not a PDF`.
 

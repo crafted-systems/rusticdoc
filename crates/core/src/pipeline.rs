@@ -7,7 +7,7 @@ use crate::config::Config;
 use crate::convert::{ConvertOptions, LibreOffice};
 use crate::error::{Error, Result};
 use crate::job;
-use crate::job::{Document, Format, Output, RenderRequest, Step};
+use crate::job::{Document, Format, Output, PdfaLevel, RenderRequest, Step};
 use crate::limits;
 use crate::pdfops::MultiEngine;
 use crate::pdfops::sign::Signing;
@@ -85,9 +85,15 @@ impl Engines {
     /// cannot be combined with `encrypt`, and needs a key.
     pub fn check_steps(&self, steps: &[Step]) -> Result<()> {
         check_steps(steps)?;
+        // After `ubl` the document is XML, and `sign` makes an XAdES signature.
+        let xml = steps.iter().any(|s| matches!(s, Step::Ubl { .. }));
         for step in steps {
             if let Step::Sign { options } = step {
-                self.signing.check(options)?;
+                if xml {
+                    self.signing.check_xml(options)?;
+                } else {
+                    self.signing.check(options)?;
+                }
             }
         }
         Ok(())
@@ -209,8 +215,9 @@ impl Pipeline {
         let mut current: Vec<Document> = vec![first];
         let mut extra: Vec<Document> = req.extra.clone();
         let timeout = self.timeout;
-        for step in &req.steps {
+        for (at, step) in req.steps.iter().enumerate() {
             let t = Instant::now();
+            let options = options_for(&req.steps, at, &req.convert_options)?;
             current = match step {
                 Step::Merge => {
                     let mut docs = std::mem::take(&mut current);
@@ -249,7 +256,7 @@ impl Pipeline {
                     let mut out = Vec::with_capacity(current.len());
                     let mut produced = 0;
                     for doc in &current {
-                        let next = self.one(step, doc, &req.convert_options).await?;
+                        let next = self.one(step, doc, &options).await?;
                         limits::charge_output(
                             &mut produced,
                             next.bytes.len(),
@@ -306,12 +313,13 @@ impl Pipeline {
         })
     }
 
-    /// True when Fagus lays out `doc`: HTML, Fagus chosen, and no PDF/A,
-    /// which LibreOffice writes.
+    /// True when Fagus lays out `doc`: HTML, Fagus chosen, and no PDF/A or
+    /// PDF/UA-2, which LibreOffice writes.
     fn fagus_takes(&self, doc: &Document, options: &ConvertOptions) -> bool {
         crate::html::is_html(doc)
             && options.html_engine == crate::html::HtmlEngine::Fagus
             && options.pdfa.is_none()
+            && options.pdfua_level != crate::job::PdfuaLevel::Ua2
     }
 
     /// HTML to PDF in the render workers, with the request's assets and fonts.
@@ -450,6 +458,8 @@ impl Pipeline {
             Step::Metadata { metadata } => pdf.write_metadata(doc, metadata, t).await?,
             Step::Embed { files } => pdf.embed(doc, files, t).await?,
             Step::Facturx { xml, profile } => pdf.facturx(doc, xml, *profile, t).await?,
+            Step::Orderx { xml, profile, kind } => pdf.orderx(doc, xml, *profile, *kind, t).await?,
+            Step::Ubl { xml } => ubl(doc, xml, t).await?,
             Step::Encrypt {
                 user_password,
                 owner_password,
@@ -481,11 +491,41 @@ async fn underlay(doc: &Document, base: &[u8], name: &str, timeout: Duration) ->
     Ok(Document::new(doc.with_extension("pdf"), bytes))
 }
 
-/// The order rules of `sign`, which need no engine to check. A signature
-/// covers the exact bytes it is made over, so any step after it would break
-/// it; and signing an encrypted file, or encrypting a signed one, is not
-/// something this service does.
+/// The UBL document with the PDF in flight attached, as the result.
+async fn ubl(doc: &Document, xml: &[u8], timeout: Duration) -> Result<Document> {
+    crate::pdfops::require_pdf(doc).map_err(|_| {
+        Error::InvalidRequest(format!(
+            "'ubl' attaches a PDF, and '{}' is not one; put 'convert' before it",
+            doc.name
+        ))
+    })?;
+    let (pdf, xml, name) = (doc.bytes.clone(), xml.to_vec(), doc.with_extension("pdf"));
+    let out = crate::pdfops::blocking(timeout, move |_| crate::ubl::attach_pdf(&xml, &pdf, &name))
+        .await?;
+    Ok(Document::new(doc.with_extension("xml"), out))
+}
+
+/// The order rules that need no engine to check.
+///
+/// A signature covers the exact bytes it is made over, so any step after it
+/// would break it; and signing an encrypted file, or encrypting a signed one,
+/// is not something this service does.
+///
+/// A Factur-X invoice or an Order-X order is a PDF/A-3 with the XML inside:
+/// a PDF/A level other than 3 before it can't hold the XML, and a conversion
+/// or encryption after it would drop the XML or break the PDF/A.
 pub fn check_steps(steps: &[Step]) -> Result<()> {
+    check_facturx_steps(steps)?;
+    if let Some(at) = steps.iter().position(|s| matches!(s, Step::Ubl { .. }))
+        && let Some(later) = steps[at + 1..]
+            .iter()
+            .find(|s| !matches!(s, Step::Sign { .. }))
+    {
+        return Err(Error::InvalidRequest(format!(
+            "'{}' cannot follow 'ubl': the result is the UBL document, and only 'sign' may follow it",
+            later.name()
+        )));
+    }
     let Some(at) = steps.iter().position(|s| matches!(s, Step::Sign { .. })) else {
         return Ok(());
     };
@@ -501,6 +541,96 @@ pub fn check_steps(steps: &[Step]) -> Result<()> {
         )));
     }
     Ok(())
+}
+
+/// `factur-x` and `order-x`: steps that embed a Cross Industry document in a
+/// PDF/A-3.
+fn embeds_cross_industry(step: &Step) -> bool {
+    matches!(step, Step::Facturx { .. } | Step::Orderx { .. })
+}
+
+/// The PDF/A levels a Cross Industry document can be embedded in.
+fn holds_cross_industry(level: PdfaLevel) -> bool {
+    matches!(level, PdfaLevel::A3b | PdfaLevel::A3u)
+}
+
+fn check_facturx_steps(steps: &[Step]) -> Result<()> {
+    let Some(at) = steps.iter().position(embeds_cross_industry) else {
+        return Ok(());
+    };
+    let step = &steps[at];
+    if let Some(other) = steps
+        .iter()
+        .filter(|s| embeds_cross_industry(s))
+        .find(|s| s.name() != step.name())
+    {
+        return Err(Error::InvalidRequest(format!(
+            "'{}' and '{}' cannot be combined: a PDF holds one invoice or one order",
+            step.name(),
+            other.name()
+        )));
+    }
+    if let Some(Step::Pdfa { level }) = steps[..at]
+        .iter()
+        .rev()
+        .find(|s| matches!(s, Step::Pdfa { .. }))
+        && !holds_cross_industry(*level)
+    {
+        return Err(facturx_level_error(step, *level));
+    }
+    if let Some(later) = steps[at + 1..].iter().find(|s| {
+        matches!(
+            s,
+            Step::Convert { .. } | Step::Pdfa { .. } | Step::Pdfua | Step::Encrypt { .. }
+        )
+    }) {
+        return Err(Error::InvalidRequest(format!(
+            "'{}' cannot follow '{}': it would drop the XML or break the PDF/A-3 the document needs",
+            later.name(),
+            step.name()
+        )));
+    }
+    Ok(())
+}
+
+fn facturx_level_error(step: &Step, level: PdfaLevel) -> Error {
+    let standard = match step {
+        Step::Orderx { .. } => "Order-X",
+        _ => "Factur-X",
+    };
+    Error::InvalidRequest(format!(
+        "{standard} needs PDF/A-3b or PDF/A-3u, and the request asks for {}; send one of those or leave the PDF/A level out",
+        level.name()
+    ))
+}
+
+/// The conversion options for the step at `at`. A conversion to PDF that a
+/// `factur-x` step follows, with no `pdfa` step between them, exports
+/// PDF/A-3b: the invoice needs it, so asking for it is not left to the client.
+fn options_for<'a>(
+    steps: &[Step],
+    at: usize,
+    options: &'a ConvertOptions,
+) -> Result<std::borrow::Cow<'a, ConvertOptions>> {
+    if steps[at] != (Step::Convert { to: Format::Pdf }) {
+        return Ok(std::borrow::Cow::Borrowed(options));
+    }
+    let Some(fed) = steps[at + 1..]
+        .iter()
+        .take_while(|s| !matches!(s, Step::Pdfa { .. } | Step::Convert { .. }))
+        .find(|s| embeds_cross_industry(s))
+    else {
+        return Ok(std::borrow::Cow::Borrowed(options));
+    };
+    match options.pdfa {
+        Some(level) if holds_cross_industry(level) => Ok(std::borrow::Cow::Borrowed(options)),
+        Some(level) => Err(facturx_level_error(fed, level)),
+        None => {
+            let mut o = options.clone();
+            o.pdfa = Some(PdfaLevel::A3b);
+            Ok(std::borrow::Cow::Owned(o))
+        }
+    }
 }
 
 /// A step may send LibreOffice what `/v1/convert` would, or a text template it
@@ -673,6 +803,118 @@ mod tests {
             let err = check_steps(&steps).unwrap_err();
             assert!(err.to_string().contains("cannot be combined"), "{err}");
         }
+    }
+
+    fn facturx_step() -> Step {
+        Step::Facturx {
+            xml: b"<rsm:CrossIndustryInvoice/>".to_vec(),
+            profile: crate::pdfops::FacturxProfile::En16931,
+        }
+    }
+
+    #[test]
+    fn facturx_needs_pdfa_3b_before_it_and_nothing_that_undoes_it_after() {
+        let convert = Step::Convert { to: Format::Pdf };
+        let pdfa = |level| Step::Pdfa { level };
+        let encrypt = Step::Encrypt {
+            user_password: "u".into(),
+            owner_password: "o".into(),
+        };
+        assert!(check_steps(&[convert.clone(), facturx_step()]).is_ok());
+        assert!(check_steps(&[pdfa(PdfaLevel::A3b), facturx_step(), sign_step()]).is_ok());
+        assert!(
+            check_steps(&[
+                facturx_step(),
+                Step::Metadata {
+                    metadata: Default::default()
+                }
+            ])
+            .is_ok()
+        );
+        let err = check_steps(&[pdfa(PdfaLevel::A2b), facturx_step()]).unwrap_err();
+        assert!(err.is_client_error());
+        assert!(err.to_string().contains("PDF/A-2b"), "{err}");
+        for later in [convert, pdfa(PdfaLevel::A3b), Step::Pdfua, encrypt] {
+            let name = later.name();
+            let err = check_steps(&[facturx_step(), later]).unwrap_err();
+            assert!(
+                err.to_string()
+                    .contains(&format!("'{name}' cannot follow 'factur-x'")),
+                "{err}"
+            );
+        }
+    }
+
+    #[test]
+    fn orderx_follows_the_facturx_rules_and_never_goes_with_it() {
+        let orderx = Step::Orderx {
+            xml: b"<order/>".to_vec(),
+            profile: crate::pdfops::OrderxProfile::Comfort,
+            kind: crate::pdfops::OrderxKind::Order,
+        };
+        let convert = Step::Convert { to: Format::Pdf };
+        assert!(check_steps(&[convert.clone(), orderx.clone()]).is_ok());
+        let err = check_steps(&[
+            Step::Pdfa {
+                level: PdfaLevel::A2b,
+            },
+            orderx.clone(),
+        ])
+        .unwrap_err();
+        assert!(err.to_string().contains("Order-X needs PDF/A-3b"), "{err}");
+        let err = check_steps(&[orderx.clone(), Step::Pdfua]).unwrap_err();
+        assert!(err.to_string().contains("cannot follow 'order-x'"), "{err}");
+        let err = check_steps(&[convert.clone(), facturx_step(), orderx.clone()]).unwrap_err();
+        assert!(err.to_string().contains("cannot be combined"), "{err}");
+        let steps = [convert, orderx];
+        let options = ConvertOptions::default();
+        assert_eq!(
+            options_for(&steps, 0, &options).unwrap().pdfa,
+            Some(PdfaLevel::A3b)
+        );
+    }
+
+    #[test]
+    fn a_conversion_feeding_facturx_exports_pdfa_3b() {
+        let convert = Step::Convert { to: Format::Pdf };
+        let plain = ConvertOptions::default();
+        let steps = [convert.clone(), Step::Flatten, facturx_step()];
+        assert_eq!(
+            options_for(&steps, 0, &plain).unwrap().pdfa,
+            Some(PdfaLevel::A3b)
+        );
+        assert_eq!(options_for(&steps, 1, &plain).unwrap().pdfa, None);
+        // A conversion with no invoice after it, or a `pdfa` step in between
+        // that does the export, is left as it was.
+        let steps = [convert.clone(), Step::Flatten];
+        assert_eq!(options_for(&steps, 0, &plain).unwrap().pdfa, None);
+        let steps = [
+            convert.clone(),
+            Step::Pdfa {
+                level: PdfaLevel::A3b,
+            },
+            facturx_step(),
+        ];
+        assert_eq!(options_for(&steps, 0, &plain).unwrap().pdfa, None);
+        // A level the client chose must be PDF/A-3b.
+        let steps = [convert, facturx_step()];
+        let chosen = |level| ConvertOptions {
+            pdfa: Some(level),
+            ..Default::default()
+        };
+        assert!(options_for(&steps, 0, &chosen(PdfaLevel::A3b)).is_ok());
+        assert!(options_for(&steps, 0, &chosen(PdfaLevel::A3u)).is_ok());
+        assert!(
+            check_steps(&[
+                Step::Pdfa {
+                    level: PdfaLevel::A3u
+                },
+                steps[1].clone()
+            ])
+            .is_ok()
+        );
+        let err = options_for(&steps, 0, &chosen(PdfaLevel::A4)).unwrap_err();
+        assert!(err.to_string().contains("PDF/A-4"), "{err}");
     }
 
     #[tokio::test]

@@ -47,6 +47,8 @@ pub struct AppState {
     pub font_uploads: Arc<tokio::sync::Semaphore>,
     /// The translation dictionaries in `RUSTICDOC_TRANSLATIONS_DIR`.
     pub dictionaries: Arc<rusticdoc_core::dictionaries::Dictionaries>,
+    /// The EN 16931 validator `RUSTICDOC_EINVOICE_VALIDATOR_URL` names.
+    pub xml_validator: Option<crate::validator::XmlValidator>,
 }
 
 impl AppState {
@@ -127,6 +129,7 @@ impl AppState {
                         rusticdoc_core::dictionaries::Dictionaries::none()
                     }),
             ),
+            xml_validator: crate::validator::XmlValidator::from_config(&config),
             config: Arc::new(config),
             engines,
             pipeline,

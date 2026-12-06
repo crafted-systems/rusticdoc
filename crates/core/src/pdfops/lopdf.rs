@@ -16,7 +16,8 @@ use flate2::read::ZlibDecoder;
 
 use super::{
     Attachment, Bookmark, Deadline, EmbedMetadata, FacturxProfile, FacturxProperties, Metadata,
-    Overlay, OverlayKind, PdfEngine, Rotation, SplitMode, draw, pages, require_pdf, xmp,
+    OrderxKind, OrderxProfile, Overlay, OverlayKind, PdfEngine, Rotation, SplitMode, draw, pages,
+    require_pdf, xmp,
 };
 use crate::error::{Error, Result};
 use crate::job::Document;
@@ -370,6 +371,36 @@ impl PdfEngine for LopdfEngine {
         })
         .await
     }
+
+    async fn orderx(
+        &self,
+        doc: &Document,
+        xml: &[u8],
+        profile: OrderxProfile,
+        kind: OrderxKind,
+        timeout: Duration,
+    ) -> Result<Document> {
+        self.accept(doc)?;
+        self.accept_size(xml.len(), "order-x.xml")?;
+        let (doc, xml) = (doc.clone(), xml.to_vec());
+        blocking(timeout, move |deadline| {
+            let mut pdf = load(&doc)?;
+            cross_industry(
+                &mut pdf,
+                xml,
+                &CrossIndustry {
+                    standard: "Order-X",
+                    file_name: "order-x.xml",
+                    relationship: "Alternative",
+                    document_type: kind.document_type(),
+                    level: profile.level(),
+                },
+                deadline,
+            )?;
+            save(pdf, doc.name.clone())
+        })
+        .await
+    }
 }
 
 impl LopdfEngine {
@@ -489,10 +520,22 @@ pub(super) fn merge(docs: &[Document], deadline: Deadline) -> Result<Document> {
     let mut bookmarks: Vec<Bookmark> = Vec::new();
     let mut fields: Vec<Object> = Vec::new();
     let mut acroform: Option<Dictionary> = None;
+    // The PDF/A level every input declares, and the first input's metadata,
+    // output intents and file identifier, which the merged file keeps when
+    // they all agree.
+    let mut pdfa: Option<Option<(String, String)>> = None;
+    let mut identity: Vec<(&[u8], Object)> = Vec::new();
+    let mut file_id: Option<Object> = None;
     let mut next_id = 1;
     for doc in docs {
         deadline.check()?;
         let mut pdf = load(doc)?;
+        let level = pdfa_level(&pdf);
+        pdfa = Some(match pdfa {
+            None => level,
+            Some(seen) if seen == level => seen,
+            Some(_) => None,
+        });
         let offset = page_ids.len() as u32;
         let mut outline = read_outline(&pdf, deadline)?;
         shift_pages(&mut outline, offset);
@@ -514,6 +557,17 @@ pub(super) fn merge(docs: &[Document], deadline: Deadline) -> Result<Document> {
         }
         pdf.renumber_objects_with(next_id);
         next_id = pdf.max_id + 1;
+        if file_id.is_none() {
+            file_id = pdf.trailer.get(b"ID").ok().cloned();
+        }
+        if identity.is_empty() {
+            let catalog = pdf.catalog()?;
+            for key in [&b"Metadata"[..], b"OutputIntents"] {
+                if let Ok(value) = catalog.get(key) {
+                    identity.push((key, value.clone()));
+                }
+            }
+        }
         if let Ok(form) = pdf.catalog()?.get(b"AcroForm")
             && let Ok((_, Object::Dictionary(form))) = pdf.dereference(form)
         {
@@ -561,12 +615,83 @@ pub(super) fn merge(docs: &[Document], deadline: Deadline) -> Result<Document> {
         form.set("Fields", fields);
         catalog.set("AcroForm", form);
     }
+    // Merged PDF/A files are still that PDF/A level: the pages keep their
+    // fonts and colour spaces, and the catalog keeps what declares the level.
+    let keeps_pdfa = pdfa.flatten().is_some();
+    if keeps_pdfa {
+        for (key, value) in identity {
+            catalog.set(key.to_vec(), value);
+        }
+    }
     let catalog_id = out.add_object(catalog);
     out.trailer.set("Root", catalog_id);
+    if let Some(id) = file_id.filter(|_| keeps_pdfa) {
+        out.trailer.set("ID", id);
+    }
     write_outline(&mut out, &bookmarks, deadline)?;
     out.prune_objects();
     out.renumber_objects();
     save(out, docs[0].with_extension("pdf"))
+}
+
+/// Declares a PDF/A-2b or 3b export as level "u", once every font is seen to
+/// map its text to Unicode, which is all "u" adds to "b". A font with no
+/// `ToUnicode` map and no standard encoding is refused, by name, since the
+/// file would claim what it does not keep.
+pub(crate) fn declare_unicode(doc: &Document, part: u8) -> Result<Document> {
+    let mut pdf = load(doc)?;
+    let mut packet = xmp_packet(&pdf).ok_or_else(|| Error::Engine {
+        engine: "libreoffice",
+        message: "the PDF/A export has no XMP metadata".into(),
+    })?;
+    let found = xmp::get(&packet, "pdfaid:part");
+    if found.as_deref() != Some(part.to_string().as_str()) {
+        return Err(Error::Engine {
+            engine: "libreoffice",
+            message: format!("the export is not PDF/A-{part} (it declares {found:?})"),
+        });
+    }
+    for object in pdf.objects.values() {
+        let Ok(font) = object.as_dict() else { continue };
+        if !matches!(font.get(b"Type"), Ok(Object::Name(n)) if n == b"Font") {
+            continue;
+        }
+        let subtype = font
+            .get(b"Subtype")
+            .and_then(Object::as_name)
+            .unwrap_or_default();
+        // A CID font is described by the Type0 font above it, which holds the map.
+        if subtype.starts_with(b"CIDFontType") || font.has(b"ToUnicode") {
+            continue;
+        }
+        let standard = subtype != b"Type0"
+            && subtype != b"Type3"
+            && matches!(
+                font.get(b"Encoding"),
+                Ok(Object::Name(n)) if n == b"WinAnsiEncoding" || n == b"MacRomanEncoding"
+            );
+        if !standard {
+            let name = font
+                .get(b"BaseFont")
+                .and_then(Object::as_name)
+                .map(|n| String::from_utf8_lossy(n).into_owned())
+                .unwrap_or_else(|_| "a font with no name".into());
+            return Err(Error::InvalidRequest(format!(
+                "PDF/A-{part}u needs every font to map its text to Unicode, and {name} does not; ask for PDF/A-{part}b"
+            )));
+        }
+    }
+    xmp::set_text(&mut packet, "pdfaid:conformance", Some("U"));
+    set_xmp_packet(&mut pdf, packet)?;
+    save(pdf, doc.name.clone())
+}
+
+/// The PDF/A part and conformance a PDF's XMP declares, such as `("3", "B")`.
+fn pdfa_level(pdf: &Pdf) -> Option<(String, String)> {
+    let packet = xmp_packet(pdf)?;
+    let part = xmp::get(&packet, "pdfaid:part")?;
+    let conformance = xmp::get(&packet, "pdfaid:conformance").unwrap_or_default();
+    Some((part, conformance.to_ascii_uppercase()))
 }
 
 fn shift_pages(bookmarks: &mut [Bookmark], offset: u32) {
@@ -1271,6 +1396,39 @@ pub(super) fn embed_file(
     Ok(())
 }
 
+/// Takes a file out of the `EmbeddedFiles` name tree and the catalog's `/AF`.
+/// A name that isn't there is no error.
+fn unembed_file(pdf: &mut Pdf, name: &str, deadline: Deadline) -> Result<()> {
+    let Some(tree) = embedded_files_tree(pdf) else {
+        return Ok(());
+    };
+    let mut entries = Vec::new();
+    name_tree_entries(pdf, &tree, &mut entries, deadline)?;
+    let before = entries.len();
+    entries.retain(|(k, _)| k != name.as_bytes());
+    if entries.len() == before {
+        return Ok(());
+    }
+    let flat: Vec<Object> = entries
+        .into_iter()
+        .flat_map(|(k, v)| [Object::String(k, StringFormat::Literal), v])
+        .collect();
+    catalog_dict_mut(pdf, b"Names")?.set("EmbeddedFiles", dictionary! { "Names" => flat });
+    if let Ok(Object::Array(list)) = pdf
+        .catalog()?
+        .get(b"AF")
+        .and_then(|a| pdf.dereference(a).map(|(_, o)| o))
+    {
+        let af: Vec<Object> = list
+            .clone()
+            .into_iter()
+            .filter(|o| !is_filespec_named(pdf, o, name))
+            .collect();
+        pdf.catalog_mut()?.set("AF", af);
+    }
+    Ok(())
+}
+
 fn is_filespec_named(pdf: &Pdf, spec: &Object, name: &str) -> bool {
     pdf.dereference(spec)
         .ok()
@@ -1405,37 +1563,84 @@ fn facturx_with(
     set_xmp_packet(pdf, packet)
 }
 
-/// Embeds `factur-x.xml` and writes the Factur-X XMP. The PDF/A identification
-/// is only touched when the input already declares PDF/A-3 (its conformance
-/// becomes `B`); a plain PDF gets the attachment and the `fx:` properties but
-/// no PDF/A claim, since true PDF/A-3 needs the input exported as PDF/A-3.
+/// Embeds the invoice XML under the name its profile mandates and writes the
+/// Factur-X XMP.
 fn facturx(pdf: &mut Pdf, xml: Vec<u8>, profile: FacturxProfile, deadline: Deadline) -> Result<()> {
-    let (level, relationship) = match profile {
-        FacturxProfile::Minimum => ("MINIMUM", "Data"),
-        FacturxProfile::BasicWl => ("BASIC WL", "Data"),
-        FacturxProfile::Basic => ("BASIC", "Alternative"),
-        FacturxProfile::En16931 => ("EN 16931", "Alternative"),
-        FacturxProfile::Extended => ("EXTENDED", "Alternative"),
-    };
+    cross_industry(
+        pdf,
+        xml,
+        &CrossIndustry {
+            standard: "Factur-X",
+            file_name: profile.file_name(),
+            relationship: profile.relationship(),
+            document_type: "INVOICE",
+            level: profile.level(),
+        },
+        deadline,
+    )
+}
+
+/// A Cross Industry document embedded in a PDF/A-3, as Factur-X and Order-X
+/// describe it in the same XMP schema.
+struct CrossIndustry {
+    standard: &'static str,
+    file_name: &'static str,
+    relationship: &'static str,
+    document_type: &'static str,
+    level: &'static str,
+}
+
+/// The names a Cross Industry document is embedded under. The `fx:` XMP
+/// describes one of them, so embedding one removes the others.
+const CROSS_INDUSTRY_NAMES: [&str; 3] = ["factur-x.xml", "xrechnung.xml", "order-x.xml"];
+
+/// Embeds the XML and writes the `fx:` XMP. The input must already be
+/// PDF/A-3: anything else would come out as a document no validator
+/// accepts, so it is refused. The PDF/A conformance it declares (B, U or A)
+/// is kept.
+fn cross_industry(
+    pdf: &mut Pdf,
+    xml: Vec<u8>,
+    doc: &CrossIndustry,
+    deadline: Deadline,
+) -> Result<()> {
+    let packet = xmp_packet(pdf);
+    let part = packet.as_deref().and_then(|p| xmp::get(p, "pdfaid:part"));
+    if part.as_deref() != Some("3") {
+        let found = match part {
+            Some(part) => format!("PDF/A-{part}"),
+            None => "not PDF/A".to_string(),
+        };
+        return Err(Error::InvalidRequest(format!(
+            "{} needs a PDF/A-3 document, and this one is {found}; export it as PDF/A-3b first",
+            doc.standard
+        )));
+    }
+    for other in CROSS_INDUSTRY_NAMES {
+        if other != doc.file_name {
+            unembed_file(pdf, other, deadline)?;
+        }
+    }
     embed_file(
         pdf,
         &Attachment {
-            name: "factur-x.xml".into(),
+            name: doc.file_name.into(),
             bytes: xml,
             mime: "text/xml".into(),
         },
-        relationship,
+        doc.relationship,
         deadline,
     )?;
-    let mut packet = xmp_packet(pdf).unwrap_or_else(xmp::empty_packet);
+    let mut packet = packet.unwrap_or_else(xmp::empty_packet);
     if !packet.contains(xmp::FACTURX_NS) {
         xmp::insert_description(&mut packet, xmp::FACTURX_SCHEMA);
     }
-    xmp::set_text(&mut packet, "fx:DocumentType", Some("INVOICE"));
-    xmp::set_text(&mut packet, "fx:DocumentFileName", Some("factur-x.xml"));
+    xmp::set_text(&mut packet, "fx:DocumentType", Some(doc.document_type));
+    xmp::set_text(&mut packet, "fx:DocumentFileName", Some(doc.file_name));
     xmp::set_text(&mut packet, "fx:Version", Some("1.0"));
-    xmp::set_text(&mut packet, "fx:ConformanceLevel", Some(level));
-    if xmp::get(&packet, "pdfaid:part").as_deref() == Some("3") {
+    xmp::set_text(&mut packet, "fx:ConformanceLevel", Some(doc.level));
+    let conformance = xmp::get(&packet, "pdfaid:conformance").map(|c| c.to_ascii_uppercase());
+    if !matches!(conformance.as_deref(), Some("B" | "U" | "A")) {
         xmp::set_text(&mut packet, "pdfaid:conformance", Some("B"));
     }
     set_xmp_packet(pdf, packet)

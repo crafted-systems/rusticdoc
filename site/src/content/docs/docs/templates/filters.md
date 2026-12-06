@@ -537,6 +537,7 @@ The argument names the kind. Each takes an object, and unknown keys are refused,
 | `event` | `title`, `start`; `end`, `location`, `description` | An iCalendar `VEVENT` |
 | `epc` | `name`, `iban`; `bic`, `amount`, `purpose`, `reference` or `text`, `info` | A SEPA credit transfer, the EPC's `BCD` format |
 | `swiss` | `account`, `creditor`; `amount`, `currency`, `debtor`, `reference`, `message`, `billing`, `alt` | A Swiss QR-bill payload, for `barcode("swissqr")` |
+| `emvco` | `accounts`, `currency`, `country`, `name`, `city`; `amount`, `mcc`, `postcode`, `once`, `reference`, `bill`, `store`, `terminal`, `purpose`, `mobile`, `loyalty`, `customer` | An EMVCo merchant payment code: Pix, PromptPay, DuitNow, PayNow, QRIS, QR Ph, VietQR and others |
 | `gs1` | An element string such as `(01)09506000134352(10)LOT7`, and `domain=` | A GS1 Digital Link, `https://id.gs1.org/01/09506000134352/10/LOT7` |
 
 `phone`, `email` and `to` take one value or a list. An address with `?`, `&`, `=`, `%`, `#`, `/` or brackets is refused, so a value can't add recipients or a body to a `mailto:` link. Phone numbers keep their digits and a leading `+`, and spaces, dots, dashes and brackets are dropped. An `address` in a vCard is text or an object with `street`, `city`, `region`, `postcode` and `country`. Dates are written `YYYY-MM-DD`.
@@ -587,6 +588,28 @@ The reference follows the account. A QR-IBAN, whose institution number is 30000 
 ```
 
 `qrdata` builds the QR code's data only. The rest of the payment part, its receipt and the scissors line are for the template to lay out.
+
+`emvco` writes the EMVCo merchant-presented QR code, the format the national payment codes of Brazil (Pix), Thailand (PromptPay), Malaysia (DuitNow), Singapore (PayNow and SGQR), Indonesia (QRIS), the Philippines (QR Ph), Vietnam (VietQR), Cambodia (KHQR), India (Bharat QR) and others are built on. Each scheme fixes which account fields its code carries and in which id, so `accounts` gives them as the scheme publishes them:
+
+- An id from 26 to 51 is a template: `id` is the scheme's identifier, written as sub-field `00`, and `fields` holds the rest by their two-digit ids.
+- An id from 02 to 25 is a card network's, and carries its `value` as it is.
+
+`accounts` is one such object or a list of them. `currency` is a letter code such as `BRL` or the ISO 4217 number such as `986`. `country` is the two-letter code. `name` holds 25 characters and `city` 15, in plain ASCII. `mcc` is the merchant category code, `0000` by default. An `amount` has two decimals, or none in yen, won, dong and Chilean pesos. `once: true` marks a code for one payment, and `once: false` one that can be paid again; leave it out when the scheme doesn't ask for it. `reference`, `bill`, `store`, `terminal`, `purpose`, `mobile`, `loyalty` and `customer` go in the additional data, 25 characters each. The checksum is added at the end.
+
+```bash test
+cat > pix.txt <<'EOF'
+{{ pix | qrdata("emvco") }}
+EOF
+curl -F template=@pix.txt -F 'data={"pix": {
+    "accounts": [{"tag": 26, "id": "br.gov.bcb.pix",
+                  "fields": {"01": "123e4567-e12b-12d1-a456-426655440000"}}],
+    "currency": "BRL", "country": "BR", "name": "Fulano de Tal",
+    "city": "BRASILIA", "reference": "***"}}' \
+  http://localhost:9027/v1/render -o pix-code.txt
+grep -q '6008BRASILIA62070503\*\*\*63041D3D' pix-code.txt
+```
+
+That's the example the Banco Central do Brasil publishes, checksum `1D3D` included. A PromptPay code puts the account in id 29, with the scheme id `A000000677010111` and the phone number or tax ID in field `01` or `02`. Draw any of them with `barcode("qr")`.
 
 ### GS1 Digital Link
 

@@ -175,6 +175,13 @@ pub struct Config {
     pub download_allow_list: Vec<String>,
     /// As `webhook_deny_list`, for `downloadFrom`.
     pub download_deny_list: Vec<String>,
+    /// Where invoice and order XML is checked against EN 16931, such as a
+    /// validator container beside the service. Unset, no check is offered.
+    pub einvoice_validator_url: Option<String>,
+    /// Time limit for one check.
+    pub einvoice_validator_timeout: Duration,
+    /// Check every invoice and order XML a request embeds, asked or not.
+    pub einvoice_validator_required: bool,
     /// What the environment got wrong, for [`Config::check`] to refuse.
     pub problems: Vec<String>,
 }
@@ -342,6 +349,9 @@ impl Default for Config {
             webhook_error_deny_list: Vec::new(),
             download_allow_list: Vec::new(),
             download_deny_list: Vec::new(),
+            einvoice_validator_url: None,
+            einvoice_validator_timeout: Duration::from_secs(30),
+            einvoice_validator_required: false,
             problems: Vec::new(),
         }
     }
@@ -618,6 +628,28 @@ impl Config {
         c.webhook_error_deny_list = list("WEBHOOK_ERROR_DENY_LIST");
         c.download_allow_list = list("DOWNLOAD_FROM_ALLOW_LIST");
         c.download_deny_list = list("DOWNLOAD_FROM_DENY_LIST");
+        if let Some(url) = get("EINVOICE_VALIDATOR_URL") {
+            let url = url.trim().to_string();
+            if url.starts_with("http://") || url.starts_with("https://") {
+                c.einvoice_validator_url = Some(url);
+            } else {
+                c.problems.push(format!(
+                    "RUSTICDOC_EINVOICE_VALIDATOR_URL must be an http:// or https:// URL, not '{url}'"
+                ));
+            }
+        }
+        if let Some(v) = duration(&get, &mut c.problems, "EINVOICE_VALIDATOR_TIMEOUT") {
+            c.einvoice_validator_timeout = v;
+        }
+        if let Some(v) = flag(&get, &mut c.problems, "EINVOICE_VALIDATOR_REQUIRED") {
+            c.einvoice_validator_required = v;
+        }
+        if c.einvoice_validator_required && c.einvoice_validator_url.is_none() {
+            c.problems.push(
+                "RUSTICDOC_EINVOICE_VALIDATOR_REQUIRED needs RUSTICDOC_EINVOICE_VALIDATOR_URL"
+                    .into(),
+            );
+        }
         for variable in ENGINE_VARIABLES {
             let name = variable.trim_start_matches("RUSTICDOC_");
             if get(name).is_some() {
@@ -1171,6 +1203,33 @@ mod tests {
         assert_eq!(c.workers, 3);
         assert_eq!(c.render_memory, 2 * 1024 * 1024 * 1024);
         assert_eq!(c.api_timeout, Duration::from_secs(60));
+    }
+
+    #[test]
+    fn the_einvoice_validator_is_an_http_url() {
+        let c = from(&[
+            ("RUSTICDOC_EINVOICE_VALIDATOR_URL", "http://validator:8080/"),
+            ("RUSTICDOC_EINVOICE_VALIDATOR_TIMEOUT", "5s"),
+            ("RUSTICDOC_EINVOICE_VALIDATOR_REQUIRED", "true"),
+        ]);
+        assert!(c.check().is_ok(), "{:?}", c.check());
+        assert_eq!(
+            c.einvoice_validator_url.as_deref(),
+            Some("http://validator:8080/")
+        );
+        assert_eq!(c.einvoice_validator_timeout, Duration::from_secs(5));
+        assert!(c.einvoice_validator_required);
+        assert!(
+            from(&[("RUSTICDOC_EINVOICE_VALIDATOR_URL", "file:///etc")])
+                .check()
+                .is_err()
+        );
+        assert!(
+            from(&[("RUSTICDOC_EINVOICE_VALIDATOR_REQUIRED", "true")])
+                .check()
+                .is_err()
+        );
+        assert_eq!(from(&[]).einvoice_validator_url, None);
     }
 
     #[test]

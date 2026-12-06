@@ -2,7 +2,7 @@
 title: Contracts and letters from a Word template
 description: Build contracts and letters from a Word template with conditional clauses and amounts in words, then watermark, encrypt or sign the PDF.
 sidebar:
-  order: 5
+  order: 6
 ---
 
 Contracts and letters change by clause, not just by name: a renewal term for one client, a confidentiality paragraph for another. Keep the wording in a Word template your legal or sales team can edit, put the conditions in tags, and send the facts as JSON. The clauses live in the document, not in string concatenation in your code.

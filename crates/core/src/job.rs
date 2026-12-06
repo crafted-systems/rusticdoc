@@ -159,7 +159,7 @@ impl Format {
     }
 }
 
-/// PDF/A conformance levels LibreOffice can export.
+/// PDF/A conformance levels the service can export.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PdfaLevel {
     #[serde(rename = "PDF/A-1b")]
@@ -168,6 +168,10 @@ pub enum PdfaLevel {
     A2b,
     #[serde(rename = "PDF/A-3b")]
     A3b,
+    #[serde(rename = "PDF/A-2u")]
+    A2u,
+    #[serde(rename = "PDF/A-3u")]
+    A3u,
     #[serde(rename = "PDF/A-4")]
     A4,
 }
@@ -178,6 +182,8 @@ impl PdfaLevel {
             "PDF/A-1B" | "1B" | "A-1B" => PdfaLevel::A1b,
             "PDF/A-2B" | "2B" | "A-2B" => PdfaLevel::A2b,
             "PDF/A-3B" | "3B" | "A-3B" => PdfaLevel::A3b,
+            "PDF/A-2U" | "2U" | "A-2U" => PdfaLevel::A2u,
+            "PDF/A-3U" | "3U" | "A-3U" => PdfaLevel::A3u,
             "PDF/A-4" | "4" | "A-4" => PdfaLevel::A4,
             other => {
                 return Err(Error::InvalidRequest(format!(
@@ -187,13 +193,73 @@ impl PdfaLevel {
         })
     }
 
-    /// LibreOffice's `SelectPdfVersion` value.
-    pub fn libreoffice_version(self) -> u32 {
+    /// The level as the API names it, such as `PDF/A-3b`.
+    pub fn name(self) -> &'static str {
+        match self {
+            PdfaLevel::A1b => "PDF/A-1b",
+            PdfaLevel::A2b => "PDF/A-2b",
+            PdfaLevel::A3b => "PDF/A-3b",
+            PdfaLevel::A2u => "PDF/A-2u",
+            PdfaLevel::A3u => "PDF/A-3u",
+            PdfaLevel::A4 => "PDF/A-4",
+        }
+    }
+
+    /// The part of ISO 19005 the level belongs to.
+    pub fn part(self) -> u8 {
         match self {
             PdfaLevel::A1b => 1,
-            PdfaLevel::A2b => 2,
-            PdfaLevel::A3b => 3,
+            PdfaLevel::A2b | PdfaLevel::A2u => 2,
+            PdfaLevel::A3b | PdfaLevel::A3u => 3,
             PdfaLevel::A4 => 4,
+        }
+    }
+
+    /// True for the "u" levels, whose text must all map to Unicode.
+    pub fn is_unicode(self) -> bool {
+        matches!(self, PdfaLevel::A2u | PdfaLevel::A3u)
+    }
+
+    /// LibreOffice's `SelectPdfVersion` value. LibreOffice has no "u"
+    /// levels: it exports them as "b", which the service then checks and
+    /// declares as "u".
+    pub fn libreoffice_version(self) -> u32 {
+        u32::from(self.part())
+    }
+}
+
+/// The parts of ISO 14289 (PDF/UA) the service can export.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PdfuaLevel {
+    /// PDF/UA-1, on PDF 1.7.
+    #[default]
+    #[serde(rename = "PDF/UA-1")]
+    Ua1,
+    /// PDF/UA-2, on PDF 2.0.
+    #[serde(rename = "PDF/UA-2")]
+    Ua2,
+}
+
+impl PdfuaLevel {
+    /// `true` and `1` mean PDF/UA-1, as they always have; `false`, `0` and
+    /// an empty value mean none.
+    pub fn parse(s: &str) -> Result<Option<Self>> {
+        Ok(match s.trim().to_ascii_uppercase().as_str() {
+            "" | "FALSE" | "0" | "NO" => None,
+            "TRUE" | "1" | "YES" | "PDF/UA" | "PDF/UA-1" | "UA-1" | "UA1" => Some(PdfuaLevel::Ua1),
+            "PDF/UA-2" | "UA-2" | "UA2" | "2" => Some(PdfuaLevel::Ua2),
+            other => {
+                return Err(Error::InvalidRequest(format!(
+                    "unknown PDF/UA level '{other}'; send true, PDF/UA-1 or PDF/UA-2"
+                )));
+            }
+        })
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            PdfuaLevel::Ua1 => "PDF/UA-1",
+            PdfuaLevel::Ua2 => "PDF/UA-2",
         }
     }
 }
@@ -256,6 +322,17 @@ pub enum Step {
         xml: Vec<u8>,
         profile: pdfops::FacturxProfile,
     },
+    /// Put the PDF into a UBL invoice or credit note, which becomes the
+    /// result. Only `sign` may follow it.
+    Ubl {
+        xml: Vec<u8>,
+    },
+    /// Embed Order-X order XML.
+    Orderx {
+        xml: Vec<u8>,
+        profile: pdfops::OrderxProfile,
+        kind: pdfops::OrderxKind,
+    },
     /// Encrypt with a user and owner password.
     Encrypt {
         user_password: String,
@@ -286,6 +363,8 @@ impl Step {
             Step::Metadata { .. } => "metadata",
             Step::Embed { .. } => "embed",
             Step::Facturx { .. } => "factur-x",
+            Step::Orderx { .. } => "order-x",
+            Step::Ubl { .. } => "ubl",
             Step::Encrypt { .. } => "encrypt",
             Step::Sign { .. } => "sign",
         }

@@ -2,7 +2,7 @@
 title: Fill PDF forms from JSON
 description: Fill the AcroForm fields of an existing PDF from JSON, tick checkboxes, flatten the result so it can't be edited, and add more PDF steps in one request.
 sidebar:
-  order: 2
+  order: 3
 ---
 
 Some forms only exist as PDFs you can't rebuild, like a government form or a supplier's order sheet. If the PDF has form fields, those fields are already the template: you send JSON keyed by field name and get the filled PDF back. The form's layout stays in the PDF, and your code only knows the field names.

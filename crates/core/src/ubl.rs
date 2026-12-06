@@ -1,0 +1,262 @@
+//! UBL 2.1 invoices and credit notes that carry their PDF, as Peppol BIS
+//! Billing 3.0 lets them: an `AdditionalDocumentReference` whose attachment
+//! is the PDF in base64. The XML is only read to find where that element
+//! goes; nothing in it is resolved, and a document with a DOCTYPE is refused.
+
+use base64::Engine as _;
+use quick_xml::NsReader;
+use quick_xml::escape::{escape, unescape};
+use quick_xml::events::Event;
+use quick_xml::name::ResolveResult;
+
+use crate::error::{Error, Result};
+
+const CAC: &[u8] = b"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
+const CBC: &[u8] = b"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
+const INVOICE: &[u8] = b"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2";
+const CREDIT_NOTE: &[u8] = b"urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2";
+
+/// The children of an Invoice that come after `AdditionalDocumentReference`,
+/// in schema order.
+const AFTER_IN_INVOICE: &[&str] = &[
+    "ProjectReference",
+    "Signature",
+    "AccountingSupplierParty",
+    "AccountingCustomerParty",
+    "PayeeParty",
+    "BuyerCustomerParty",
+    "SellerSupplierParty",
+    "TaxRepresentativeParty",
+    "Delivery",
+    "DeliveryTerms",
+    "PaymentMeans",
+    "PaymentTerms",
+    "PrepaidPayment",
+    "AllowanceCharge",
+    "TaxExchangeRate",
+    "PricingExchangeRate",
+    "PaymentExchangeRate",
+    "PaymentAlternativeExchangeRate",
+    "TaxTotal",
+    "WithholdingTaxTotal",
+    "LegalMonetaryTotal",
+    "InvoiceLine",
+];
+
+/// The same for a CreditNote, whose order differs.
+const AFTER_IN_CREDIT_NOTE: &[&str] = &[
+    "StatementDocumentReference",
+    "OriginatorDocumentReference",
+    "Signature",
+    "AccountingSupplierParty",
+    "AccountingCustomerParty",
+    "PayeeParty",
+    "BuyerCustomerParty",
+    "SellerSupplierParty",
+    "TaxRepresentativeParty",
+    "Delivery",
+    "DeliveryTerms",
+    "PaymentMeans",
+    "PaymentTerms",
+    "TaxExchangeRate",
+    "PricingExchangeRate",
+    "PaymentExchangeRate",
+    "PaymentAlternativeExchangeRate",
+    "AllowanceCharge",
+    "TaxTotal",
+    "LegalMonetaryTotal",
+    "CreditNoteLine",
+];
+
+fn invalid(message: impl Into<String>) -> Error {
+    Error::InvalidRequest(message.into())
+}
+
+/// Where the attachment goes in a UBL document, and the document's own ID.
+struct Place {
+    at: usize,
+    id: String,
+}
+
+fn find_place(xml: &[u8]) -> Result<Place> {
+    let mut reader = NsReader::from_reader(xml);
+    let mut depth = 0usize;
+    let mut after: Option<&[&str]> = None;
+    let mut id: Option<String> = None;
+    let mut id_from: Option<usize> = None;
+    loop {
+        let before = reader.buffer_position() as usize;
+        let (ns, event) = reader
+            .read_resolved_event()
+            .map_err(|e| invalid(format!("the UBL is not well-formed XML: {e}")))?;
+        let ns: Option<Vec<u8>> = match ns {
+            ResolveResult::Bound(n) => Some(n.into_inner().as_bytes().to_vec()),
+            _ => None,
+        };
+        match event {
+            Event::DocType(_) => {
+                return Err(invalid(
+                    "the UBL has a DOCTYPE, which an invoice never needs",
+                ));
+            }
+            Event::Start(ref e) | Event::Empty(ref e) => {
+                let empty = matches!(event, Event::Empty(_));
+                let local = e.local_name();
+                let local = local.into_inner();
+                if depth == 0 {
+                    after = match (ns.as_deref(), local) {
+                        (Some(INVOICE), "Invoice") => Some(AFTER_IN_INVOICE),
+                        (Some(CREDIT_NOTE), "CreditNote") => Some(AFTER_IN_CREDIT_NOTE),
+                        _ => {
+                            return Err(invalid("the XML is not a UBL 2.1 Invoice or CreditNote"));
+                        }
+                    };
+                } else if depth == 1 {
+                    let order = after.unwrap_or_default();
+                    let is_cac = ns.as_deref() == Some(CAC);
+                    if is_cac && order.contains(&local) {
+                        let id = id.ok_or_else(|| invalid("the UBL has no cbc:ID"))?;
+                        return Ok(Place { at: before, id });
+                    }
+                    if ns.as_deref() == Some(CBC) && local == "ID" && !empty {
+                        id_from = Some(reader.buffer_position() as usize);
+                    }
+                }
+                if !empty {
+                    depth += 1;
+                }
+            }
+            Event::End(_) => {
+                depth = depth.saturating_sub(1);
+                if depth == 1
+                    && let Some(from) = id_from.take()
+                {
+                    let raw = std::str::from_utf8(&xml[from..before])
+                        .map_err(|_| invalid("the UBL's cbc:ID is not UTF-8"))?;
+                    let text =
+                        unescape(raw).map_err(|e| invalid(format!("the UBL's cbc:ID: {e}")))?;
+                    id = Some(text.trim().to_string());
+                }
+                if depth == 0 {
+                    return Err(invalid(
+                        "the UBL has no AccountingSupplierParty, which every invoice has",
+                    ));
+                }
+            }
+            Event::Eof => return Err(invalid("the UBL ends before its root element closes")),
+            _ => {}
+        }
+    }
+}
+
+/// The UBL document with the PDF attached after any references it has,
+/// under the document's own ID. The element declares its namespaces, so it
+/// reads the same whatever prefixes the document uses.
+pub fn attach_pdf(ubl: &[u8], pdf: &[u8], file_name: &str) -> Result<Vec<u8>> {
+    let place = find_place(ubl)?;
+    let encoded = base64::engine::general_purpose::STANDARD.encode(pdf);
+    let element = format!(
+        "<cac:AdditionalDocumentReference xmlns:cac=\"{cac}\" xmlns:cbc=\"{cbc}\">\
+         <cbc:ID>{id}</cbc:ID>\
+         <cac:Attachment><cbc:EmbeddedDocumentBinaryObject mimeCode=\"application/pdf\" filename=\"{name}\">{encoded}</cbc:EmbeddedDocumentBinaryObject></cac:Attachment>\
+         </cac:AdditionalDocumentReference>",
+        cac = std::str::from_utf8(CAC).unwrap_or_default(),
+        cbc = std::str::from_utf8(CBC).unwrap_or_default(),
+        id = escape(place.id.as_str()),
+        name = escape(file_name),
+    );
+    let mut out = Vec::with_capacity(ubl.len() + element.len() + 2);
+    out.extend_from_slice(&ubl[..place.at]);
+    out.extend_from_slice(element.as_bytes());
+    out.extend_from_slice(b"\n  ");
+    out.extend_from_slice(&ubl[place.at..]);
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const INVOICE_DOC: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+  xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+  xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  <cbc:ID>INV-1 &amp; 2</cbc:ID>
+  <cac:AdditionalDocumentReference><cbc:ID>timesheet</cbc:ID></cac:AdditionalDocumentReference>
+  <cac:AccountingSupplierParty/>
+  <cac:InvoiceLine><cbc:ID>1</cbc:ID></cac:InvoiceLine>
+</Invoice>"#;
+
+    #[test]
+    fn the_pdf_goes_after_the_other_references_under_the_invoice_id() {
+        let out = attach_pdf(INVOICE_DOC.as_bytes(), b"%PDF-1.7", "INV \"1\".pdf").unwrap();
+        let out = String::from_utf8(out).unwrap();
+        let attached = out
+            .find("<cbc:ID>INV-1 &amp; 2</cbc:ID><cac:Attachment>")
+            .unwrap();
+        assert!(out.find("timesheet").unwrap() < attached);
+        assert!(attached < out.find("<cac:AccountingSupplierParty/>").unwrap());
+        assert!(out.contains(
+            r#"filename="INV &quot;1&quot;.pdf">JVBERi0xLjc=</cbc:EmbeddedDocumentBinaryObject>"#
+        ));
+        // Still one well-formed document.
+        roxmltree_free_check(&out);
+    }
+
+    /// Every element closes: the result parses to the end.
+    fn roxmltree_free_check(xml: &str) {
+        let mut reader = NsReader::from_reader(xml.as_bytes());
+        loop {
+            match reader.read_resolved_event() {
+                Ok((_, Event::Eof)) => break,
+                Ok(_) => {}
+                Err(e) => panic!("{e}"),
+            }
+        }
+    }
+
+    #[test]
+    fn a_credit_note_takes_it_before_its_statement_reference() {
+        let doc = r#"<cn:CreditNote xmlns:cn="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"
+  xmlns:a="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+  xmlns:b="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  <b:ID>CN-9</b:ID><a:StatementDocumentReference/><a:AccountingSupplierParty/></cn:CreditNote>"#;
+        let out = String::from_utf8(attach_pdf(doc.as_bytes(), b"x", "cn.pdf").unwrap()).unwrap();
+        assert!(
+            out.find("AdditionalDocumentReference").unwrap()
+                < out.find("a:StatementDocumentReference").unwrap()
+        );
+        assert!(out.contains("<cbc:ID>CN-9</cbc:ID>"));
+    }
+
+    #[test]
+    fn other_xml_and_doctypes_are_refused() {
+        for (doc, expected) in [
+            (
+                "<rsm:CrossIndustryInvoice xmlns:rsm=\"urn:x\"/>",
+                "not a UBL 2.1",
+            ),
+            (
+                "<!DOCTYPE Invoice [<!ENTITY x SYSTEM \"file:///etc/passwd\">]><Invoice/>",
+                "DOCTYPE",
+            ),
+            (
+                "<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\"></Invoice>",
+                "AccountingSupplierParty",
+            ),
+            (
+                "<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\"><cbc:ID xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\">1</cbc:ID>",
+                "ends before",
+            ),
+            (
+                "<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\"",
+                "not well-formed",
+            ),
+        ] {
+            let err = attach_pdf(doc.as_bytes(), b"x", "a.pdf")
+                .unwrap_err()
+                .to_string();
+            assert!(err.contains(expected), "{doc}: {err}");
+        }
+    }
+}

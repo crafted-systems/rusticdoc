@@ -183,12 +183,17 @@ pub struct SignForm {
 #[derive(ToSchema)]
 #[allow(dead_code)]
 pub struct FacturxForm {
-    /// The PDF/A-3 invoice, then the Factur-X XML.
+    /// The PDF/A-3 invoice and the invoice XML, in CII syntax, in either
+    /// order. A PDF that isn't PDF/A-3 is refused.
     #[schema(value_type = Vec<String>, format = Binary)]
     pub files: Vec<String>,
-    /// `MINIMUM`, `BASIC_WL`, `BASIC`, `EN16931` or `EXTENDED`.
+    /// `MINIMUM`, `BASIC_WL`, `BASIC`, `EN16931` (default), `EXTENDED` or
+    /// `XRECHNUNG`.
     #[schema(example = "EN16931")]
     pub profile: String,
+    /// `true` checks the XML with the service's EN 16931 validator first.
+    #[schema(rename = "validateXml")]
+    pub validate_xml: Option<bool>,
     #[schema(rename = "outputFilename")]
     pub output_filename: Option<String>,
 }
@@ -999,7 +1004,8 @@ pub fn appearance(form: &Form, image: Option<Document>) -> ApiResult<Option<sign
 
 /// Embed Factur-X XML
 ///
-/// Embeds Factur-X invoice XML and marks the PDF for it.
+/// Embeds Factur-X invoice XML in a PDF/A-3 and marks the PDF for it, which
+/// makes a Factur-X or ZUGFeRD invoice. `XRECHNUNG` embeds `xrechnung.xml`.
 #[utoipa::path(
     post, path = "/v1/pdf/factur-x", tag = "pdf",
     request_body(content_type = "multipart/form-data", content = FacturxForm),
@@ -1041,6 +1047,15 @@ pub async fn facturx(
     let doc = form.files[pdf_pos].clone();
     require_pdf(&doc)?;
     let profile = FacturxProfile::parse(form.field("profile").unwrap_or("EN16931"))?;
+    crate::validator::check_form_steps(
+        &state,
+        form.bool("validateXml"),
+        &[rusticdoc_core::job::Step::Facturx {
+            xml: xml.clone(),
+            profile,
+        }],
+    )
+    .await?;
     let name = output_name(&form, &doc, "");
     let st = state.clone();
     let job = async move {

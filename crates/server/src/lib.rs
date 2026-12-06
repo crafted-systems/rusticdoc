@@ -18,6 +18,7 @@ pub mod signing;
 pub mod stall;
 pub mod state;
 pub mod telemetry;
+pub mod validator;
 pub mod variables;
 pub mod webhook;
 

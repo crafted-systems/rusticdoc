@@ -172,7 +172,7 @@ Commands:
   watermark  Put text, an image or a PDF under the page content
   stamp      Put text, an image or a PDF over the page content
   sign       Sign cryptographically with --key and --cert (PAdES B-B to B-LTA, invisible unless --image or --x and --y are given), or, without them, place a signature image at exact coordinates, which is not a cryptographic signature
-  facturx    Embed Factur-X invoice XML
+  facturx    Embed Factur-X invoice XML in a PDF/A-3
   fields     List a form's fields as JSON
   fill       Fill a form from JSON data; tags in annotations are applied too
   overlay    Lay one PDF over another, page by page
@@ -462,7 +462,7 @@ Options:
 #### rusticdoc pdf facturx
 
 ```text
-Embed Factur-X invoice XML
+Embed Factur-X invoice XML in a PDF/A-3
 
 Usage: rusticdoc pdf facturx [OPTIONS] --xml <XML> --output <OUTPUT> <FILE>
 
@@ -472,7 +472,7 @@ Arguments:
 Options:
   -v, --verbose...         Log verbosity: -v for debug, -vv for trace
       --xml <XML>          
-      --profile <PROFILE>  [default: EN16931]
+      --profile <PROFILE>  MINIMUM, BASIC_WL, BASIC, EN16931, EXTENDED or XRECHNUNG [default: EN16931]
   -o, --output <OUTPUT>    
   -h, --help               Print help
 ```

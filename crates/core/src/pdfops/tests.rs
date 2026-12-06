@@ -346,7 +346,25 @@ async fn embed_and_facturx_attach_files() {
         2
     );
 
+    // PDF/A-2 can't carry the XML: the invoice is refused, not left invalid.
     let xml = b"<rsm:CrossIndustryInvoice/>".to_vec();
+    let err = LopdfEngine::default()
+        .facturx(&out, &xml, FacturxProfile::En16931, T)
+        .await
+        .unwrap_err();
+    assert!(err.is_client_error());
+    assert!(err.to_string().contains("this one is PDF/A-2"), "{err}");
+    let plain = doc("plain.pdf", fixtures::pages(1));
+    let err = LopdfEngine::default()
+        .facturx(&plain, &xml, FacturxProfile::En16931, T)
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("this one is not PDF/A"), "{err}");
+
+    let out = LopdfEngine::default()
+        .embed(&pdfa3(), &files, T)
+        .await
+        .unwrap();
     let out = LopdfEngine::default()
         .facturx(&out, &xml, FacturxProfile::En16931, T)
         .await
@@ -379,26 +397,15 @@ async fn embed_and_facturx_attach_files() {
         Some("factur-x.xml")
     );
     assert!(packet.contains("pdfaExtension:schemas"));
-    assert_eq!(
-        xmp::get(&packet, "pdfaid:part").as_deref(),
-        Some("2"),
-        "PDF/A-2 is left alone"
-    );
+    assert_eq!(xmp::get(&packet, "pdfaid:part").as_deref(), Some("3"));
     assert_eq!(
         xmp::get(&packet, "pdfaid:conformance").as_deref(),
         Some("B")
     );
 
-    // A PDF/A-3 input gets conformance B; a second run replaces the file.
-    let three = fixtures::pdfa_like();
-    let three = String::from_utf8_lossy(&three).replace("<pdfaid:part>2", "<pdfaid:part>3");
+    // A second run replaces the file.
     let out = LopdfEngine::default()
-        .facturx(
-            &doc("a3.pdf", three.into_bytes()),
-            &xml,
-            FacturxProfile::Minimum,
-            T,
-        )
+        .facturx(&pdfa3(), &xml, FacturxProfile::Minimum, T)
         .await
         .unwrap();
     let out = LopdfEngine::default()
@@ -407,13 +414,181 @@ async fn embed_and_facturx_attach_files() {
         .unwrap();
     let pdf = parse(&out);
     assert_eq!(embedded_file_names(&pdf), ["factur-x.xml"]);
+    let spec = embedded_spec(&pdf, "factur-x.xml");
+    assert_eq!(
+        spec.get(b"AFRelationship").unwrap().as_name().unwrap(),
+        b"Data"
+    );
     let packet = xmp_packet(&pdf).unwrap();
-    assert_eq!(xmp::get(&packet, "pdfaid:part").as_deref(), Some("3"));
     assert_eq!(
         xmp::get(&packet, "fx:ConformanceLevel").as_deref(),
         Some("MINIMUM")
     );
     assert_eq!(packet.matches("Factur-X PDFA Extension Schema").count(), 1);
+}
+
+/// A PDF/A-3b, as far as the Factur-X step can tell.
+fn pdfa3() -> Document {
+    let three = fixtures::pdfa_like();
+    let three = String::from_utf8_lossy(&three).replace("<pdfaid:part>2", "<pdfaid:part>3");
+    doc("a3.pdf", three.into_bytes())
+}
+
+#[tokio::test]
+async fn merging_pdfa_files_of_one_level_keeps_the_level() {
+    let engine = LopdfEngine::default();
+    let level =
+        |out: &Document| xmp_packet(&parse(out)).and_then(|p| super::xmp::get(&p, "pdfaid:part"));
+    let out = engine.merge(&[pdfa3(), pdfa3()], T).await.unwrap();
+    assert_eq!(parse(&out).get_pages().len(), 2);
+    assert_eq!(level(&out).as_deref(), Some("3"));
+
+    // Anything else would claim a level some of the pages were never made to.
+    for other in [
+        doc("a2.pdf", fixtures::pdfa_like()),
+        doc("b.pdf", fixtures::pages(1)),
+    ] {
+        let out = engine.merge(&[pdfa3(), other], T).await.unwrap();
+        assert_eq!(level(&out), None);
+    }
+}
+
+/// The file specification of the embedded file `name`.
+fn embedded_spec(pdf: &Pdf, name: &str) -> ::lopdf::Dictionary {
+    let af = pdf
+        .catalog()
+        .unwrap()
+        .get(b"AF")
+        .unwrap()
+        .as_array()
+        .unwrap();
+    af.iter()
+        .map(|o| pdf.get_dictionary(o.as_reference().unwrap()).unwrap())
+        .find(|d| d.get(b"F").unwrap().as_str().unwrap() == name.as_bytes())
+        .unwrap()
+        .clone()
+}
+
+#[tokio::test]
+async fn orderx_embeds_order_x_xml_and_keeps_the_pdfa_conformance() {
+    let engine = LopdfEngine::default();
+    let xml = b"<rsm:SCRDMCCBDACIOMessageStructure/>".to_vec();
+    // A PDF/A-3u stays U: the order changes nothing the letter vouches for.
+    let three_u = String::from_utf8_lossy(&pdfa3().bytes)
+        .replace("<pdfaid:conformance>B", "<pdfaid:conformance>U")
+        .into_bytes();
+    let out = engine
+        .orderx(
+            &doc("a3u.pdf", three_u),
+            &xml,
+            OrderxProfile::Basic,
+            OrderxKind::OrderResponse,
+            T,
+        )
+        .await
+        .unwrap();
+    let pdf = parse(&out);
+    assert_eq!(embedded_file_names(&pdf), ["order-x.xml"]);
+    let spec = embedded_spec(&pdf, "order-x.xml");
+    assert_eq!(
+        spec.get(b"AFRelationship").unwrap().as_name().unwrap(),
+        b"Alternative"
+    );
+    let packet = xmp_packet(&pdf).unwrap();
+    assert_eq!(
+        xmp::get(&packet, "fx:DocumentType").as_deref(),
+        Some("ORDER_RESPONSE")
+    );
+    assert_eq!(
+        xmp::get(&packet, "fx:ConformanceLevel").as_deref(),
+        Some("BASIC")
+    );
+    assert_eq!(
+        xmp::get(&packet, "pdfaid:conformance").as_deref(),
+        Some("U")
+    );
+
+    // An invoice in its place replaces the order: the XMP describes one.
+    let out = engine
+        .facturx(
+            &out,
+            b"<rsm:CrossIndustryInvoice/>",
+            FacturxProfile::En16931,
+            T,
+        )
+        .await
+        .unwrap();
+    let pdf = parse(&out);
+    assert_eq!(embedded_file_names(&pdf), ["factur-x.xml"]);
+    assert_eq!(
+        xmp::get(&xmp_packet(&pdf).unwrap(), "fx:DocumentType").as_deref(),
+        Some("INVOICE")
+    );
+
+    let err = engine
+        .orderx(
+            &doc("a.pdf", fixtures::pages(1)),
+            &xml,
+            OrderxProfile::Comfort,
+            OrderxKind::Order,
+            T,
+        )
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("Order-X needs a PDF/A-3"), "{err}");
+    assert_eq!(
+        OrderxProfile::parse("comfort").unwrap(),
+        OrderxProfile::Comfort
+    );
+    assert_eq!(
+        OrderxKind::parse("order-change").unwrap(),
+        OrderxKind::OrderChange
+    );
+    assert!(OrderxProfile::parse("EN16931").is_err());
+}
+
+#[tokio::test]
+async fn xrechnung_embeds_xrechnung_xml_in_place_of_factur_x_xml() {
+    let xml = b"<rsm:CrossIndustryInvoice/>".to_vec();
+    let out = LopdfEngine::default()
+        .facturx(&pdfa3(), &xml, FacturxProfile::En16931, T)
+        .await
+        .unwrap();
+    let out = LopdfEngine::default()
+        .facturx(&out, &xml, FacturxProfile::Xrechnung, T)
+        .await
+        .unwrap();
+    let pdf = parse(&out);
+    assert_eq!(embedded_file_names(&pdf), ["xrechnung.xml"]);
+    assert_eq!(
+        pdf.catalog()
+            .unwrap()
+            .get(b"AF")
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let spec = embedded_spec(&pdf, "xrechnung.xml");
+    assert_eq!(
+        spec.get(b"AFRelationship").unwrap().as_name().unwrap(),
+        b"Alternative"
+    );
+    let packet = xmp_packet(&pdf).unwrap();
+    assert_eq!(
+        xmp::get(&packet, "fx:ConformanceLevel").as_deref(),
+        Some("XRECHNUNG")
+    );
+    assert_eq!(
+        xmp::get(&packet, "fx:DocumentFileName").as_deref(),
+        Some("xrechnung.xml")
+    );
+    assert_eq!(xmp::get(&packet, "fx:Version").as_deref(), Some("1.0"));
+    assert_eq!(
+        FacturxProfile::parse("xrechnung").unwrap(),
+        FacturxProfile::Xrechnung
+    );
 }
 
 #[tokio::test]
@@ -1131,4 +1306,31 @@ mod encrypt_order {
         assert!(matches!(err, Error::InvalidRequest(_)), "{err}");
         assert!(!called.exists());
     }
+}
+
+#[test]
+fn unicode_levels_need_every_font_to_map_to_unicode() {
+    // Helvetica with WinAnsiEncoding: its glyph names map to Unicode.
+    let out = super::lopdf::declare_unicode(&doc("a2.pdf", fixtures::pdfa_like()), 2).unwrap();
+    let packet = xmp_packet(&parse(&out)).unwrap();
+    assert_eq!(
+        xmp::get(&packet, "pdfaid:conformance").as_deref(),
+        Some("U")
+    );
+    assert_eq!(xmp::get(&packet, "pdfaid:part").as_deref(), Some("2"));
+
+    // The export must be the part asked for.
+    let err = super::lopdf::declare_unicode(&doc("a2.pdf", fixtures::pdfa_like()), 3).unwrap_err();
+    assert!(err.to_string().contains("not PDF/A-3"), "{err}");
+
+    // A composite font with no ToUnicode map cannot be "u".
+    let mut pdf = Pdf::load_mem(&fixtures::pdfa_like()).unwrap();
+    pdf.add_object(dictionary! {
+        "Type" => "Font", "Subtype" => "Type0", "BaseFont" => "ABCDEF+Mystery",
+        "Encoding" => "Identity-H",
+    });
+    let mut bytes = Vec::new();
+    pdf.save_to(&mut bytes).unwrap();
+    let err = super::lopdf::declare_unicode(&doc("a2.pdf", bytes), 2).unwrap_err();
+    assert!(err.to_string().contains("ABCDEF+Mystery does not"), "{err}");
 }

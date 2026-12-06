@@ -269,7 +269,10 @@ pub struct Attachment {
     pub mime: String,
 }
 
-/// Factur-X profiles, from the least to the most detailed.
+/// Factur-X profiles, from the least to the most detailed, then XRECHNUNG:
+/// an EN 16931 invoice that also follows the XRechnung rules, embedded as
+/// `xrechnung.xml`. MINIMUM and BASIC WL carry no invoice lines, so they are
+/// not full EN 16931 invoices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum FacturxProfile {
@@ -278,6 +281,7 @@ pub enum FacturxProfile {
     Basic,
     En16931,
     Extended,
+    Xrechnung,
 }
 
 impl FacturxProfile {
@@ -289,6 +293,7 @@ impl FacturxProfile {
                 "BASIC" => FacturxProfile::Basic,
                 "EN16931" | "EN_16931" | "COMFORT" => FacturxProfile::En16931,
                 "EXTENDED" => FacturxProfile::Extended,
+                "XRECHNUNG" => FacturxProfile::Xrechnung,
                 other => {
                     return Err(Error::InvalidRequest(format!(
                         "unknown Factur-X profile '{other}'"
@@ -296,6 +301,105 @@ impl FacturxProfile {
                 }
             },
         )
+    }
+
+    /// The `fx:ConformanceLevel` value.
+    pub fn level(self) -> &'static str {
+        match self {
+            FacturxProfile::Minimum => "MINIMUM",
+            FacturxProfile::BasicWl => "BASIC WL",
+            FacturxProfile::Basic => "BASIC",
+            FacturxProfile::En16931 => "EN 16931",
+            FacturxProfile::Extended => "EXTENDED",
+            FacturxProfile::Xrechnung => "XRECHNUNG",
+        }
+    }
+
+    /// The name the embedded XML must have.
+    pub fn file_name(self) -> &'static str {
+        match self {
+            FacturxProfile::Xrechnung => "xrechnung.xml",
+            _ => "factur-x.xml",
+        }
+    }
+
+    /// The `/AFRelationship` of the embedded XML: `Data` for the profiles
+    /// that are not a full invoice, `Alternative` for the others.
+    pub fn relationship(self) -> &'static str {
+        match self {
+            FacturxProfile::Minimum | FacturxProfile::BasicWl => "Data",
+            _ => "Alternative",
+        }
+    }
+}
+
+/// Order-X profiles, from the least to the most detailed. Each is a
+/// subset of the UN/CEFACT Cross Industry Order, embedded as `order-x.xml`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum OrderxProfile {
+    Basic,
+    Comfort,
+    Extended,
+}
+
+impl OrderxProfile {
+    pub fn parse(s: &str) -> Result<Self> {
+        Ok(match s.trim().to_ascii_uppercase().as_str() {
+            "BASIC" => OrderxProfile::Basic,
+            "COMFORT" => OrderxProfile::Comfort,
+            "EXTENDED" => OrderxProfile::Extended,
+            other => {
+                return Err(Error::InvalidRequest(format!(
+                    "unknown Order-X profile '{other}'; use BASIC, COMFORT or EXTENDED"
+                )));
+            }
+        })
+    }
+
+    /// The `fx:ConformanceLevel` value.
+    pub fn level(self) -> &'static str {
+        match self {
+            OrderxProfile::Basic => "BASIC",
+            OrderxProfile::Comfort => "COMFORT",
+            OrderxProfile::Extended => "EXTENDED",
+        }
+    }
+}
+
+/// What an Order-X document is: an order, a change to one, or the
+/// supplier's response.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum OrderxKind {
+    Order,
+    OrderChange,
+    OrderResponse,
+}
+
+impl OrderxKind {
+    pub fn parse(s: &str) -> Result<Self> {
+        Ok(
+            match s.trim().to_ascii_uppercase().replace('-', "_").as_str() {
+                "ORDER" => OrderxKind::Order,
+                "ORDER_CHANGE" => OrderxKind::OrderChange,
+                "ORDER_RESPONSE" => OrderxKind::OrderResponse,
+                other => {
+                    return Err(Error::InvalidRequest(format!(
+                        "unknown Order-X document type '{other}'; use ORDER, ORDER_CHANGE or ORDER_RESPONSE"
+                    )));
+                }
+            },
+        )
+    }
+
+    /// The `fx:DocumentType` value.
+    pub fn document_type(self) -> &'static str {
+        match self {
+            OrderxKind::Order => "ORDER",
+            OrderxKind::OrderChange => "ORDER_CHANGE",
+            OrderxKind::OrderResponse => "ORDER_RESPONSE",
+        }
     }
 }
 
@@ -586,6 +690,18 @@ pub trait PdfEngine: Send + Sync {
         let _ = (doc, xml, profile, timeout);
         Err(unsupported(self.name(), "facturx"))
     }
+    /// Embeds the Order-X XML and writes the PDF/A-3 metadata for it.
+    async fn orderx(
+        &self,
+        doc: &Document,
+        xml: &[u8],
+        profile: OrderxProfile,
+        kind: OrderxKind,
+        timeout: Duration,
+    ) -> Result<Document> {
+        let _ = (doc, xml, profile, kind, timeout);
+        Err(unsupported(self.name(), "orderx"))
+    }
 }
 
 fn unsupported(engine: &str, op: &str) -> Error {
@@ -833,6 +949,17 @@ impl MultiEngine {
         t: Duration,
     ) -> Result<Document> {
         fallback!(self, Op::Facturx, facturx, doc, xml, p, t)
+    }
+    /// Order-X follows the engine order of Factur-X, its sibling.
+    pub async fn orderx(
+        &self,
+        doc: &Document,
+        xml: &[u8],
+        p: OrderxProfile,
+        k: OrderxKind,
+        t: Duration,
+    ) -> Result<Document> {
+        fallback!(self, Op::Facturx, orderx, doc, xml, p, k, t)
     }
     pub async fn encrypt_with(
         &self,

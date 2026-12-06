@@ -6,7 +6,7 @@ use utoipa::{Modify, OpenApi};
 
 use crate::error::ErrorBody;
 use crate::routes::{
-    aliases, assets, convert, fonts, forms, health, jobs, pdf, pdfops, render, templates,
+    aliases, assets, convert, fonts, forms, health, jobs, pdf, pdfops, render, templates, xml,
 };
 
 #[derive(OpenApi)]
@@ -37,6 +37,9 @@ use crate::routes::{
         pdfops::stamp,
         pdfops::facturx,
         pdfops::sign,
+        xml::validate,
+        xml::sign,
+        xml::asic,
         templates::upload,
         templates::list,
         templates::show,
@@ -70,6 +73,10 @@ use crate::routes::{
     ),
     components(schemas(
         ErrorBody,
+        xml::XmlValidateForm,
+        xml::XmlVerdict,
+        xml::XmlSignForm,
+        xml::AsicForm,
         templates::TemplateUploadForm,
         templates::TemplateSchema,
         templates::TemplateList,

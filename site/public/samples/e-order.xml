@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+{%- set ns = namespace(net=0) %}
+{%- for item in items %}{% set ns.net = ns.net + (item.qty * item.price) | round(2) %}{% endfor %}
+{%- set tax = (ns.net * vat_rate / 100) | round(2) %}
+<rsm:SCRDMCCBDACIOMessageStructure
+  xmlns:rsm="urn:un:unece:uncefact:data:SCRDMCCBDACIOMessageStructure:100"
+  xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:128"
+  xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:128">
+  <rsm:ExchangedDocumentContext>
+    <ram:GuidelineSpecifiedDocumentContextParameter>
+      <ram:ID>urn:order-x.eu:1p0:comfort</ram:ID>
+    </ram:GuidelineSpecifiedDocumentContextParameter>
+  </rsm:ExchangedDocumentContext>
+  <rsm:ExchangedDocument>
+    <ram:ID>{{ number }}</ram:ID>
+    <ram:TypeCode>220</ram:TypeCode>
+    <ram:IssueDateTime>
+      <udt:DateTimeString format="102">{{ issued | date("%Y%m%d") }}</udt:DateTimeString>
+    </ram:IssueDateTime>
+  </rsm:ExchangedDocument>
+  <rsm:SupplyChainTradeTransaction>
+{%- for item in items %}
+    <ram:IncludedSupplyChainTradeLineItem>
+      <ram:AssociatedDocumentLineDocument>
+        <ram:LineID>{{ loop.index }}</ram:LineID>
+      </ram:AssociatedDocumentLineDocument>
+      <ram:SpecifiedTradeProduct>
+        <ram:SellerAssignedID>{{ item.sku }}</ram:SellerAssignedID>
+        <ram:Name>{{ item.name }}</ram:Name>
+      </ram:SpecifiedTradeProduct>
+      <ram:SpecifiedLineTradeAgreement>
+        <ram:NetPriceProductTradePrice>
+          <ram:ChargeAmount>{{ "%.2f" | format(item.price) }}</ram:ChargeAmount>
+        </ram:NetPriceProductTradePrice>
+      </ram:SpecifiedLineTradeAgreement>
+      <ram:SpecifiedLineTradeDelivery>
+        <ram:RequestedQuantity unitCode="C62">{{ item.qty }}</ram:RequestedQuantity>
+      </ram:SpecifiedLineTradeDelivery>
+      <ram:SpecifiedLineTradeSettlement>
+        <ram:ApplicableTradeTax>
+          <ram:TypeCode>VAT</ram:TypeCode>
+          <ram:CategoryCode>S</ram:CategoryCode>
+          <ram:RateApplicablePercent>{{ vat_rate }}</ram:RateApplicablePercent>
+        </ram:ApplicableTradeTax>
+        <ram:SpecifiedTradeSettlementLineMonetarySummation>
+          <ram:LineTotalAmount>{{ "%.2f" | format((item.qty * item.price) | round(2)) }}</ram:LineTotalAmount>
+        </ram:SpecifiedTradeSettlementLineMonetarySummation>
+      </ram:SpecifiedLineTradeSettlement>
+    </ram:IncludedSupplyChainTradeLineItem>
+{%- endfor %}
+    <ram:ApplicableHeaderTradeAgreement>
+      <ram:BuyerReference>{{ buyer.reference }}</ram:BuyerReference>
+      <ram:SellerTradeParty>
+        <ram:Name>{{ seller.name }}</ram:Name>
+        <ram:PostalTradeAddress>
+          <ram:PostcodeCode>{{ seller.postcode }}</ram:PostcodeCode>
+          <ram:LineOne>{{ seller.street }}</ram:LineOne>
+          <ram:CityName>{{ seller.city }}</ram:CityName>
+          <ram:CountryID>{{ seller.country }}</ram:CountryID>
+        </ram:PostalTradeAddress>
+        <ram:SpecifiedTaxRegistration>
+          <ram:ID schemeID="VA">{{ seller.vat_id }}</ram:ID>
+        </ram:SpecifiedTaxRegistration>
+      </ram:SellerTradeParty>
+      <ram:BuyerTradeParty>
+        <ram:Name>{{ buyer.name }}</ram:Name>
+        <ram:PostalTradeAddress>
+          <ram:PostcodeCode>{{ buyer.postcode }}</ram:PostcodeCode>
+          <ram:LineOne>{{ buyer.street }}</ram:LineOne>
+          <ram:CityName>{{ buyer.city }}</ram:CityName>
+          <ram:CountryID>{{ buyer.country }}</ram:CountryID>
+        </ram:PostalTradeAddress>
+      </ram:BuyerTradeParty>
+    </ram:ApplicableHeaderTradeAgreement>
+    <ram:ApplicableHeaderTradeDelivery>
+      <ram:RequestedDeliverySupplyChainEvent>
+        <ram:OccurrenceDateTime>
+          <udt:DateTimeString format="102">{{ deliver_by | date("%Y%m%d") }}</udt:DateTimeString>
+        </ram:OccurrenceDateTime>
+      </ram:RequestedDeliverySupplyChainEvent>
+    </ram:ApplicableHeaderTradeDelivery>
+    <ram:ApplicableHeaderTradeSettlement>
+      <ram:OrderCurrencyCode>{{ currency }}</ram:OrderCurrencyCode>
+      <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+        <ram:LineTotalAmount>{{ "%.2f" | format(ns.net) }}</ram:LineTotalAmount>
+        <ram:TaxBasisTotalAmount>{{ "%.2f" | format(ns.net) }}</ram:TaxBasisTotalAmount>
+        <ram:TaxTotalAmount currencyID="{{ currency }}">{{ "%.2f" | format(tax) }}</ram:TaxTotalAmount>
+        <ram:GrandTotalAmount>{{ "%.2f" | format(ns.net + tax) }}</ram:GrandTotalAmount>
+      </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+    </ram:ApplicableHeaderTradeSettlement>
+  </rsm:SupplyChainTradeTransaction>
+</rsm:SCRDMCCBDACIOMessageStructure>

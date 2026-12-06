@@ -1,6 +1,7 @@
 //! `qrdata`: the text a QR code carries for Wi-Fi, a contact, an email, a
 //! call, a text message, a place, an event, a SEPA or Swiss QR-bill
-//! payment, or a GS1 Digital Link. The formats have escaping and checks of
+//! payment, an EMVCo merchant payment (Pix, PromptPay, DuitNow, PayNow,
+//! QRIS, QR Ph, VietQR and others), or a GS1 Digital Link. The formats have escaping and checks of
 //! their own, and a payload that is almost right scans as plain text or
 //! not at all, so they are built here rather than by hand in a template.
 //!
@@ -13,7 +14,8 @@ use minijinja::value::{Kwargs, Value, ValueKind};
 use minijinja::{Environment, Error, ErrorKind};
 
 /// The kinds, as the error for an unknown one lists them.
-pub const KINDS: &str = "wifi, vcard, mecard, email, tel, sms, geo, event, epc, swiss or gs1";
+pub const KINDS: &str =
+    "wifi, vcard, mecard, email, tel, sms, geo, event, epc, swiss, emvco or gs1";
 
 /// The most bytes an EPC payload may hold (EPC069-12).
 const EPC_MAX_BYTES: usize = 331;
@@ -47,6 +49,7 @@ fn filter(value: Value, kind: Option<String>, kwargs: Kwargs) -> Result<Value, E
         "event" => event(&value),
         "epc" => epc(&value),
         "swiss" => swiss(&value),
+        "emvco" => emvco(&value),
         "gs1" => gs1(&value, domain.as_deref()),
         other => Err(format!("unknown kind {other:?}; use {KINDS}")),
     }
@@ -916,6 +919,311 @@ fn gs1(v: &Value, domain: Option<&str>) -> Result<String, String> {
     Ok(out)
 }
 
+// ---------------------------------------------------------------------------
+// EMVCo merchant-presented QR (EMV QRCPS), the format national payment codes
+// such as Pix, PromptPay, DuitNow, PayNow, QRIS, QR Ph and VietQR build on.
+
+/// The most characters an EMVCo payload may hold.
+const EMVCO_MAX_CHARS: usize = 512;
+
+/// ISO 4217 numeric codes by letter code, for the currencies of the
+/// countries whose payment codes are EMVCo and the main ones besides. Any
+/// other is given as its three-digit code.
+const CURRENCIES: &[(&str, &str)] = &[
+    ("AED", "784"),
+    ("ARS", "032"),
+    ("AUD", "036"),
+    ("BDT", "050"),
+    ("BRL", "986"),
+    ("BTN", "064"),
+    ("CAD", "124"),
+    ("CHF", "756"),
+    ("CLP", "152"),
+    ("CNY", "156"),
+    ("COP", "170"),
+    ("EGP", "818"),
+    ("EUR", "978"),
+    ("GBP", "826"),
+    ("GHS", "936"),
+    ("HKD", "344"),
+    ("IDR", "360"),
+    ("INR", "356"),
+    ("JPY", "392"),
+    ("KES", "404"),
+    ("KHR", "116"),
+    ("KRW", "410"),
+    ("LAK", "418"),
+    ("LKR", "144"),
+    ("MMK", "104"),
+    ("MNT", "496"),
+    ("MXN", "484"),
+    ("MYR", "458"),
+    ("NGN", "566"),
+    ("NPR", "524"),
+    ("NZD", "554"),
+    ("PEN", "604"),
+    ("PHP", "608"),
+    ("PKR", "586"),
+    ("SAR", "682"),
+    ("SGD", "702"),
+    ("THB", "764"),
+    ("TWD", "901"),
+    ("USD", "840"),
+    ("VND", "704"),
+    ("ZAR", "710"),
+];
+
+/// Currencies written without decimals.
+const NO_DECIMALS: &[&str] = &["152", "392", "410", "704"];
+
+/// One data object: two digits of id, two of length, then the value.
+fn tlv(out: &mut String, id: &str, value: &str) -> Result<(), String> {
+    let len = value.chars().count();
+    if len > 99 {
+        return Err(format!(
+            "field {id} holds {len} characters, over the 99 a field may hold"
+        ));
+    }
+    write!(out, "{id}{len:02}{value}").map_err(|e| e.to_string())
+}
+
+/// Printable ASCII, as EMVCo's root fields are.
+fn printable(key: &str, s: &str) -> Result<(), String> {
+    if !s.chars().all(|c| (' '..='~').contains(&c)) {
+        return Err(format!(
+            "{key} is printable ASCII: letters without accents, digits and signs"
+        ));
+    }
+    Ok(())
+}
+
+/// A two-digit id from a number or a string such as `"01"`.
+fn two_digits(
+    key: &str,
+    v: &Value,
+    range: std::ops::RangeInclusive<u32>,
+) -> Result<String, String> {
+    let n = match v.kind() {
+        ValueKind::Number => u32::try_from(v.clone()).ok(),
+        ValueKind::String => v.as_str().and_then(|s| s.trim().parse::<u32>().ok()),
+        _ => None,
+    };
+    match n {
+        Some(n) if range.contains(&n) => Ok(format!("{n:02}")),
+        _ => Err(format!(
+            "{key} is a number from {:02} to {:02}",
+            range.start(),
+            range.end()
+        )),
+    }
+}
+
+/// The CRC-16/CCITT-FALSE EMVCo ends a payload with, over everything before it.
+fn crc16(data: &str) -> u16 {
+    let mut crc = 0xFFFFu16;
+    for b in data.bytes() {
+        crc ^= u16::from(b) << 8;
+        for _ in 0..8 {
+            crc = if crc & 0x8000 != 0 {
+                (crc << 1) ^ 0x1021
+            } else {
+                crc << 1
+            };
+        }
+    }
+    crc
+}
+
+/// One merchant account: ids 02 to 25 carry a network's value as it is;
+/// ids 26 to 51 a template of the scheme's id (sub-field 00) and its fields.
+fn emvco_account(out: &mut String, a: &Value) -> Result<(), String> {
+    let a = object(a, &["tag", "id", "fields", "value"]).map_err(|e| format!("accounts: {e}"))?;
+    let tag = two_digits(
+        "accounts: tag",
+        &a.get_attr("tag").map_err(|e| e.to_string())?,
+        2..=51,
+    )?;
+    if tag.as_str() < "26" {
+        let value = required(a, "value").map_err(|e| format!("accounts {tag}: {e}"))?;
+        printable(&format!("accounts {tag} value"), &value)?;
+        if text(a, "id")?.is_some() {
+            return Err(format!(
+                "accounts {tag}: tags 02 to 25 carry a value, not an id"
+            ));
+        }
+        return tlv(out, &tag, &value);
+    }
+    if text(a, "value")?.is_some() {
+        return Err(format!(
+            "accounts {tag}: tags 26 to 51 carry an id and fields, not a value"
+        ));
+    }
+    let id = required(a, "id").map_err(|e| format!("accounts {tag}: {e}"))?;
+    printable(&format!("accounts {tag} id"), &id)?;
+    let mut inner = String::new();
+    tlv(&mut inner, "00", &id)?;
+    let fields = a.get_attr("fields").map_err(|e| e.to_string())?;
+    if !(fields.is_undefined() || fields.is_none()) {
+        if fields.kind() != ValueKind::Map {
+            return Err(format!(
+                "accounts {tag}: fields is an object of ids such as \"01\""
+            ));
+        }
+        let mut sorted = Vec::new();
+        for key in fields.try_iter().map_err(|e| e.to_string())? {
+            let sub = two_digits(&format!("accounts {tag}: a field id"), &key, 1..=99)?;
+            let value = text(&fields, &key.to_string())?.unwrap_or_default();
+            printable(&format!("accounts {tag} field {sub}"), &value)?;
+            sorted.push((sub, value));
+        }
+        sorted.sort();
+        for (sub, value) in sorted {
+            if !value.is_empty() {
+                tlv(&mut inner, &sub, &value)?;
+            }
+        }
+    }
+    tlv(out, &tag, &inner)
+}
+
+fn emvco(v: &Value) -> Result<String, String> {
+    let v = object(
+        v,
+        &[
+            "accounts",
+            "mcc",
+            "currency",
+            "amount",
+            "country",
+            "name",
+            "city",
+            "postcode",
+            "once",
+            "bill",
+            "mobile",
+            "store",
+            "loyalty",
+            "reference",
+            "customer",
+            "terminal",
+            "purpose",
+        ],
+    )?;
+    let mut out = String::new();
+    tlv(&mut out, "00", "01")?;
+    let once = v.get_attr("once").map_err(|e| e.to_string())?;
+    if !(once.is_undefined() || once.is_none()) {
+        tlv(&mut out, "01", if flag(v, "once")? { "12" } else { "11" })?;
+    }
+    let accounts = v.get_attr("accounts").map_err(|e| e.to_string())?;
+    let mut count = 0;
+    if accounts.kind() == ValueKind::Seq {
+        for a in accounts.try_iter().map_err(|e| e.to_string())? {
+            emvco_account(&mut out, &a)?;
+            count += 1;
+        }
+    } else if accounts.kind() == ValueKind::Map {
+        emvco_account(&mut out, &accounts)?;
+        count = 1;
+    }
+    if count == 0 {
+        return Err(
+            "accounts is required: the scheme and the account to pay, such as \
+                    {\"tag\": 26, \"id\": \"br.gov.bcb.pix\", \"fields\": {\"01\": \"key\"}}"
+                .into(),
+        );
+    }
+    let mcc = text(v, "mcc")?.unwrap_or_else(|| "0000".into());
+    if mcc.len() != 4 || !mcc.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(format!(
+            "mcc is a four-digit merchant category code, not {mcc:?}"
+        ));
+    }
+    tlv(&mut out, "52", &mcc)?;
+    let currency = required(v, "currency")?.to_ascii_uppercase();
+    let currency = if currency.len() == 3 && currency.bytes().all(|b| b.is_ascii_digit()) {
+        currency
+    } else {
+        CURRENCIES
+            .iter()
+            .find(|(alpha, _)| *alpha == currency)
+            .map(|(_, numeric)| numeric.to_string())
+            .ok_or_else(|| {
+                format!("currency {currency:?} is not one this knows; give its ISO 4217 number, such as 986")
+            })?
+    };
+    tlv(&mut out, "53", &currency)?;
+    if let Some(n) = number(v, "amount")? {
+        if n <= 0.0 {
+            return Err("amount is more than 0".into());
+        }
+        let whole = NO_DECIMALS.contains(&currency.as_str());
+        let amount = if whole {
+            if n.fract() != 0.0 {
+                return Err(format!("amounts in currency {currency} have no decimals"));
+            }
+            format!("{n:.0}")
+        } else {
+            let cents = (n * 100.0).round();
+            if (cents - n * 100.0).abs() > 1e-6 {
+                return Err("amount has at most two decimals".into());
+            }
+            format!("{:.2}", cents / 100.0)
+        };
+        if amount.len() > 13 {
+            return Err("amount holds at most 13 characters".into());
+        }
+        tlv(&mut out, "54", &amount)?;
+    }
+    let country = required(v, "country")?.to_ascii_uppercase();
+    if country.len() != 2 || !country.bytes().all(|b| b.is_ascii_uppercase()) {
+        return Err(format!(
+            "country is a two-letter ISO code such as BR, not {country:?}"
+        ));
+    }
+    tlv(&mut out, "58", &country)?;
+    for (key, id, max) in [("name", "59", 25), ("city", "60", 15)] {
+        let value = required(v, key)?;
+        max_len(key, &value, max)?;
+        printable(key, &value)?;
+        tlv(&mut out, id, &value)?;
+    }
+    if let Some(postcode) = text(v, "postcode")? {
+        max_len("postcode", &postcode, 10)?;
+        printable("postcode", &postcode)?;
+        tlv(&mut out, "61", &postcode)?;
+    }
+    let mut extra = String::new();
+    for (key, id) in [
+        ("bill", "01"),
+        ("mobile", "02"),
+        ("store", "03"),
+        ("loyalty", "04"),
+        ("reference", "05"),
+        ("customer", "06"),
+        ("terminal", "07"),
+        ("purpose", "08"),
+    ] {
+        if let Some(value) = text(v, key)? {
+            max_len(key, &value, 25)?;
+            printable(key, &value)?;
+            tlv(&mut extra, id, &value)?;
+        }
+    }
+    if !extra.is_empty() {
+        tlv(&mut out, "62", &extra)?;
+    }
+    out.push_str("6304");
+    write!(out, "{:04X}", crc16(&out)).map_err(|e| e.to_string())?;
+    let len = out.chars().count();
+    if len > EMVCO_MAX_CHARS {
+        return Err(format!(
+            "the payload is {len} characters, and an EMVCo code holds at most {EMVCO_MAX_CHARS}"
+        ));
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -934,6 +1242,7 @@ mod tests {
             "event" => event(&value),
             "epc" => epc(&value),
             "swiss" => swiss(&value),
+            "emvco" => emvco(&value),
             "gs1" => gs1(&value, None),
             _ => unreachable!(),
         }
@@ -1183,5 +1492,60 @@ mod tests {
             run("email", json!("first.last+tag@example.co.uk")).unwrap(),
             "mailto:first.last+tag@example.co.uk"
         );
+    }
+
+    #[test]
+    fn emvco_builds_the_published_pix_example() {
+        let pix = json!({
+            "accounts": [{"tag": 26, "id": "br.gov.bcb.pix",
+                          "fields": {"01": "123e4567-e12b-12d1-a456-426655440000"}}],
+            "currency": "BRL", "country": "BR", "name": "Fulano de Tal",
+            "city": "BRASILIA", "reference": "***"
+        });
+        assert_eq!(
+            run("emvco", pix).unwrap(),
+            "00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-426655440000\
+             5204000053039865802BR5913Fulano de Tal6008BRASILIA62070503***63041D3D"
+        );
+    }
+
+    #[test]
+    fn emvco_writes_amounts_initiation_and_checks_its_fields() {
+        let promptpay = json!({
+            "once": true,
+            "accounts": {"tag": "29", "id": "A000000677010111", "fields": {"01": "0066812345678"}},
+            "currency": "764", "amount": 120.5, "country": "th", "name": "Shop", "city": "Bangkok"
+        });
+        let out = run("emvco", promptpay).unwrap();
+        assert!(out.starts_with("000201010212"));
+        assert!(out.contains("29370016A00000067701011101130066812345678"));
+        assert!(out.contains("53037645406120.50"));
+        assert!(out.contains("5802TH"));
+        let crc = u16::from_str_radix(&out[out.len() - 4..], 16).unwrap();
+        assert_eq!(crc, crc16(&out[..out.len() - 4]));
+
+        let yen = json!({"accounts": [{"tag": 2, "value": "4111"}], "currency": "JPY",
+                         "amount": 1500, "country": "JP", "name": "A", "city": "Tokyo"});
+        assert!(run("emvco", yen).unwrap().contains("54041500"));
+
+        let base = json!({"accounts": [{"tag": 26, "id": "x"}], "currency": "SGD",
+                          "country": "SG", "name": "A", "city": "Singapore"});
+        assert!(run("emvco", base.clone()).is_ok());
+        for (key, bad) in [
+            ("name", json!("A name far longer than twenty-five")),
+            ("city", json!("São Paulo")),
+            ("currency", json!("XXX")),
+            ("country", json!("SGP")),
+            ("amount", json!(1.234)),
+            ("mcc", json!("12")),
+            ("accounts", json!([])),
+            ("accounts", json!([{"tag": 52, "id": "x"}])),
+            ("accounts", json!([{"tag": 26, "value": "x"}])),
+            ("accounts", json!([{"tag": 3}])),
+        ] {
+            let mut v = base.clone();
+            v[key] = bad;
+            assert!(run("emvco", v.clone()).is_err(), "{v}");
+        }
     }
 }

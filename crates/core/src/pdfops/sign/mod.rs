@@ -32,6 +32,7 @@ use super::{blocking, lopdf::DEFAULT_MAX_BYTES, require_pdf};
 use crate::error::{Error, Result};
 use crate::job::Document;
 
+pub mod asic;
 mod cms;
 mod dss;
 mod incremental;
@@ -46,6 +47,9 @@ mod settings;
 mod tests;
 pub mod tsa;
 mod verify;
+pub mod xades;
+#[cfg(test)]
+mod xades_tests;
 
 pub use keys::Signer;
 pub use net::{Outbound, OutboundRequest};
@@ -477,14 +481,151 @@ impl Signing {
         renew_with(doc, network, SystemTime::now(), timeout).await
     }
 
+    /// The key and level an XAdES signature uses. XAdES goes to B-T here: a
+    /// request for more is refused, and a service default past B-T gives B-T.
+    fn xml_signing(&self, options: &SignOptions) -> Result<(Arc<Signer>, Level)> {
+        options.validate()?;
+        if options.appearance.is_some() {
+            return Err(Error::InvalidRequest(
+                "a visible signature needs a PDF; an XML signature has no appearance".into(),
+            ));
+        }
+        if options.certify.is_some() {
+            return Err(Error::InvalidRequest(
+                "'certify' applies to PDF signatures only".into(),
+            ));
+        }
+        if let Some(level) = options.level.filter(|l| *l > Level::BT) {
+            return Err(Error::InvalidRequest(format!(
+                "XML signatures here go up to b-t, not {}; ask for b-b or b-t",
+                level.name()
+            )));
+        }
+        let level = options.level.unwrap_or(self.level).min(Level::BT);
+        if level == Level::BT {
+            self.check_network("level b-t")?;
+        }
+        let signer = self.key(options.key.as_deref())?.clone();
+        signer.usable_at(SystemTime::now())?;
+        Ok((signer, level))
+    }
+
+    /// Refuses an XML signature this service cannot make, before any work.
+    pub fn check_xml(&self, options: &SignOptions) -> Result<()> {
+        self.xml_signing(options).map(|_| ())
+    }
+
+    /// A signature timestamp over `built`, for B-T.
+    async fn xades_timestamp(
+        &self,
+        built: &xades::Built,
+        level: Level,
+        deadline: Instant,
+        timeout: Duration,
+    ) -> Result<Option<Vec<u8>>> {
+        if level < Level::BT {
+            return Ok(None);
+        }
+        let tsa = self
+            .tsa
+            .as_ref()
+            .ok_or_else(|| Error::Status(503, "no timestamp authority is configured".into()))?;
+        let outbound = self
+            .outbound
+            .as_deref()
+            .ok_or_else(|| Error::Status(503, "no outbound client is configured".into()))?;
+        let token = tsa
+            .stamp(
+                outbound,
+                &built.timestamp_digest()?,
+                time_left(deadline, timeout)?,
+            )
+            .await?;
+        Ok(Some(token.der))
+    }
+
+    /// Signs an XML document with an enveloped XAdES signature: in a UBL
+    /// document, inside its signature extension; in other XML, as the last
+    /// child of the root.
+    pub async fn sign_xml(
+        &self,
+        doc: &Document,
+        options: &SignOptions,
+        timeout: Duration,
+    ) -> Result<Document> {
+        let (signer, level) = self.xml_signing(options)?;
+        if doc.bytes.len() > DEFAULT_MAX_BYTES {
+            return Err(Error::InvalidRequest(format!(
+                "'{}' is {} bytes, over the {DEFAULT_MAX_BYTES} byte limit",
+                doc.name,
+                doc.bytes.len()
+            )));
+        }
+        let deadline = Instant::now() + timeout;
+        let bytes = doc.bytes.clone();
+        let (placement, built) = blocking(time_left(deadline, timeout)?, move |_| {
+            let placement = xades::placement(&bytes)?;
+            let reference = xades::enveloped_reference(&placement.prepared)?;
+            let built = xades::build(&signer, &[reference], SystemTime::now(), placement.cert_ref)?;
+            Ok((placement, built))
+        })
+        .await?;
+        let token = self
+            .xades_timestamp(&built, level, deadline, timeout)
+            .await?;
+        let signed = xades::place(&placement, &built.element(token.as_deref()));
+        Ok(Document::new(doc.name.clone(), signed))
+    }
+
+    /// An ASiC-E container named `name` holding `docs`, with a detached
+    /// XAdES signature over each of them.
+    pub async fn asic(
+        &self,
+        docs: Vec<Document>,
+        options: &SignOptions,
+        name: &str,
+        timeout: Duration,
+    ) -> Result<Document> {
+        let (signer, level) = self.xml_signing(options)?;
+        asic::check_files(&docs)?;
+        let total: usize = docs.iter().map(|d| d.bytes.len()).sum();
+        if total > DEFAULT_MAX_BYTES {
+            return Err(Error::InvalidRequest(format!(
+                "the files come to {total} bytes, over the {DEFAULT_MAX_BYTES} byte limit"
+            )));
+        }
+        let deadline = Instant::now() + timeout;
+        let references: Vec<xades::Reference> = docs
+            .iter()
+            .map(|d| xades::detached_reference(&d.name, &d.bytes, d.content_type()))
+            .collect();
+        let built = blocking(time_left(deadline, timeout)?, move |_| {
+            xades::build(&signer, &references, SystemTime::now(), xades::CertRef::V2)
+        })
+        .await?;
+        let token = self
+            .xades_timestamp(&built, level, deadline, timeout)
+            .await?;
+        let signatures = asic::signatures_xml(&built.element(token.as_deref()));
+        let bytes = blocking(time_left(deadline, timeout)?, move |_| {
+            asic::container(&docs, &signatures)
+        })
+        .await?;
+        Ok(Document::new(name.to_string(), bytes))
+    }
+
     /// Signs `doc` as `options` say, within `timeout` for the whole of it,
-    /// timestamp and validation data included.
+    /// timestamp and validation data included. An XML document gets an
+    /// enveloped XAdES signature; see [`Signing::sign_xml`].
     pub async fn sign(
         &self,
         doc: &Document,
         options: &SignOptions,
         timeout: Duration,
     ) -> Result<Document> {
+        if doc.extension() == "xml" {
+            return self.sign_xml(doc, options, timeout).await;
+        }
         self.check(options)?;
         let signer = self.key(options.key.as_deref())?.clone();
         let mut options = options.clone();

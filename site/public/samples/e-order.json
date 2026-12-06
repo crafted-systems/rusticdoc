@@ -1,0 +1,27 @@
+{
+  "number": "PO-7730",
+  "issued": "2026-11-02",
+  "deliver_by": "2026-11-09",
+  "currency": "EUR",
+  "vat_rate": 21,
+  "buyer": {
+    "name": "Harbour Café",
+    "street": "48 Sample Avenue",
+    "postcode": "3011 CD",
+    "city": "Rotterdam",
+    "country": "NL",
+    "reference": "KITCHEN-2"
+  },
+  "seller": {
+    "name": "Northwind Coffee B.V.",
+    "street": "12 Example Road",
+    "postcode": "1011 AB",
+    "city": "Amsterdam",
+    "country": "NL",
+    "vat_id": "NL000099998B57"
+  },
+  "items": [
+    { "sku": "BEANS-1KG", "name": "Single-origin beans, 1 kg", "qty": 12, "price": 24.0 },
+    { "sku": "FILTER-100", "name": "Paper filters, box of 100", "qty": 6, "price": 9.5 }
+  ]
+}

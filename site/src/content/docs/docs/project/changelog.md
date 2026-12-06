@@ -9,6 +9,29 @@ sidebar:
 
 rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. A new minor number, like 0.2.0, may change behaviour you rely on, and its entry here says what changed. A new patch number, like 0.1.1, fixes faults and may add features, without changing what works. Pin the exact version, and read the entry before you move to a new minor one.
 
+## Unreleased
+
+E-invoices are a step of the conversion. A `convert` to PDF that a `factur-x` step follows exports PDF/A-3b, and so does `/v1/convert` with `facturxXml`, so a Factur-X or ZUGFeRD invoice no longer needs `pdfa=PDF/A-3b` in the request. [Make e-invoices](/docs/use-cases/e-invoices/) is a new guide, with an EN 16931 invoice XML template filled from JSON.
+
+- `facturxTemplate` on `/v1/render` takes the invoice XML as a template and fills it with the same `data` as the document, so one request makes the PDF, the XML and the invoice that holds both.
+- The `XRECHNUNG` profile embeds the XML as `xrechnung.xml`, on the render and convert routes, `/v1/pdf/factur-x` and `rusticdoc pdf facturx`.
+- Requests that can't give a valid invoice get a `400` that says what to change. Before, they made a PDF that validators reject:
+  - `factur-x` on a PDF that isn't PDF/A-3. Convert it first with `/v1/pdf/convert` and `pdfa=PDF/A-3b`, or put `convert` before `factur-x`.
+  - A `pdfa` level other than `PDF/A-3b` with `factur-x`.
+  - `convert`, `pdfa`, `pdfua` or `encrypt` after `factur-x`, which includes `userPassword` with `facturxXml` on `/v1/convert`.
+- Embedding with another profile replaces the invoice already in the PDF, whichever of the two names it has.
+- Merging PDFs that all declare the same PDF/A level keeps that level. Before, the merged file lost its PDF/A metadata, so `merge=true` with `facturxXml` on `/v1/convert` couldn't make a valid invoice.
+
+More e-invoice and document standards:
+
+- A `ubl` step attaches the PDF to a UBL 2.1 invoice or credit note, such as a Peppol BIS Billing 3.0 one, and returns the UBL XML. Send it as `ublXml`, or as `ublTemplate` to fill it from the request's `data`. A [sample Peppol template](/samples/e-invoice-ubl.xml) passes the EN 16931 rules.
+- An `order-x` step embeds a purchase order in a PDF/A-3, as Order-X, with `orderxXml` or `orderxTemplate`, `orderxProfile` and `orderxDocumentType`. It keeps the rules of `factur-x`, and the two don't go in one request. There's a [sample order template](/samples/e-order.xml).
+- `RUSTICDOC_EINVOICE_VALIDATOR_URL` names an EN 16931 validator that you run next to the service. It can be the KoSIT validator in daemon mode, or the one built on Mustang in `deploy/einvoice-validator`, which the Compose file starts with `--profile einvoice`. `validateXml=true` checks the XML a request embeds and refuses a failing one with a `422` and the report. `RUSTICDOC_EINVOICE_VALIDATOR_REQUIRED=true` checks every one. `/v1/xml/validate` checks one file.
+- XML takes XAdES signatures at `b-b` or `b-t`, with the PDF signing keys. `sign` after `ubl` signs the UBL invoice inside its signature extension, and `/v1/xml/sign` signs one XML file. `/v1/xml/asic` puts files in an ASiC-E container with one signature over all of them, which is how a CII invoice is signed.
+- `pdfa` takes `PDF/A-2u` and `PDF/A-3u`. The service checks that every font maps its text to Unicode before it declares the level. Factur-X and Order-X accept `PDF/A-3u`.
+- `pdfua=PDF/UA-2` exports PDF/UA-2, which is PDF 2.0, alone or with `PDF/A-4`. `pdfua=true` still means PDF/UA-1. HTML goes to LibreOffice for PDF/UA-2.
+- The `qr` filter makes EMVCo merchant-presented codes with `qrdata("emvco", ...)`, the format of Pix, PromptPay, DuitNow, QRIS and other national payment codes. The checksum is worked out for you.
+
 ## 0.7.0
 
 Released on 5 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.7.0`, for amd64 and arm64.

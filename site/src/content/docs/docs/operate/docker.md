@@ -88,6 +88,7 @@ Compose passes these on to the service, and leaves empty ones unset:
 | `RUSTICDOC_WORKERS` | `2` |
 | `RUSTICDOC_API_KEY` | Empty |
 | `RUSTICDOC_WEBHOOK_SECRET` | Empty |
+| `RUSTICDOC_EINVOICE_VALIDATOR_URL` | Empty |
 | `RUSTICDOC_LOG_LEVEL` | `info` |
 | `RUSTICDOC_RENDER_MEMORY` | `1GB` |
 | `RUSTICDOC_RENDER_WORKERS` | `4` |
@@ -95,6 +96,15 @@ Compose passes these on to the service, and leaves empty ones unset:
 | `AWS_ENDPOINT`, `AWS_ALLOW_HTTP`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Passed only if set |
 
 To pass any other setting from the [configuration reference](/docs/reference/configuration/), add it to the file.
+
+The `einvoice` profile adds an EN 16931 validator built on Mustang, from [`deploy/einvoice-validator`](https://github.com/crafted-systems/rusticdoc/tree/main/deploy/einvoice-validator). It runs read-only, with no capabilities, and the service reaches it by name:
+
+```bash
+RUSTICDOC_EINVOICE_VALIDATOR_URL=http://einvoice-validator:8080/ \
+  docker compose -f deploy/compose.yaml --profile einvoice up -d --build
+```
+
+`RUSTICDOC_VALIDATOR_IMAGE` names the validator's image, `rusticdoc-einvoice-validator:local` by default, and `RUSTICDOC_VALIDATOR_MEM_LIMIT` its `mem_limit`, `1g` by default. See [check against EN 16931](/docs/use-cases/e-invoices/#check-against-en-16931).
 
 ## Stop and upgrade
 

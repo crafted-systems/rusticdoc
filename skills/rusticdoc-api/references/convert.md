@@ -82,8 +82,8 @@ These apply when the output is a PDF, and LibreOffice ignores them otherwise. Ap
 
 | Field | Default | What it does |
 |---|---|---|
-| `pdfa` | None | Exports as `PDF/A-1b`, `PDF/A-2b`, `PDF/A-3b` or `PDF/A-4` |
-| `pdfua` | `false` | Exports as PDF/UA |
+| `pdfa` | None | Exports as `PDF/A-1b`, `PDF/A-2b`, `PDF/A-2u`, `PDF/A-3b`, `PDF/A-3u` or `PDF/A-4`. The "u" levels also promise that all text maps to Unicode, which the service checks |
+| `pdfua` | `false` | Exports as PDF/UA. `true` or `PDF/UA-1` gives PDF/UA-1. `PDF/UA-2` gives PDF/UA-2, which is PDF 2.0, so it goes with `PDF/A-4` or no PDF/A level |
 | `landscape` | `false` | Turns every page to landscape first |
 | `paperSize` | The document's | Gives every page this size. See [page size and margins](#page-size-and-margins) |
 | `margin` | The document's | Gives every page these margins |
@@ -138,7 +138,7 @@ The text reflows to the new page, as it would if you changed the page setup in W
 
 ## Finish the result in one request
 
-`/v1/convert` also runs PDF steps from fields you send, in this fixed order after conversion: merge, split, watermark, stamp, rotate, flatten, optimize, bookmarks, metadata, embed, Factur-X, encrypt.
+`/v1/convert` also runs PDF steps from fields you send, in this fixed order after conversion: merge, split, watermark, stamp, rotate, flatten, optimize, bookmarks, metadata, embed, Factur-X or Order-X, UBL, encrypt.
 
 | To run | Send |
 |---|---|
@@ -149,7 +149,9 @@ The text reflows to the new page, as it would if you changed the page setup in W
 | Optimize | `optimizeImages=true`, or any `imageQuality`. The value isn't used on this route |
 | Bookmarks, metadata | `bookmarks`, `metadata` as JSON |
 | Embed | `embeds` files, optionally `embedsMetadata` |
-| Factur-X | `facturxXml` file, optionally `facturxConformanceLevel` |
+| Factur-X | `facturxXml` file, optionally `facturxConformanceLevel`. The PDF is exported as PDF/A-3b, and encryption can't be added. See [make e-invoices](https://rusticdoc.com/docs/use-cases/e-invoices/) |
+| Order-X | `orderxXml` file, optionally `orderxProfile` and `orderxDocumentType`. The PDF is exported as PDF/A-3b |
+| UBL | `ublXml` file. The result is the UBL invoice with the PDF inside |
 | Encrypt | `userPassword` or `ownerPassword` |
 
 ```bash

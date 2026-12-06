@@ -2,7 +2,7 @@
 title: Certificates in bulk
 description: Render a certificate or badge for every person in a JSON list with one request, and get a ZIP of PDFs back, each with its own name, photo or QR code.
 sidebar:
-  order: 4
+  order: 5
 ---
 
 A course, an event or a staff list needs the same certificate or badge for many people, each with a name, a date and maybe a photo or a code to check it by. Design one certificate in Word, type tags where the details go, and send the list as JSON. `POST /v1/render/batch` fills the template once per person and returns a ZIP. The design stays in the template, and your code only sends the list.
