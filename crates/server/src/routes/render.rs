@@ -411,7 +411,7 @@ pub struct RenderJson {
     ),
     responses(
         (status = 200, description = "The rendered file", content_type = "application/octet-stream", body = BinaryFile,
-            headers(("X-Page-Count" = u32, description = "How many pages the file has, when it is a PDF of up to 32 MB"))),
+            headers(("X-Page-Count" = u32, description = "How many pages the file has, when it is a PDF of up to 32 MB, or a UBL invoice of up to 48 MB, whose count is the pages of every PDF it carries; left out when they cannot all be counted"))),
         (status = 202, description = "Accepted as a background job (`Prefer: respond-async`)", body = crate::routes::jobs::JobSchema),
         (status = 204, description = "Accepted; the result goes to the webhook"),
         (status = 400, description = "The request is wrong", body = ErrorBody), (status = 401, description = "Credentials required", body = ErrorBody), (status = 422, description = "The template failed to render", body = ErrorBody),
@@ -768,7 +768,7 @@ pub async fn run(
     ),
     responses(
         (status = 200, description = "A ZIP of the rendered files", content_type = "application/zip", body = BinaryFile,
-            headers(("X-Page-Counts" = String, description = "How many pages each file in the ZIP has, like `3,12,0`, in the order the ZIP lists them; 0 for a file that is not a PDF"))),
+            headers(("X-Page-Counts" = String, description = "How many pages each file in the ZIP has, like `3,12,0`, in the order the ZIP lists them; a UBL invoice counts every PDF it carries, and any other file is 0; left out when a UBL invoice cannot be counted"))),
         (status = 202, description = "Accepted as a background job (`Prefer: respond-async`)", body = crate::routes::jobs::JobSchema),
         (status = 204, description = "Accepted; the result goes to the webhook"),
         (status = 400, description = "The request is wrong", body = ErrorBody), (status = 422, description = "The template failed to render", body = ErrorBody),

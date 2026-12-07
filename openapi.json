@@ -2222,7 +2222,7 @@
                   "format": "int32",
                   "minimum": 0
                 },
-                "description": "How many pages the file has, when it is a PDF of up to 32 MB"
+                "description": "How many pages the file has, when it is a PDF of up to 32 MB, or a UBL invoice of up to 48 MB, whose count is the pages of every PDF it carries; left out when they cannot all be counted"
               }
             },
             "content": {
@@ -2364,7 +2364,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "How many pages each file in the ZIP has, like `3,12,0`, in the order the ZIP lists them; 0 for a file that is not a PDF"
+                "description": "How many pages each file in the ZIP has, like `3,12,0`, in the order the ZIP lists them; a UBL invoice counts every PDF it carries, and any other file is 0; left out when a UBL invoice cannot be counted"
               }
             },
             "content": {

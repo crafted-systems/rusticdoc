@@ -470,13 +470,22 @@ pub async fn zip_off_thread(
 pub const MAX_COUNTED_FILES: usize = 1000;
 /// The largest PDF in a ZIP whose pages are counted, as for a PDF on its own.
 const MAX_COUNTED_PDF_BYTES: u64 = 32 * 1024 * 1024;
+/// The largest UBL document whose PDF is counted: room for a 32 MB PDF in
+/// base64, and the invoice around it.
+pub const MAX_COUNTED_XML_BYTES: u64 = 48 * 1024 * 1024;
 
 /// How many pages each file in `zip` has, in the order the archive lists its
-/// files: 0 for one that is not a PDF, that is larger than 32 MB or that
-/// cannot be read. For a caller that meters by length and is sent several
-/// files at once. An error when the archive cannot be read, holds more than
+/// files: 0 for a file that is not a PDF, or is a PDF larger than 32 MB or
+/// that cannot be read. A `.xml` file that is a UBL invoice or credit note
+/// has the pages of the PDFs it carries, as [`crate::ubl::page_count`] counts
+/// them, and other XML is a 0. For a caller that meters by length and is
+/// sent several files at once.
+///
+/// An error when the archive cannot be read, holds more than
 /// [`MAX_COUNTED_FILES`] files, or the time runs out: a list with a count
-/// missing would put every count after it against the wrong file.
+/// missing would put every count after it against the wrong file. An error
+/// too for an XML file over 48 MB, or a UBL invoice whose PDFs can't all be
+/// counted: a 0 there would let pages through uncounted.
 pub fn zip_page_counts(zip: &Document, deadline: &pdfops::Deadline) -> Result<Vec<u32>> {
     use std::io::Read as _;
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip.bytes.as_ref()))?;
@@ -490,23 +499,38 @@ pub fn zip_page_counts(zip: &Document, deadline: &pdfops::Deadline) -> Result<Ve
         deadline.check()?;
         let mut entry = archive.by_index(index)?;
         let name = entry.name()?.to_string();
-        let pdf = name.to_ascii_lowercase().ends_with(".pdf");
-        if !pdf || entry.is_dir() || entry.size() > MAX_COUNTED_PDF_BYTES {
+        let lower = name.to_ascii_lowercase();
+        let (pdf, xml) = (lower.ends_with(".pdf"), lower.ends_with(".xml"));
+        if !(pdf || xml) || entry.is_dir() {
             counts.push(0);
             continue;
         }
+        let limit = if xml {
+            MAX_COUNTED_XML_BYTES
+        } else {
+            MAX_COUNTED_PDF_BYTES
+        };
         // The size is the archive's word; what is read is bounded all the same.
         let mut bytes = Vec::new();
-        let read = entry
-            .by_ref()
-            .take(MAX_COUNTED_PDF_BYTES + 1)
-            .read_to_end(&mut bytes);
-        let whole = read.is_ok() && bytes.len() as u64 <= MAX_COUNTED_PDF_BYTES;
-        counts.push(if whole {
-            pdfops::page_count(&Document::new(name, bytes)).unwrap_or(0)
+        let read = if entry.size() > limit {
+            None
         } else {
-            0
-        });
+            entry.by_ref().take(limit + 1).read_to_end(&mut bytes).ok()
+        };
+        let whole = read.is_some() && bytes.len() as u64 <= limit;
+        if xml {
+            if !whole {
+                return Err(Error::InvalidRequest(format!(
+                    "'{name}' in the ZIP is XML that can't be read within {} MB to count its pages",
+                    MAX_COUNTED_XML_BYTES / (1024 * 1024)
+                )));
+            }
+            counts.push(crate::ubl::page_count(&bytes, deadline)?.unwrap_or(0));
+        } else if whole {
+            counts.push(pdfops::page_count(&Document::new(name, bytes)).unwrap_or(0));
+        } else {
+            counts.push(0);
+        }
     }
     Ok(counts)
 }

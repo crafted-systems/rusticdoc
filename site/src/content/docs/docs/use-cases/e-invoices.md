@@ -97,7 +97,7 @@ grep -q 'mimeCode="application/pdf"' INV-2041.xml
 grep -o '<cbc:PayableAmount currencyID="EUR">439.23</cbc:PayableAmount>' INV-2041.xml
 ```
 
-The `ubl` step turns the result around: what comes back is the UBL invoice, with the PDF in an `AdditionalDocumentReference` under the invoice number. Only `sign` may follow it. The PDF needs no PDF/A level. When the XML is made somewhere else, send it filled as `ublXml`. A credit note works too.
+The `ubl` step turns the result around: what comes back is the UBL invoice, with the PDF in an `AdditionalDocumentReference` under the invoice number. Only `sign` may follow it. The PDF needs no PDF/A level. When the XML is made somewhere else, send it filled as `ublXml`. A credit note works too. The `x-page-count` header gives the pages of the PDF inside, as it would for the PDF on its own, and adds the pages of any PDF your XML already carried.
 
 Your access point sends the invoice on the Peppol network. It also checks the Peppol rules, which go further than EN 16931, such as the format of the Peppol IDs.
 

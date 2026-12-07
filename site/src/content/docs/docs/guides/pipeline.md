@@ -207,8 +207,8 @@ The file is named after `outputFilename`, or after the template if you didn't se
 | `x-request-id` | Every response | The id of this request, which also appears in the logs and on webhook deliveries. Send your own `X-Request-Id` to set it |
 | `content-disposition` | Files | `attachment; filename="..."` |
 | `x-fonts-used` | PDF results of up to 32 MB | The fonts named in the PDF, like `LiberationSans, LiberationSans-Bold`. Check it to catch a font that fell back. See [fonts](/docs/guides/fonts/) |
-| `x-page-count` | PDF results of up to 32 MB, and every page preview | How many pages the document has |
-| `x-page-counts` | ZIP results of up to 256 MB and 1000 files | How many pages each file in the ZIP has, like `3,12,0`, in the order the ZIP lists its files. A file that isn't a PDF, or is a PDF over 32 MB, is a `0`. The header is left out when the files can't all be counted within 10 seconds |
+| `x-page-count` | PDF results of up to 32 MB, UBL invoices of up to 48 MB, and every page preview | How many pages the document has. A UBL invoice or credit note, like the result of the `ubl` step, has the pages of every PDF it carries. One whose PDFs can't all be counted has no header |
+| `x-page-counts` | ZIP results of up to 256 MB and 1000 files | How many pages each file in the ZIP has, like `3,12,0`, in the order the ZIP lists its files. A UBL invoice counts the pages of every PDF it carries. Any other file, or a PDF over 32 MB, is a `0`. The header is left out when the files can't all be counted within 10 seconds, or when an XML file is over 48 MB or is a UBL invoice whose PDFs can't all be counted |
 | `server-timing` | Files | Milliseconds per stage, like `template;dur=18, convert;dur=67` |
 | `x-rusticdoc-version` | Authenticated routes, and every route when no credentials are configured | The service version |
 | `x-content-type-options` | Every response | `nosniff` |
