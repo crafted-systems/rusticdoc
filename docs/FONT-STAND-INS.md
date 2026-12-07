@@ -1,6 +1,6 @@
 # Font stand-ins: assessment of the SmartCollect suggestion
 
-> Since Fulgur was replaced by Fagus, HTML gets stand-ins the same way: the renamed copies of F2 are handed to Fagus as font data. The Fulgur and fontique details below are kept as the record of why.
+> HTML is laid out by Fagus, which gets stand-ins as the renamed copies of F2, handed to it as font data. The analysis below was written for the HTML engine of the time and its font library, fontique, and is kept as the record of why.
 
 An assessment of "rusticdoc feature suggestion: control over font stand-ins" (SmartCollect, 2026-11-26, after moving 37 servers to 0.3.1). It checks each claim against the code and the stock `ghcr.io/crafted-systems/rusticdoc:0.3.1` image, scores it, and picks a solution.
 
@@ -9,7 +9,7 @@ An assessment of "rusticdoc feature suggestion: control over font stand-ins" (Sm
 | # | Status | Where it differs from the plan below |
 |---|---|---|
 | F1 | Built: `RUSTICDOC_FONT_RULES_DIR` (`/font-rules` in the image), read by LibreOffice workers, HTML render workers and validation, and part of the reload signature. Reload returns `ignored_rules` and logs them, and startup logs them too | None |
-| F2 | Built, on by default | No Fulgur change was needed. The service gives Fulgur a copy of each stand-in face with its `name` table rewritten to the missing family (`crates/core/src/sfnt.rs`), through the font-asset API Fulgur already has. Only families the page or its stylesheets name are copied, found in one pass. There is no `RUSTICDOC_HTML_FONT_ALIASES` switch |
+| F2 | Built, on by default | No engine change was needed. The service gives Fagus a copy of each stand-in face with its `name` table rewritten to the missing family (`crates/core/src/sfnt.rs`), as font data. Only families the page or its stylesheets name are copied, found in one pass. There is no `RUSTICDOC_HTML_FONT_ALIASES` switch |
 | F3 | Built as same-style stand-ins in `deploy/fonts-class.conf` (`101-rusticdoc-class.conf` in the image) | Calibri Light goes to Carlito and Arial Narrow and Microsoft Sans Serif to Liberation Sans, which are closer than Noto Sans. Arial MT is a metric alias to Liberation Sans. Segoe UI and the CJK aliases moved to the same-style file, because none of them keep widths, so validation now lists them in `missing_fonts`. The LibreOffice default-font spike was not done |
 | F4 | Built: `font_substitutes` in the validation result, warnings that name the stand-in, rules reloaded with the catalog | The fallback differs by application, measured in the image: Word follows its font table (`swiss` gives Noto Sans, else Noto Serif), Calc follows each Excel font's `family` the other way round (`1`, serif, gives Noto Serif, else Noto Sans), and Impress gives Noto Sans whatever the file says. OpenDocument fallbacks weren't measured, so `drawn_with` is absent for them |
 | F5 | Not built | Optional, as recommended |
@@ -40,7 +40,7 @@ Each proposed feature gets a verdict and a priority.
 
 ## How this was checked
 
-- **Code:** the missing-font report (`crates/core/src/fonts.rs`), the reload route (`crates/server/src/routes/fonts.rs`), the generated fontconfig files for LibreOffice workers (`crates/core/src/convert/worker.rs`) and HTML render workers (`crates/core/src/render.rs`), and Fulgur 0.41 with fontique 0.6, the font library it uses.
+- **Code:** the missing-font report (`crates/core/src/fonts.rs`), the reload route (`crates/server/src/routes/fonts.rs`), the generated fontconfig files for LibreOffice workers (`crates/core/src/convert/worker.rs`) and HTML render workers (`crates/core/src/render.rs`), and the HTML engine of the time with fontique 0.6, the font library it used.
 - **Image:** the stock 0.3.1 image was run locally. One-line DOCX and HTML files were sent to `POST /v1/convert`, and the face actually used was read from the `x-fonts-used` header. Operator rules were mounted into `/etc/fonts/conf.d` early (`05-`) and late (`99-`), and `POST /v1/templates/validate` was run against a mapped font.
 
 ## R1. A missing font changes how a letter looks
@@ -80,7 +80,7 @@ Reproduced exactly:
 | `serif`, `monospace`, `sans-serif` | n/a | Noto Serif, DejaVu Sans Mono, Noto Sans |
 | `'Times New Roman', 'Liberation Serif'` | n/a | Liberation Serif |
 
-The cause is confirmed in code. fontique, the font library under Fulgur, asks fontconfig only to resolve the generic families (`serif`, `sans-serif` and so on, in `backend/fontconfig.rs`). It looks up named families by name in its own table and never applies fontconfig's `<alias>` rules. So every alias in `deploy/fonts.conf`, the CJK ones included, does nothing for HTML.
+The cause is confirmed in code. fontique, the font library under the HTML engine of the time, asks fontconfig only to resolve the generic families (`serif`, `sans-serif` and so on, in `backend/fontconfig.rs`). It looks up named families by name in its own table and never applies fontconfig's `<alias>` rules. So every alias in `deploy/fonts.conf`, the CJK ones included, does nothing for HTML.
 
 The suggestion calls this cheap to fix by adding stand-ins to each `font-family` list. Adding them is not cheap to do correctly. See F2.
 
@@ -133,7 +133,7 @@ All of that means editing documents sent by clients.
 
 **Better: alias at the font collection.** fontique already supports this. `Collection::register_fonts(blob, Some(FontInfoOverride { family_name: Some("Times New Roman"), .. }))` registers Liberation Serif's files under the name Times New Roman, and keeps each file's weight and style. Before a render, for each alias whose source family isn't loaded and whose target is, the service registers the target's files under the source name. Nothing in the HTML changes, and the shorthand, SVG and every stylesheet are covered with no parsing.
 
-- **What it needs:** Fulgur 0.41 calls `register_fonts(blob, None)` in `fulgur-blitz/src/blitz_adapter.rs`. That needs a small API there, such as `AssetBundle::add_font_bytes_as(family, bytes)`. Send it upstream to fulgur-rs, and carry a `[patch]` fork until it lands.
+- **What it needs:** the HTML engine of the time called `register_fonts(blob, None)` in its Blitz adapter. That needs a small API there, such as `AssetBundle::add_font_bytes_as(family, bytes)`. Send it upstream, and carry a `[patch]` fork until it lands.
 - **Cost bound:** register only aliases whose source name appears anywhere in the page or its stylesheets. A substring check is linear, and a false positive only costs one extra registration. Render workers start fresh for each job, so nothing leaks between requests.
 - **Single source of truth:** the same parsed alias set as F4, from the image's rules plus the operator's, so the two engines can't drift apart again.
 - **Rollout:** this changes output: pages naming Times New Roman, Arial, Calibri or a CJK font switch fonts. rusticdoc is before 1.0 and the current behaviour is a bug, so turn it on by default, with a changelog entry and `RUSTICDOC_HTML_FONT_ALIASES=off` as the escape hatch for one release.
@@ -205,5 +205,5 @@ The suggestion asks for a limit and an audit line. Both exist already: reload ac
 
 1. F1 and F4 together. They share the alias parser and the reload hook. Ship them with the docs fix for single-file mounts and file names.
 2. The stock class aliases from F3, in the same release, with a changelog entry, since they change output for those names.
-3. F2: the Fulgur PR first, then the collection alias, on by default.
+3. F2: the upstream engine change first, then the collection alias, on by default.
 4. The LibreOffice default-font spike, and F5 only if someone still needs it.
