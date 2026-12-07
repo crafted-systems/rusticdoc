@@ -13,6 +13,8 @@ rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. 
 
 - `htmlEngine=fulgur`, the old name of the HTML engine, gets a `400` like any other unknown engine, in requests and in the CLI's `--html-engine`. Send `fagus`, or leave the field out, since Fagus is the default.
 
+- A UBL invoice or credit note, like the result of the `ubl` step, says how many pages it carries in [`x-page-count`](/docs/guides/pipeline/#response-headers): the pages of every PDF inside it. Each UBL invoice in a ZIP has its count in `x-page-counts`. A service that meters by length can then count a UBL result. Before, the header was left out, and the ZIP gave a `0`. A UBL invoice whose PDFs can't all be counted, such as one carrying an encrypted PDF, goes out with no `x-page-count`, and a ZIP with one in it, or with an XML file over 48 MB, goes out with no `x-page-counts`.
+
 ## 0.8.0
 
 Released on 6 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.8.0`, for amd64 and arm64.
