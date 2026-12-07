@@ -39,10 +39,8 @@ pub fn is_html(doc: &Document) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum HtmlEngine {
-    /// Fagus: CSS layout with paged media, no network. `fulgur`, the engine
-    /// before it, is read as this one.
+    /// Fagus: CSS layout with paged media, no network.
     #[default]
-    #[serde(alias = "fulgur")]
     Fagus,
     /// LibreOffice's Writer/Web import, for simple HTML.
     LibreOffice,
@@ -51,7 +49,7 @@ pub enum HtmlEngine {
 impl HtmlEngine {
     pub fn parse(s: &str) -> Result<Self> {
         match s.trim().to_ascii_lowercase().as_str() {
-            "fagus" | "fulgur" => Ok(Self::Fagus),
+            "fagus" => Ok(Self::Fagus),
             "libreoffice" => Ok(Self::LibreOffice),
             other => Err(Error::InvalidRequest(format!(
                 "'htmlEngine' is '{other}'; use 'fagus' or 'libreoffice'"
@@ -659,12 +657,6 @@ mod tests {
     #[test]
     fn engines_parse_and_assets_are_checked() {
         assert_eq!(HtmlEngine::parse("Fagus").unwrap(), HtmlEngine::Fagus);
-        // The engine before Fagus, by its old name.
-        assert_eq!(HtmlEngine::parse("fulgur").unwrap(), HtmlEngine::Fagus);
-        assert_eq!(
-            serde_json::from_str::<HtmlEngine>("\"fulgur\"").unwrap(),
-            HtmlEngine::Fagus
-        );
         assert_eq!(
             HtmlEngine::parse("libreoffice").unwrap(),
             HtmlEngine::LibreOffice

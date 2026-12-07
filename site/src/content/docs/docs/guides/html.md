@@ -107,7 +107,7 @@ A family the service doesn't have falls back with no error, as Chrome falls back
 
 ## Choose LibreOffice instead
 
-`htmlEngine=libreoffice` sends HTML to LibreOffice. LibreOffice ignores `assets` and only handles simple layouts. `htmlEngine=fulgur`, the name of the engine before Fagus, still works and means Fagus. Any other value gets a `400`.
+`htmlEngine=libreoffice` sends HTML to LibreOffice. LibreOffice ignores `assets` and only handles simple layouts. Any value other than `fagus` or `libreoffice` gets a `400`.
 
 ## Limits
 

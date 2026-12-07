@@ -65,7 +65,7 @@ A call to `/v1/render` goes through up to three stages.
 
 First, the template is filled. Tags use a Jinja-style syntax, evaluated by minijinja, so loops, conditions and filters behave the way you'd expect if you've used Jinja or Twig. A loop inside a Word table repeats the row. A tag that Word quietly split into pieces, because you fixed a typo halfway through it, still works. Filters format money, dates and numbers for 62 languages and regions, and insert images, QR codes, barcodes and native charts.
 
-Then, if you ask for it, the result is converted. Office files go through LibreOffice. HTML goes through [Fulgur](https://github.com/fulgur-rs/fulgur), a layout engine for print, so there's no browser in the image at all.
+Then, if you ask for it, the result is converted. Office files go through LibreOffice. HTML goes through [Fagus](https://fagus.niklasforst.de/docs), a layout engine for print, so there's no browser in the image at all.
 
 Last, PDF steps run on the output. Merge it with other files, add a watermark, make it PDF/A for archiving, encrypt it, or sign it with a PAdES signature that validates in tools like pdfsig and pyHanko.
 
