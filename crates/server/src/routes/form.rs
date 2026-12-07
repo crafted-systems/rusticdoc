@@ -611,6 +611,20 @@ pub async fn download(out: Output) -> Response {
                 (fonts, None)
             }
         }
+    } else if out.content_type == "application/xml"
+        && out.bytes.len() as u64 <= rusticdoc_core::job::MAX_COUNTED_XML_BYTES
+    {
+        // A UBL invoice carries its PDF, as the `ubl` step makes it: its
+        // count is the pages of the PDFs inside, so a caller that meters by
+        // length reads the same header whichever form the invoice takes. A
+        // UBL invoice that can't be counted, and XML that is not one, go out
+        // without the header.
+        let pages =
+            rusticdoc_core::ubl::page_count_off_thread(out.bytes.clone(), PAGE_COUNT_TIMEOUT)
+                .await
+                .ok()
+                .flatten();
+        (Vec::new(), pages)
     } else {
         (Vec::new(), None)
     };

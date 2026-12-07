@@ -4276,7 +4276,7 @@ async fn order_x_and_ubl_steps_take_their_xml_from_templates() {
         .oneshot(post_binary(
             "/v1/render",
             &[
-                ("template", Some("INV-7.pdf"), fixtures::pages(1)),
+                ("template", Some("INV-7.pdf"), fixtures::pages(3)),
                 ("steps", None, b"ubl".to_vec()),
                 ("data", None, br#"{"number": "INV-7"}"#.to_vec()),
                 (
@@ -4295,6 +4295,8 @@ async fn order_x_and_ubl_steps_take_their_xml_from_templates() {
             .unwrap()
             .contains("xml")
     );
+    // The pages of the PDF inside, as a PDF result would count them.
+    assert_eq!(res.headers()["x-page-count"], "3");
     let ubl = text(res).await;
     assert!(
         ubl.contains("<cbc:ID>INV-7</cbc:ID><cac:Attachment>"),
@@ -4304,6 +4306,80 @@ async fn order_x_and_ubl_steps_take_their_xml_from_templates() {
         ubl.contains("mimeCode=\"application/pdf\" filename=\"INV-7.pdf\""),
         "{ubl}"
     );
+
+    // Split first, and each UBL document in the ZIP counts its own PDF.
+    let res = router
+        .clone()
+        .oneshot(post_binary(
+            "/v1/render",
+            &[
+                ("template", Some("INV-7.pdf"), fixtures::pages(5)),
+                ("steps", None, b"split,ubl".to_vec()),
+                ("splitMode", None, b"intervals".to_vec()),
+                ("splitSpan", None, b"2".to_vec()),
+                (
+                    "ublXml",
+                    Some("invoice.xml"),
+                    UBL_TEMPLATE.replace("{{ number }}", "INV-7").into_bytes(),
+                ),
+            ],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK, "{}", text(res).await);
+    assert_eq!(res.headers()[header::CONTENT_TYPE], "application/zip");
+    assert_eq!(res.headers()["x-page-counts"], "2,2,1");
+
+    // A UBL invoice that already carries a PDF that can't be read can't be
+    // counted: no header for one, and none for a ZIP, never a 0 that would
+    // let the pages of the PDF the step attached through uncounted.
+    let unreadable = UBL_TEMPLATE.replace("{{ number }}", "INV-7").replace(
+        "<cac:AccountingSupplierParty>",
+        r#"<cac:AdditionalDocumentReference><cbc:ID>x</cbc:ID><cac:Attachment><cbc:EmbeddedDocumentBinaryObject mimeCode="application/pdf">aGVsbG8=</cbc:EmbeddedDocumentBinaryObject></cac:Attachment></cac:AdditionalDocumentReference><cac:AccountingSupplierParty>"#,
+    );
+    for (steps, many) in [("ubl", false), ("split,ubl", true)] {
+        let res = router
+            .clone()
+            .oneshot(post_binary(
+                "/v1/render",
+                &[
+                    ("template", Some("INV-7.pdf"), fixtures::pages(5)),
+                    ("steps", None, steps.as_bytes().to_vec()),
+                    ("splitMode", None, b"intervals".to_vec()),
+                    ("splitSpan", None, b"2".to_vec()),
+                    (
+                        "ublXml",
+                        Some("invoice.xml"),
+                        unreadable.clone().into_bytes(),
+                    ),
+                ],
+            ))
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK, "{}", text(res).await);
+        assert_eq!(
+            res.headers()[header::CONTENT_TYPE] == "application/zip",
+            many,
+            "{steps}"
+        );
+        assert!(res.headers().get("x-page-count").is_none(), "{steps}");
+        assert!(res.headers().get("x-page-counts").is_none(), "{steps}");
+    }
+
+    // XML that carries no PDF has no pages to count.
+    let res = router
+        .clone()
+        .oneshot(post_form(
+            "/v1/render",
+            &[
+                ("template", Some("note.xml"), "<note>{{ text }}</note>"),
+                ("data", None, r#"{"text": "hello"}"#),
+            ],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK, "{}", text(res).await);
+    assert!(res.headers().get("x-page-count").is_none());
 
     let res = router
         .clone()
