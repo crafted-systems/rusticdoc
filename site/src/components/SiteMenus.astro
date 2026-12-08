@@ -4,54 +4,62 @@
 // to the blog and the About page. Each menu is a disclosure that works without JavaScript.
 // With a mouse it also opens on hover; a small script does that, closes the
 // others, and closes on Escape or a click elsewhere.
+import { localize, words, type Lang } from '../i18n';
+
 interface Props {
-  /** The page's path, to mark the menu it belongs to. */
+  /** The page's English path, to mark the menu it belongs to. */
   path: string;
+  /** The page's language. The docs leave it out: they are in English. */
+  lang?: Lang;
 }
-const { path } = Astro.props;
+const { path, lang = 'en' } = Astro.props;
+const m = words(lang).frame.menus;
+const p = m.product;
+const d = m.docs;
+const home = (anchor: string) => localize(lang, `/${anchor}`);
 
 const menus = [
   {
-    label: 'Product',
+    label: p.label,
     current: path === '/',
     columns: [
       {
-        title: 'What it does',
+        title: p.doesTitle,
         items: [
-          { href: '/#how-it-works', title: 'How it works', text: 'A template and JSON in, a finished document out' },
-          { href: '/#formats', title: 'Formats', text: 'The templates it reads and the files it writes' },
-          { href: '/#made-for', title: 'What it’s for', text: 'Invoices, reports and PDF forms' },
+          { href: home('#how-it-works'), ...p.howItWorks },
+          { href: home('#formats'), ...p.formats },
+          { href: home('#made-for'), ...p.madeFor },
         ],
       },
       {
-        title: 'How you use it',
+        title: p.useTitle,
         items: [
-          { href: '/#building-blocks', title: 'Building blocks', text: 'Templates, conversion and PDF steps in one request' },
-          { href: '/#run-it', title: 'Ways to run it', text: 'One container, many replicas or the command line' },
-          { href: '/#questions', title: 'Questions', text: 'What people ask before they start' },
+          { href: home('#building-blocks'), ...p.blocks },
+          { href: home('#run-it'), ...p.runIt },
+          { href: home('#questions'), ...p.questions },
         ],
       },
     ],
   },
   {
-    label: 'Docs',
+    label: d.label,
     current: path.startsWith('/docs/'),
     columns: [
       {
-        title: 'Learn',
+        title: d.learnTitle,
         items: [
-          { href: '/docs/start/quickstart/', title: 'Quickstart', text: 'Fill your first template in five minutes' },
-          { href: '/docs/templates/syntax/', title: 'Write templates', text: 'Tags, loops, conditions and filters' },
-          { href: '/docs/reference/api/', title: 'HTTP API', text: 'Every route, field and response' },
-          { href: '/docs/operate/docker/', title: 'Run it', text: 'Docker, Kubernetes, sizing and logs' },
+          { href: '/docs/start/quickstart/', ...d.quickstart },
+          { href: '/docs/templates/syntax/', ...d.templates },
+          { href: '/docs/reference/api/', ...d.api },
+          { href: '/docs/operate/docker/', ...d.run },
         ],
       },
       {
-        title: 'Project',
+        title: d.projectTitle,
         items: [
-          { href: '/docs/project/security-overview/', title: 'Security', text: 'How it handles documents from strangers' },
-          { href: '/docs/project/changelog/', title: 'Changelog', text: 'What each release contains' },
-          { href: '/docs/project/known-limits/', title: 'Known limits', text: 'What it doesn’t do' },
+          { href: '/docs/project/security-overview/', ...d.security },
+          { href: '/docs/project/changelog/', ...d.changelog },
+          { href: '/docs/project/known-limits/', ...d.limits },
         ],
       },
     ],
@@ -84,18 +92,18 @@ const menus = [
       </div>
     </details>
   ))}
-  <a class="site-menu-link" href="/blog/" aria-current={path.startsWith('/blog/') ? 'page' : undefined}>Blog</a>
-  <a class="site-menu-link" href="/about/" aria-current={path === '/about/' ? 'page' : undefined}>About</a>
+  <a class="site-menu-link" href="/blog/" aria-current={path.startsWith('/blog/') ? 'page' : undefined}>{m.blog}</a>
+  <a class="site-menu-link" href={localize(lang, '/about/')} data-about aria-current={path === '/about/' ? 'page' : undefined}>{m.about}</a>
 </div>
 
 <style>
   /* Panels hang from the group of menus, not from each button, so a wide
      two-column panel lines up with the right edge of the group and stays on
      screen beside the theme switch or the edge of the window. */
-  .site-menus { position: relative; display: flex; align-items: center; gap: 0.25rem; }
+  .site-menus { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
   .site-menu { position: static; }
   summary {
-    display: inline-flex; align-items: center; gap: 0.35rem; list-style: none; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 0.35rem; list-style: none; cursor: pointer; white-space: nowrap;
     color: var(--ink); font-size: 0.98rem; font-weight: 500; line-height: 1.5;
     padding: 0.42rem 0.8rem; border-radius: var(--r-small);
   }
@@ -127,7 +135,7 @@ const menus = [
      top bar styles its own links, so the page's own link is matched to the
      menus here: colour and weight, no fill. */
   .site-menu-link {
-    display: inline-flex; align-items: center; text-decoration: none;
+    display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap;
     color: var(--ink); font-size: 0.98rem; font-weight: 500; line-height: 1.5;
     padding: 0.42rem 0.8rem; border-radius: var(--r-small);
   }

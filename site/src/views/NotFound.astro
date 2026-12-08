@@ -1,0 +1,19 @@
+---
+// The page for a path with no page, in any of the site's languages. The Worker
+// serves the nearest 404.html above the path asked for, so a missing page
+// under /fr/ gets the French one.
+import Base from '../layouts/Base.astro';
+import { fill, localize, words, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const w = words(lang).notFound;
+---
+<Base lang={lang} title={w.title} description={w.description} path="/404/">
+  <header class="page-head">
+    <h1>{w.heading}</h1>
+    <p set:html={fill(w.text, { docs: '/docs/', home: localize(lang, '/') })} />
+  </header>
+</Base>

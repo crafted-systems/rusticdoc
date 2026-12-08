@@ -1,0 +1,325 @@
+{
+  "frame": {
+    "skip": "Zum Inhalt springen",
+    "homeLabel": "rusticdoc-Startseite",
+    "github": "GitHub",
+    "quickstart": "Schnellstart",
+    "theme": {
+      "group": "Farbschema",
+      "light": "Hell",
+      "dark": "Dunkel",
+      "auto": "Wie das Gerät"
+    },
+    "language": {
+      "group": "Sprache",
+      "docsNote": "Dokumentation und Blog gibt es nur auf Englisch."
+    },
+    "menus": {
+      "product": {
+        "label": "Produkt",
+        "doesTitle": "Was es kann",
+        "useTitle": "So nutzen Sie es",
+        "howItWorks": { "title": "So funktioniert’s", "text": "Eine Vorlage und JSON hinein, ein fertiges Dokument heraus" },
+        "formats": { "title": "Formate", "text": "Welche Vorlagen es liest und welche Dateien es schreibt" },
+        "madeFor": { "title": "Wofür es gedacht ist", "text": "Rechnungen, Berichte und PDF-Formulare" },
+        "blocks": { "title": "Bausteine", "text": "Vorlagen, Konvertierung und PDF-Schritte in einer Anfrage" },
+        "runIt": { "title": "So betreiben Sie es", "text": "Ein Container, viele Replikas oder die Kommandozeile" },
+        "questions": { "title": "Fragen", "text": "Was vor dem Einstieg oft gefragt wird" }
+      },
+      "docs": {
+        "label": "Doku",
+        "learnTitle": "Lernen",
+        "projectTitle": "Projekt",
+        "quickstart": { "title": "Schnellstart", "text": "Ihre erste Vorlage in fünf Minuten füllen" },
+        "templates": { "title": "Vorlagen schreiben", "text": "Platzhalter, Schleifen, Bedingungen und Filter" },
+        "api": { "title": "HTTP-API", "text": "Jede Route, jedes Feld, jede Antwort" },
+        "run": { "title": "Betrieb", "text": "Docker, Kubernetes, Dimensionierung und Logs" },
+        "security": { "title": "Sicherheit", "text": "Wie es mit Dokumenten von Fremden umgeht" },
+        "changelog": { "title": "Changelog", "text": "Was jedes Release enthält" },
+        "limits": { "title": "Bekannte Grenzen", "text": "Was es nicht kann" }
+      },
+      "blog": "Blog",
+      "about": "Über uns"
+    },
+    "footer": {
+      "blurb": "Halten Sie das Dokumentlayout aus Ihrem Code heraus und füllen Sie Vorlagen mit JSON, in einem Container, den Sie selbst betreiben. Open Source unter der <a href=\"{licence}\">Apache-2.0-Lizenz</a>.",
+      "useTitle": "Nutzen",
+      "runTitle": "Betreiben",
+      "projectTitle": "Projekt",
+      "quickstart": "Schnellstart",
+      "syntax": "Vorlagensyntax",
+      "useCases": "Anwendungsfälle",
+      "api": "HTTP-API",
+      "cli": "CLI",
+      "docker": "Docker",
+      "kubernetes": "Kubernetes",
+      "observability": "Logs und Metriken",
+      "security": "Sicherheit",
+      "about": "Über uns",
+      "blog": "Blog",
+      "changelog": "Changelog",
+      "limits": "Bekannte Grenzen",
+      "compare": "Vergleich",
+      "github": "GitHub",
+      "issues": "Problem melden"
+    }
+  },
+  "home": {
+    "title": "rusticdoc: Dokumentlayout raus aus dem Code, Vorlagen mit JSON füllen",
+    "description": "Gestalten Sie das Dokument in Word, Excel oder PowerPoint, schicken Sie es mit JSON und erhalten Sie ein fertiges PDF zurück. Selbst gehostet, Open Source, in einem Container.",
+    "heading": "Das Dokumentlayout gehört nicht in Ihren&nbsp;Code.<br>Vorlagen füllen Sie mit&nbsp;JSON.",
+    "lede": "Vorlagen sind ganz normale Word-, Excel- und PowerPoint-Dateien. Das Layout ändern Sie also im Editor, nicht in Ihrer Codebasis. Schicken Sie eine Vorlage mit Ihren Daten: Eine einzige Anfrage füllt die Platzhalter und gibt Ihnen ein fertiges PDF zurück, aus einem Container auf Ihren eigenen Servern.",
+    "readQuickstart": "Zum Schnellstart",
+    "viewGithub": "Auf GitHub ansehen",
+    "stageLabel": "Wie eine Anfrage aus Vorlage und Daten eine fertige Rechnung macht",
+    "run": {
+      "fill": "Füllen",
+      "fillText": "Platzhalter, Schleifen, der QR-Code",
+      "convert": "Konvertieren",
+      "convertText": "LibreOffice, offline",
+      "finish": "Abschließen",
+      "finishText": "Die Schritte, die Sie angeben"
+    },
+    "sheet": {
+      "switchLabel": "Angezeigte Version",
+      "template": "Vorlage",
+      "filled": "Gefüllt",
+      "caption": "Das ist echte Ausgabe. Die blauen Markierungen zeigen, wo die Platzhalter stehen; in der Datei sind sie nicht. Laden Sie die <a href=\"{template}\">Vorlage</a>, die <a href=\"{data}\">Daten</a> oder das <a href=\"{pdf}\">PDF</a> herunter.",
+      "templateAlt": "Eine Rechnungsvorlage in Word mit Platzhaltern wie seller.name, customer.name und einer Schleife über items, wo die Werte hinkommen.",
+      "filledAlt": "Dieselbe Rechnung, gefüllt: Mawingu Coffee Co. stellt Amani Otieno KES 36,300.00 für drei Positionen in Rechnung, mit einem QR-Code zum Bezahlen.",
+      "toast": "Rechnung gefüllt"
+    },
+    "formats": {
+      "label": "Formate",
+      "in": "Liest Vorlagen",
+      "out": "Schreibt Dokumente",
+      "pdfForms": "PDF-Formulare",
+      "office": "Office-Formate",
+      "zip": "Viele als ZIP"
+    },
+    "compare": {
+      "title": "Das Layout gehört nicht in Ihren Code",
+      "text": "Das Layout steckt in einer Datei, die jeder öffnen und bearbeiten kann. Ihre Anwendung schickt nur die Daten.",
+      "before": {
+        "title": "Dokumente im Code erzeugen",
+        "flowLabel": "Fünf Teile, die Sie bauen und betreiben",
+        "flow": {
+          "app": "Ihre App",
+          "template": "HTML- und CSS-Vorlage",
+          "browser": "Headless-Browser",
+          "library": "PDF-Bibliothek",
+          "storage": "Speicher oder E-Mail"
+        },
+        "points": {
+          "release": "Das Layout ist Code: Für einen geänderten Satz brauchen Sie einen Entwickler und ein Release.",
+          "browser": "Neben Ihrer App läuft ein Browser, nur um HTML zu drucken.",
+          "extras": "Jedes Extra, etwa PDF/A oder ein Wasserzeichen, bedeutet eine weitere Bibliothek, die Sie einbinden müssen."
+        }
+      },
+      "after": {
+        "title": "Mit rusticdoc",
+        "flowLabel": "Drei Teile",
+        "flow": {
+          "app": "Ihre App",
+          "request": "Eine Anfrage: eine Vorlage und ihre Daten",
+          "done": "Das fertige Dokument"
+        },
+        "points": {
+          "word": "Wer für die Rechnung zuständig ist, kann sie in Word bearbeiten.",
+          "request": "Eine Anfrage füllt, konvertiert und schließt das Dokument ab. Das Ergebnis kann auch per Webhook kommen.",
+          "browser": "Es läuft kein Browser. LibreOffice und Fagus übernehmen die Konvertierung, und keines von beiden kann dabei auf das Netzwerk zugreifen."
+        }
+      }
+    },
+    "uses": {
+      "title": "Was damit entsteht",
+      "invoices": {
+        "tab": "Rechnungen",
+        "title": "Rechnungen mit QR-Code zum Bezahlen",
+        "text": "Füllen Sie die Word-Rechnung, die Ihre Buchhaltung schon nutzt. Fügen Sie einen QR-Code zum Bezahlen hinzu und betten Sie Factur-X-XML ein, wenn Sie E-Rechnungen brauchen.",
+        "more": "Rechnungen erzeugen"
+      },
+      "reports": {
+        "tab": "Berichte",
+        "title": "Berichte aus einer Tabelle",
+        "text": "Füllen Sie die Zeilen einer Excel-Tabelle, und ihre Formeln funktionieren weiter. Fügen Sie ein natives Diagramm hinzu und konvertieren Sie die Arbeitsmappe in PDF.",
+        "more": "Excel-Berichte erstellen"
+      },
+      "forms": {
+        "tab": "Formulare",
+        "title": "PDF-Formulare, die Sie vorgegeben bekommen",
+        "text": "Füllen Sie die Felder eines vorhandenen PDF-Formulars mit JSON und glätten Sie es dann, damit niemand die Werte ändern kann.",
+        "more": "PDF-Formulare füllen"
+      }
+    },
+    "blocks": {
+      "title": "Die Bausteine",
+      "text": "Nutzen Sie einen allein oder verketten Sie mehrere in einer Anfrage.",
+      "tabsLabel": "Bausteine",
+      "example": "Beispiel: {label}",
+      "fill": {
+        "label": "Füllen",
+        "line": "Platzhalter, Schleifen und Filter",
+        "title": "Schreiben Sie die Platzhalter ins Dokument",
+        "text": "Ein Platzhalter übernimmt die Formatierung des Texts um ihn herum, auch wenn Word ihn auf mehrere Runs verteilt hat. Wo die Platzhalter einer Schleife stehen, bestimmt, was sich wiederholt: Text, Tabellenzeilen, Absätze, Zeilen eines Tabellenblatts oder Folien.",
+        "points": ["Filter für Beträge und Datumsangaben", "Bedingungen, Summen und Sortierung", "Übersetzungen aus einer Vorlage"],
+        "comments": {
+          "row": "Eine Tabellenzeile in invoice-template.docx, ein Platzhalter pro Zelle",
+          "elsewhere": "An anderer Stelle im selben Dokument"
+        },
+        "more": "Vorlagensyntax"
+      },
+      "insert": {
+        "label": "Einfügen",
+        "line": "Bilder, Codes und Diagramme",
+        "title": "Mehr als Text",
+        "text": "Ein Filter macht aus einem Platzhalter ein Logo, einen QR-Code oder Barcode, einen Link, farbigen Text, ein natives Diagramm oder eine sichere Teilmenge von HTML.",
+        "points": ["Native Diagramme in DOCX, PPTX und XLSX", "QR, Code 128 und andere Barcodes", "Eine sichere Teilmenge von HTML"],
+        "linkText": "Jetzt bezahlen",
+        "more": "Erweiterte Inhalte"
+      },
+      "convert": {
+        "label": "Konvertieren",
+        "line": "PDF oder ein anderes Format",
+        "title": "Konvertieren ohne Netzwerkzugriff",
+        "text": "LibreOffice macht aus der gefüllten Datei ein PDF oder ein anderes Office-Format, und Fagus setzt HTML, das für den Druck geschrieben ist. Keines von beiden kann dabei auf das Netzwerk zugreifen. Sie können auch mehrere Dateien schicken und sie zusammengeführt oder als ZIP zurückbekommen.",
+        "points": ["Office, OpenDocument und Text", "HTML und CSS, gesetzt ohne Browser", "PDF/A und PDF/UA beim Export"],
+        "comments": {
+          "fill": "Füllen und konvertieren in einem Aufruf",
+          "existing": "Oder vorhandene Dateien konvertieren"
+        },
+        "more": "Konvertierung"
+      },
+      "finish": {
+        "label": "Abschließen",
+        "line": "Ihre Schritte, der Reihe nach",
+        "title": "Das PDF in derselben Anfrage fertigstellen",
+        "text": "Listen Sie die Schritte in einem Feld auf, und sie laufen der Reihe nach, jeder auf dem Ergebnis des vorigen. So können Sie ein PDF stempeln, seine Metadaten setzen und es verschlüsseln, ohne Ihrer App eine Bibliothek hinzuzufügen.",
+        "stamp": "BEZAHLT",
+        "more": "Die Pipeline"
+      },
+      "batch": {
+        "label": "Batch",
+        "line": "Eine Datei pro Datensatz",
+        "title": "Ein Brief für jeden Kunden",
+        "text": "Schicken Sie eine Vorlage und eine Liste. Sie bekommen ein einziges ZIP zurück, mit einer fertigen Datei pro Listeneintrag, benannt nach den Daten.",
+        "points": ["Namen aus einem Platzhalter, etwa dem Kunden", "Dieselben Schritte für jede Datei", "Ein Zeitlimit für alles, nicht pro Datei"],
+        "more": "Batch-Rendering"
+      },
+      "deliver": {
+        "label": "Zustellen",
+        "line": "Antwort oder Webhook",
+        "title": "In der Antwort oder per Webhook",
+        "text": "Normalerweise kommt das Dokument in der Antwort zurück. Wenn Sie einen Webhook-Header mitschicken, antwortet der Dienst sofort und sendet das Dokument an Ihre URL, sobald es fertig ist.",
+        "points": ["Signiert mit Ihrem eigenen Schlüssel", "Enthält die Anfrage-ID aus Ihren Logs", "Private Adressen werden standardmäßig abgelehnt"],
+        "more": "Webhooks"
+      }
+    },
+    "runIt": {
+      "title": "So betreiben Sie es",
+      "text": "Es ist ein Image mit einem einzigen Binary. Wenn Sie mehrere Replikas betreiben, teilen sie sich nur einen Bucket oder ein Volume.",
+      "container": {
+        "title": "Ein Container",
+        "text": "Alles, was der Dienst braucht, steckt in einem gehärteten Image. Node, Java oder Chromium sind nicht dabei.",
+        "link": "In Docker betreiben"
+      },
+      "replicas": {
+        "title": "Viele Replikas",
+        "text": "Richten Sie alle Replikas auf denselben S3-Bucket oder dasselbe geteilte Volume aus. Eine Vorlage, die Sie auf eine Replika hochladen, lässt sich von jeder rendern.",
+        "link": "Mehrere Container betreiben"
+      },
+      "cli": {
+        "title": "Die Kommandozeile",
+        "text": "Dasselbe Binary rendert auf Ihrem Rechner oder in einem CI-Job, ohne laufenden Server. Zum Konvertieren muss LibreOffice installiert sein.",
+        "link": "Die CLI nutzen"
+      }
+    },
+    "stack": {
+      "title": "Passt zu dem, was Sie schon betreiben",
+      "http": { "title": "Jeder HTTP-Client", "text": "Sie schicken ein Multipart-Formular und bekommen eine Datei zurück. Jede Route steht in der OpenAPI-Beschreibung." },
+      "webhooks": { "title": "Signierte Webhooks", "text": "Prüfen Sie jede Zustellung mit Ihrem Signaturschlüssel." },
+      "storage": { "title": "S3 oder ein geteiltes Volume", "text": "Alle Replikas lesen dieselben gespeicherten Vorlagen und Schriften." },
+      "metrics": { "title": "Prometheus-Metriken", "text": "/metrics meldet Anfragen, Zeiten pro Stufe und Webhook-Ergebnisse." },
+      "logs": { "title": "JSON-Logs", "text": "Zugriffs- und Audit-Zeilen, jeweils mit der Anfrage-ID." },
+      "auth": { "title": "Ihre Anmeldung", "text": "Ein API-Schlüssel, im Header oder als Bearer-Token." },
+      "probes": { "title": "Kubernetes-Probes", "text": "/ready wartet, bis eine neue Replika ihre Schriften hat." },
+      "proxy": { "title": "Ihr Egress-Proxy", "text": "Webhooks und Downloads können über RUSTICDOC_OUTBOUND_PROXY hinausgehen." }
+    },
+    "faq": {
+      "title": "Fragen",
+      "else": "Etwas anderes? <a href=\"{issues}\">Fragen Sie auf GitHub</a>.",
+      "items": {
+        "openSource": {
+          "q": "Sind alle Funktionen im Open-Source-Build enthalten?",
+          "a": "Ja. Alles auf dieser Website steckt im Apache-2.0-Build, auch Bilder, Barcodes, Diagramme, HTML, PDF-Formulare und Webhooks. Eine kostenpflichtige Edition gibt es nicht."
+        },
+        "webPages": {
+          "q": "Kann es Webseiten in PDFs konvertieren?",
+          "a": "Es konvertiert HTML, das Sie für den Druck geschrieben haben: Fagus setzt CSS, Seitenregeln und Bilder so, wie Chrome sie druckt, ohne Browser. Eine Webseite im Netz kann es nicht erfassen, weil nichts eine URL abruft oder JavaScript ausführt. Dafür brauchen Sie ein Werkzeug, das einen Browser betreibt."
+        },
+        "internet": {
+          "q": "Braucht es Internetzugang?",
+          "a": "Zum Rendern nicht. Ausgehende Anfragen kommen nur von Webhooks und downloadFrom, und die können Sie mit RUSTICDOC_OUTBOUND_PROXY über Ihren Proxy leiten. LibreOffice kann das Netzwerk überhaupt nicht erreichen."
+        },
+        "production": {
+          "q": "Ist es produktionsreif?",
+          "a": "Pinnen Sie eine Version, testen Sie es mit Ihren eigenen Vorlagen und lesen Sie die bekannten Grenzen, bevor Sie sich darauf verlassen. Jedes Release führt im Changelog auf, was sich geändert hat."
+        },
+        "scripts": {
+          "q": "Welche Schriftsysteme und Sprachen können Vorlagen nutzen?",
+          "a": "Office-Vorlagen zeigen alles, was die installierten Schriften abdecken, und Sie können weitere Schriften als ZIP hochladen. Werte, die der Dienst in ein PDF-Formular zeichnet, nutzen ebenfalls diese Schriften. Stempel- und Wasserzeichentext geht vorerst nur in lateinischer Schrift."
+        },
+        "sdk": {
+          "q": "Gibt es ein SDK?",
+          "a": "Noch nicht. Jeder HTTP-Client funktioniert, weil jede Anfrage ein einzelnes Multipart-Formular ist. Wenn Sie einen Client generieren möchten, steht die OpenAPI-Beschreibung bereit."
+        }
+      }
+    },
+    "closing": {
+      "title": "Füllen Sie Ihre erste Vorlage",
+      "text": "Der Schnellstart bringt Sie mit wenigen Befehlen von null zu einer gefüllten Rechnung. Eine Beispielvorlage und Daten zum Herunterladen sind dabei.",
+      "limits": "Bekannte Grenzen ansehen",
+      "terminalLabel": "Schnellstart-Befehle",
+      "comments": {
+        "start": "Dienst starten",
+        "fill": "Beispielrechnung füllen und konvertieren"
+      }
+    }
+  },
+  "about": {
+    "title": "Über uns: rusticdoc",
+    "heading": "Über rusticdoc",
+    "madeBy": "rusticdoc wird vom Team von Crafted Systems entwickelt, einem Softwareunternehmen in Nairobi, Kenia.",
+    "project": {
+      "title": "Das Projekt",
+      "text": "rusticdoc ist ein Dokumentdienst. Schicken Sie ihm eine Word-, Excel- oder PDF-Vorlage und etwas JSON, und Sie bekommen das gefüllte Dokument zurück, auf Wunsch als PDF. Es läuft in einem einzigen Container auf Ihren eigenen Servern.",
+      "more": "So funktioniert’s"
+    },
+    "facts": {
+      "licence": "Lizenz",
+      "source": "Quellcode",
+      "version": "Version",
+      "versionText": "{version}. Die Versionsnummern bleiben unter 1.0, und ein Minor-Release kann die Kompatibilität brechen. Was sich geändert hat, steht im <a href=\"{changelog}\">Changelog</a>.",
+      "builtWith": "Gebaut mit",
+      "builtWithText": "Rust, mit LibreOffice für die Konvertierung sowie qpdf und pdfcpu für einen Teil der PDF-Arbeit.",
+      "status": "Status",
+      "statusText": "Die <a href=\"{limits}\">bekannten Grenzen</a> zeigen, was es nicht kann, und der <a href=\"{changelog}\">Changelog</a>, was sich mit jedem Release geändert hat.",
+      "help": "Hilfe",
+      "helpText": "<a href=\"{issues}\">Eröffnen Sie ein Issue auf GitHub</a>, um einen Fehler zu melden oder eine Frage zu stellen."
+    },
+    "team": {
+      "title": "Crafted Systems",
+      "text": "Crafted Systems entwickelt seit 2013 Web- und Mobile-Software für Unternehmen. Das Team sitzt in Nairobi und pflegt rusticdoc.",
+      "website": "Website",
+      "github": "GitHub",
+      "linkedin": "LinkedIn",
+      "opensAnother": ", Crafted Systems (öffnet eine andere Website)"
+    }
+  },
+  "notFound": {
+    "title": "Seite nicht gefunden: rusticdoc",
+    "description": "Diese Seite gibt es nicht.",
+    "heading": "Diese Seite gibt es nicht",
+    "text": "Der Link ist vielleicht veraltet. Versuchen Sie es mit der <a href=\"{docs}\">Dokumentation</a> oder der <a href=\"{home}\">Startseite</a>."
+  }
+}

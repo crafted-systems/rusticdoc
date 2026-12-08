@@ -32,5 +32,7 @@ jobs:
         run: npm run check:config
       - name: The agent skills match the docs and the version
         run: npm run check:skills
+      - name: Every language has the words English has
+        run: npm run check:words
       - run: npm run build
       - run: npm run check:links

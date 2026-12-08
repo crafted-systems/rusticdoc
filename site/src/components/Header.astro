@@ -49,7 +49,7 @@ import ApiExamples from './ApiExamples.astro';
     .right-group { gap: 0.5rem; }
   }
   @media (min-width: 50rem) and (max-width: 59.49rem) {
-    .right-group :global(.site-menu-link[href='/about/']) { display: none; }
+    .right-group :global(.site-menu-link[data-about]) { display: none; }
   }
   @media (min-width: 50rem) and (max-width: 54.49rem) {
     .right-group :global(.site-menu-link) { display: none; }

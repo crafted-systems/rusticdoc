@@ -1,0 +1,325 @@
+{
+  "frame": {
+    "skip": "Saltar al contenido",
+    "homeLabel": "Inicio de rusticdoc",
+    "github": "GitHub",
+    "quickstart": "Guía rápida",
+    "theme": {
+      "group": "Tema de color",
+      "light": "Claro",
+      "dark": "Oscuro",
+      "auto": "Igual que el dispositivo"
+    },
+    "language": {
+      "group": "Idioma",
+      "docsNote": "La documentación y el blog están solo en inglés."
+    },
+    "menus": {
+      "product": {
+        "label": "Producto",
+        "doesTitle": "Qué hace",
+        "useTitle": "Cómo se usa",
+        "howItWorks": { "title": "Cómo funciona", "text": "Entra una plantilla con JSON y sale un documento terminado" },
+        "formats": { "title": "Formatos", "text": "Las plantillas que lee y los archivos que genera" },
+        "madeFor": { "title": "Para qué sirve", "text": "Facturas, informes y formularios PDF" },
+        "blocks": { "title": "Componentes", "text": "Plantillas, conversión y pasos PDF en una sola solicitud" },
+        "runIt": { "title": "Formas de ejecutarlo", "text": "Un contenedor, muchas réplicas o la línea de comandos" },
+        "questions": { "title": "Preguntas", "text": "Lo que la gente pregunta antes de empezar" }
+      },
+      "docs": {
+        "label": "Docs",
+        "learnTitle": "Aprende",
+        "projectTitle": "Proyecto",
+        "quickstart": { "title": "Guía rápida", "text": "Rellena tu primera plantilla en cinco minutos" },
+        "templates": { "title": "Escribe plantillas", "text": "Etiquetas, bucles, condiciones y filtros" },
+        "api": { "title": "API HTTP", "text": "Cada ruta, campo y respuesta" },
+        "run": { "title": "Ejecútalo", "text": "Docker, Kubernetes, dimensionamiento y logs" },
+        "security": { "title": "Seguridad", "text": "Cómo trata los documentos de desconocidos" },
+        "changelog": { "title": "Registro de cambios", "text": "Qué contiene cada versión" },
+        "limits": { "title": "Límites conocidos", "text": "Lo que no hace" }
+      },
+      "blog": "Blog",
+      "about": "Acerca de"
+    },
+    "footer": {
+      "blurb": "Deja el diseño de los documentos fuera de tu código y rellena plantillas desde JSON, en un contenedor que ejecutas tú mismo. Código abierto bajo la <a href=\"{licence}\">licencia Apache-2.0</a>.",
+      "useTitle": "Úsalo",
+      "runTitle": "Ejecútalo",
+      "projectTitle": "Proyecto",
+      "quickstart": "Guía rápida",
+      "syntax": "Sintaxis de plantillas",
+      "useCases": "Casos de uso",
+      "api": "API HTTP",
+      "cli": "CLI",
+      "docker": "Docker",
+      "kubernetes": "Kubernetes",
+      "observability": "Logs y métricas",
+      "security": "Seguridad",
+      "about": "Acerca de",
+      "blog": "Blog",
+      "changelog": "Registro de cambios",
+      "limits": "Límites conocidos",
+      "compare": "Comparar",
+      "github": "GitHub",
+      "issues": "Reportar un problema"
+    }
+  },
+  "home": {
+    "title": "rusticdoc: deja el diseño de los documentos fuera de tu código y rellena plantillas desde JSON",
+    "description": "Diseña el documento en Word, Excel o PowerPoint, envíalo con JSON y recibe un PDF terminado. Autoalojado, de código abierto, en un solo contenedor.",
+    "heading": "Deja el diseño de los documentos fuera de tu&nbsp;código.<br>Rellena plantillas desde&nbsp;JSON.",
+    "lede": "Las plantillas son archivos normales de Word, Excel y PowerPoint, así que el diseño cambia en el editor, no en tu código. Envía una con tus datos y una sola solicitud rellena las etiquetas y te devuelve un PDF terminado, desde un contenedor en tus propios servidores.",
+    "readQuickstart": "Lee la guía rápida",
+    "viewGithub": "Ver en GitHub",
+    "stageLabel": "Cómo una solicitud convierte una plantilla y unos datos en una factura terminada",
+    "run": {
+      "fill": "Rellenar",
+      "fillText": "Etiquetas, bucles, el código QR",
+      "convert": "Convertir",
+      "convertText": "LibreOffice, sin conexión",
+      "finish": "Finalizar",
+      "finishText": "Los pasos que indiques"
+    },
+    "sheet": {
+      "switchLabel": "Qué versión mostrar",
+      "template": "Plantilla",
+      "filled": "Rellenada",
+      "caption": "Este es un resultado real. Las marcas azules muestran dónde están las etiquetas; no están en el archivo. Descarga la <a href=\"{template}\">plantilla</a>, los <a href=\"{data}\">datos</a> o el <a href=\"{pdf}\">PDF</a>.",
+      "templateAlt": "Una plantilla de factura en Word, con etiquetas como seller.name, customer.name y un bucle sobre items donde irán los valores.",
+      "filledAlt": "La misma factura rellenada: Mawingu Coffee Co. factura a Amani Otieno KES 36,300.00 por tres artículos, con un código QR para pagar.",
+      "toast": "Factura rellenada"
+    },
+    "formats": {
+      "label": "Formatos",
+      "in": "Plantillas de entrada",
+      "out": "Documentos de salida",
+      "pdfForms": "Formularios PDF",
+      "office": "Formatos de Office",
+      "zip": "Un ZIP con varios"
+    },
+    "compare": {
+      "title": "Deja el diseño fuera de tu código",
+      "text": "El diseño vive en un archivo que cualquiera puede abrir y editar. Tu aplicación solo envía los datos.",
+      "before": {
+        "title": "Generar documentos en código",
+        "flowLabel": "Cinco piezas que crear y ejecutar",
+        "flow": {
+          "app": "Tu aplicación",
+          "template": "Plantilla HTML y CSS",
+          "browser": "Navegador headless",
+          "library": "Biblioteca PDF",
+          "storage": "Almacenamiento o correo"
+        },
+        "points": {
+          "release": "El diseño es código, así que cambiar una frase requiere a un desarrollador y una nueva versión.",
+          "browser": "Un navegador se ejecuta junto a tu aplicación solo para imprimir HTML.",
+          "extras": "Cada extra, como PDF/A o una marca de agua, implica otra biblioteca que integrar."
+        }
+      },
+      "after": {
+        "title": "Con rusticdoc",
+        "flowLabel": "Tres piezas",
+        "flow": {
+          "app": "Tu aplicación",
+          "request": "Una solicitud: una plantilla y sus datos",
+          "done": "El documento terminado"
+        },
+        "points": {
+          "word": "Quien se encarga de la factura puede editarla en Word.",
+          "request": "Una solicitud rellena, convierte y finaliza el documento. El resultado también puede llegar por webhook.",
+          "browser": "No hay ningún navegador que ejecutar. LibreOffice y Fagus hacen la conversión, y ninguno puede acceder a la red mientras trabaja."
+        }
+      }
+    },
+    "uses": {
+      "title": "Lo que la gente crea con él",
+      "invoices": {
+        "tab": "Facturas",
+        "title": "Facturas con un código QR para pagar",
+        "text": "Rellena la factura de Word que ya usa tu equipo de finanzas. Añade un código QR para el pago e incrusta XML Factur-X si necesitas facturación electrónica.",
+        "more": "Genera facturas"
+      },
+      "reports": {
+        "tab": "Informes",
+        "title": "Informes desde una hoja de cálculo",
+        "text": "Rellena las filas de una hoja de Excel y sus fórmulas siguen funcionando. Añade un gráfico nativo y luego convierte el libro a PDF.",
+        "more": "Crea informes en Excel"
+      },
+      "forms": {
+        "tab": "Formularios",
+        "title": "Formularios PDF que te dieron",
+        "text": "Rellena los campos de un formulario PDF existente desde JSON y luego aplánalo para que nadie pueda cambiar los valores.",
+        "more": "Rellena formularios PDF"
+      }
+    },
+    "blocks": {
+      "title": "Los componentes",
+      "text": "Usa uno solo o encadena varios en una sola solicitud.",
+      "tabsLabel": "Componentes",
+      "example": "Ejemplo de {label}",
+      "fill": {
+        "label": "Rellenar",
+        "line": "Etiquetas, bucles y filtros",
+        "title": "Escribe las etiquetas en el documento",
+        "text": "Una etiqueta adopta el formato del texto que la rodea, incluso cuando Word la ha dividido en varios fragmentos. El lugar donde pones las etiquetas de un bucle decide qué se repite: texto, filas de tabla, párrafos, filas de hoja o diapositivas.",
+        "points": ["Filtros para importes y fechas", "Condiciones, sumas y ordenación", "Traducciones desde una sola plantilla"],
+        "comments": {
+          "row": "Una fila de tabla en invoice-template.docx, una etiqueta por celda",
+          "elsewhere": "En otra parte del mismo documento"
+        },
+        "more": "Sintaxis de plantillas"
+      },
+      "insert": {
+        "label": "Insertar",
+        "line": "Imágenes, códigos y gráficos",
+        "title": "Más que texto",
+        "text": "Un filtro puede convertir una etiqueta en un logotipo, un código QR o de barras, un enlace, texto en color, un gráfico nativo o un subconjunto seguro de HTML.",
+        "points": ["Gráficos nativos en DOCX, PPTX y XLSX", "QR, Code 128 y otros códigos de barras", "Un subconjunto seguro de HTML"],
+        "linkText": "Pagar ahora",
+        "more": "Contenido enriquecido"
+      },
+      "convert": {
+        "label": "Convertir",
+        "line": "PDF u otro formato",
+        "title": "Convierte sin acceso a la red",
+        "text": "LibreOffice convierte el archivo rellenado en un PDF o en otro formato de Office, y Fagus maqueta HTML escrito para imprimir. Ninguno puede acceder a la red mientras trabaja. También puedes enviar varios archivos y recibirlos combinados o en un ZIP.",
+        "points": ["Office, OpenDocument y texto", "HTML y CSS, maquetados sin navegador", "PDF/A y PDF/UA al exportar"],
+        "comments": {
+          "fill": "Rellena y convierte en una sola llamada",
+          "existing": "O convierte archivos que ya tienes"
+        },
+        "more": "Conversión"
+      },
+      "finish": {
+        "label": "Finalizar",
+        "line": "Los pasos que indiques, en orden",
+        "title": "Finaliza el PDF en la misma solicitud",
+        "text": "Indica los pasos en un campo y se ejecutan en orden, cada uno sobre el resultado del anterior. Puedes sellar un PDF, definir sus metadatos y cifrarlo sin añadir ninguna biblioteca a tu aplicación.",
+        "stamp": "PAGADO",
+        "more": "El pipeline"
+      },
+      "batch": {
+        "label": "Lote",
+        "line": "Un archivo por registro",
+        "title": "Una carta para cada cliente",
+        "text": "Envía una plantilla y una lista. Recibes un único ZIP con un archivo terminado por cada elemento de la lista, con el nombre tomado de los datos.",
+        "points": ["Nombres a partir de una etiqueta, como el cliente", "Los mismos pasos en cada archivo", "Un límite de tiempo global, no por archivo"],
+        "more": "Generación por lotes"
+      },
+      "deliver": {
+        "label": "Entregar",
+        "line": "Respuesta o webhook",
+        "title": "Recíbelo en la respuesta o por webhook",
+        "text": "Normalmente el documento vuelve en la respuesta. Si añades una cabecera de webhook, el servicio responde de inmediato y envía el documento a tu URL cuando está listo.",
+        "points": ["Firmado con una clave propia", "Lleva el id de solicitud de tus logs", "Las direcciones privadas se rechazan por defecto"],
+        "more": "Webhooks"
+      }
+    },
+    "runIt": {
+      "title": "Formas de ejecutarlo",
+      "text": "Es una imagen con un solo binario dentro. Si ejecutas varias réplicas, lo único que comparten es un bucket o un volumen.",
+      "container": {
+        "title": "Un contenedor",
+        "text": "Todo lo que necesita el servicio está en una sola imagen reforzada. No lleva Node, Java ni Chromium.",
+        "link": "Ejecútalo en Docker"
+      },
+      "replicas": {
+        "title": "Muchas réplicas",
+        "text": "Apunta todas las réplicas al mismo bucket S3 o volumen compartido. Una plantilla que subas a una se puede usar desde cualquiera de ellas.",
+        "link": "Ejecuta muchos contenedores"
+      },
+      "cli": {
+        "title": "La línea de comandos",
+        "text": "El mismo binario genera documentos en tu máquina o en un job de CI, sin ningún servidor en marcha. Para convertir, necesita LibreOffice instalado.",
+        "link": "Usa la CLI"
+      }
+    },
+    "stack": {
+      "title": "Funciona con lo que ya usas",
+      "http": { "title": "Cualquier cliente HTTP", "text": "Envías un formulario multipart y recibes un archivo. Todas las rutas están en la descripción OpenAPI." },
+      "webhooks": { "title": "Webhooks firmados", "text": "Verifica cada entrega con tu clave de firma." },
+      "storage": { "title": "S3 o un volumen compartido", "text": "Todas las réplicas leen las mismas plantillas y fuentes guardadas." },
+      "metrics": { "title": "Métricas de Prometheus", "text": "/metrics muestra las solicitudes, los tiempos por etapa y los resultados de los webhooks." },
+      "logs": { "title": "Logs JSON", "text": "Líneas de acceso y de auditoría, cada una con el id de solicitud." },
+      "auth": { "title": "Tu autenticación", "text": "Una clave de API, en una cabecera o como token bearer." },
+      "probes": { "title": "Sondas de Kubernetes", "text": "/ready espera hasta que una réplica nueva tenga sus fuentes." },
+      "proxy": { "title": "Tu proxy de salida", "text": "Los webhooks y las descargas pueden salir a través de RUSTICDOC_OUTBOUND_PROXY." }
+    },
+    "faq": {
+      "title": "Preguntas",
+      "else": "¿Otra cosa? <a href=\"{issues}\">Pregunta en GitHub</a>.",
+      "items": {
+        "openSource": {
+          "q": "¿Están todas las funciones en la edición de código abierto?",
+          "a": "Sí. Todo lo que aparece en este sitio está en la edición Apache-2.0, incluidas las imágenes, los códigos de barras, los gráficos, el HTML, los formularios PDF y los webhooks. No hay edición de pago."
+        },
+        "webPages": {
+          "q": "¿Puede convertir páginas web en PDF?",
+          "a": "Convierte HTML que has escrito para imprimir: Fagus maqueta el CSS, las reglas de página y las imágenes como los imprime Chrome, sin navegador. No puede capturar una página web en vivo, porque nada descarga una URL ni ejecuta JavaScript. Para eso necesitas una herramienta que ejecute un navegador."
+        },
+        "internet": {
+          "q": "¿Necesita acceso a internet?",
+          "a": "No para generar documentos. Las únicas solicitudes salientes son las de los webhooks y downloadFrom, y puedes enviarlas a través de tu proxy con RUSTICDOC_OUTBOUND_PROXY. LibreOffice no puede acceder a la red en absoluto."
+        },
+        "production": {
+          "q": "¿Está listo para producción?",
+          "a": "Fija una versión, pruébalo con tus propias plantillas y lee los límites conocidos antes de depender de él. Cada versión indica en el registro de cambios lo que ha cambiado."
+        },
+        "scripts": {
+          "q": "¿Qué sistemas de escritura e idiomas pueden usar las plantillas?",
+          "a": "Las plantillas de Office muestran todo lo que cubran las fuentes instaladas, y puedes subir más fuentes en un ZIP. Los valores que el servicio dibuja en un formulario PDF también usan esas fuentes. Por ahora, el texto de sellos y marcas de agua solo admite caracteres latinos."
+        },
+        "sdk": {
+          "q": "¿Hay un SDK?",
+          "a": "Todavía no. Sirve cualquier cliente HTTP, porque cada solicitud es un único formulario multipart. La descripción OpenAPI está disponible si quieres generar un cliente."
+        }
+      }
+    },
+    "closing": {
+      "title": "Rellena tu primera plantilla",
+      "text": "La guía rápida te lleva de cero a una factura rellenada en unos pocos comandos. Incluye una plantilla y datos de ejemplo para descargar.",
+      "limits": "Ver los límites conocidos",
+      "terminalLabel": "Comandos de la guía rápida",
+      "comments": {
+        "start": "Inicia el servicio",
+        "fill": "Rellena la factura de ejemplo y conviértela"
+      }
+    }
+  },
+  "about": {
+    "title": "Acerca de: rusticdoc",
+    "heading": "Acerca de rusticdoc",
+    "madeBy": "rusticdoc lo hace el equipo de Crafted Systems, una empresa de desarrollo de software de Nairobi, Kenia.",
+    "project": {
+      "title": "El proyecto",
+      "text": "rusticdoc es un servicio de documentos. Envíale una plantilla de Word, Excel o PDF y algo de JSON, y te devuelve el documento rellenado, en PDF si lo quieres. Se ejecuta en un solo contenedor en tus propios servidores.",
+      "more": "Cómo funciona"
+    },
+    "facts": {
+      "licence": "Licencia",
+      "source": "Código fuente",
+      "version": "Versión",
+      "versionText": "{version}. Los números de versión se mantienen por debajo de 1.0, y una versión menor puede romper la compatibilidad. El <a href=\"{changelog}\">registro de cambios</a> recoge lo que ha cambiado.",
+      "builtWith": "Hecho con",
+      "builtWithText": "Rust, con LibreOffice para la conversión y qpdf y pdfcpu para parte del trabajo con PDF.",
+      "status": "Estado",
+      "statusText": "Los <a href=\"{limits}\">límites conocidos</a> indican lo que no hace, y el <a href=\"{changelog}\">registro de cambios</a>, lo que cambió en cada versión.",
+      "help": "Ayuda",
+      "helpText": "<a href=\"{issues}\">Abre un issue en GitHub</a> para reportar un error o hacer una pregunta."
+    },
+    "team": {
+      "title": "Crafted Systems",
+      "text": "Crafted Systems crea software web y móvil para empresas desde 2013. El equipo tiene su sede en Nairobi y mantiene rusticdoc.",
+      "website": "Sitio web",
+      "github": "GitHub",
+      "linkedin": "LinkedIn",
+      "opensAnother": ", Crafted Systems (abre otro sitio)"
+    }
+  },
+  "notFound": {
+    "title": "Página no encontrada: rusticdoc",
+    "description": "Esta página no existe.",
+    "heading": "Esta página no existe",
+    "text": "Puede que el enlace esté desactualizado. Prueba con la <a href=\"{docs}\">documentación</a> o con la <a href=\"{home}\">página de inicio</a>."
+  }
+}

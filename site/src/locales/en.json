@@ -1,0 +1,325 @@
+{
+  "frame": {
+    "skip": "Skip to content",
+    "homeLabel": "rusticdoc home",
+    "github": "GitHub",
+    "quickstart": "Quickstart",
+    "theme": {
+      "group": "Colour theme",
+      "light": "Light",
+      "dark": "Dark",
+      "auto": "Match device"
+    },
+    "language": {
+      "group": "Language",
+      "docsNote": "The docs and the blog are in English."
+    },
+    "menus": {
+      "product": {
+        "label": "Product",
+        "doesTitle": "What it does",
+        "useTitle": "How you use it",
+        "howItWorks": { "title": "How it works", "text": "A template and JSON in, a finished document out" },
+        "formats": { "title": "Formats", "text": "The templates it reads and the files it writes" },
+        "madeFor": { "title": "What it’s for", "text": "Invoices, reports and PDF forms" },
+        "blocks": { "title": "Building blocks", "text": "Templates, conversion and PDF steps in one request" },
+        "runIt": { "title": "Ways to run it", "text": "One container, many replicas or the command line" },
+        "questions": { "title": "Questions", "text": "What people ask before they start" }
+      },
+      "docs": {
+        "label": "Docs",
+        "learnTitle": "Learn",
+        "projectTitle": "Project",
+        "quickstart": { "title": "Quickstart", "text": "Fill your first template in five minutes" },
+        "templates": { "title": "Write templates", "text": "Tags, loops, conditions and filters" },
+        "api": { "title": "HTTP API", "text": "Every route, field and response" },
+        "run": { "title": "Run it", "text": "Docker, Kubernetes, sizing and logs" },
+        "security": { "title": "Security", "text": "How it handles documents from strangers" },
+        "changelog": { "title": "Changelog", "text": "What each release contains" },
+        "limits": { "title": "Known limits", "text": "What it doesn’t do" }
+      },
+      "blog": "Blog",
+      "about": "About"
+    },
+    "footer": {
+      "blurb": "Keep document layout out of your code and fill templates from JSON, in one container you run yourself. Open source under the <a href=\"{licence}\">Apache-2.0 licence</a>.",
+      "useTitle": "Use it",
+      "runTitle": "Run it",
+      "projectTitle": "Project",
+      "quickstart": "Quickstart",
+      "syntax": "Template syntax",
+      "useCases": "Use cases",
+      "api": "HTTP API",
+      "cli": "CLI",
+      "docker": "Docker",
+      "kubernetes": "Kubernetes",
+      "observability": "Logs and metrics",
+      "security": "Security",
+      "about": "About",
+      "blog": "Blog",
+      "changelog": "Changelog",
+      "limits": "Known limits",
+      "compare": "Compare",
+      "github": "GitHub",
+      "issues": "Report a problem"
+    }
+  },
+  "home": {
+    "title": "rusticdoc: keep document layout out of your code, fill templates from JSON",
+    "description": "Lay out the document in Word, Excel or PowerPoint, send it with JSON, and get a finished PDF back. Self-hosted, open source, in one container.",
+    "heading": "Keep document layout out of your&nbsp;code.<br>Fill templates from&nbsp;JSON.",
+    "lede": "Templates are ordinary Word, Excel and PowerPoint files, so the layout changes in the editor, not in your codebase. Send one with your data and a single request fills the tags and gives you back a finished PDF, from a container on your own servers.",
+    "readQuickstart": "Read the quickstart",
+    "viewGithub": "View on GitHub",
+    "stageLabel": "How one request turns a template and data into a finished invoice",
+    "run": {
+      "fill": "Fill",
+      "fillText": "Tags, loops, the QR code",
+      "convert": "Convert",
+      "convertText": "LibreOffice, offline",
+      "finish": "Finish",
+      "finishText": "The steps you list"
+    },
+    "sheet": {
+      "switchLabel": "Which version to show",
+      "template": "Template",
+      "filled": "Filled",
+      "caption": "This is real output. The blue marks show where the tags are; they aren’t in the file. Download the <a href=\"{template}\">template</a>, the <a href=\"{data}\">data</a> or the <a href=\"{pdf}\">PDF</a>.",
+      "templateAlt": "An invoice template in Word, with tags such as seller.name, customer.name and a loop over items where the values will go.",
+      "filledAlt": "The same invoice filled in: Mawingu Coffee Co. bills Amani Otieno KES 36,300.00 for three items, with a QR code to pay.",
+      "toast": "Invoice filled"
+    },
+    "formats": {
+      "label": "Formats",
+      "in": "Templates in",
+      "out": "Documents out",
+      "pdfForms": "PDF forms",
+      "office": "Office formats",
+      "zip": "A ZIP of many"
+    },
+    "compare": {
+      "title": "Keep the layout out of your code",
+      "text": "The layout lives in a file anyone can open and edit. Your application only sends the data.",
+      "before": {
+        "title": "Generating documents in code",
+        "flowLabel": "Five parts to build and run",
+        "flow": {
+          "app": "Your app",
+          "template": "HTML and CSS template",
+          "browser": "Headless browser",
+          "library": "PDF library",
+          "storage": "Storage or email"
+        },
+        "points": {
+          "release": "The layout is code, so changing one sentence takes a developer and a release.",
+          "browser": "A browser runs beside your app just to print HTML.",
+          "extras": "Every extra, such as PDF/A or a watermark, means another library to wire in."
+        }
+      },
+      "after": {
+        "title": "With rusticdoc",
+        "flowLabel": "Three parts",
+        "flow": {
+          "app": "Your app",
+          "request": "One request: a template and its data",
+          "done": "The finished document"
+        },
+        "points": {
+          "word": "Whoever owns the invoice can edit it in Word.",
+          "request": "One request fills, converts and finishes the document. The result can also arrive by webhook.",
+          "browser": "There’s no browser to run. LibreOffice and Fagus do the converting, and neither can reach the network while it works."
+        }
+      }
+    },
+    "uses": {
+      "title": "What people make with it",
+      "invoices": {
+        "tab": "Invoices",
+        "title": "Invoices with a QR code to pay",
+        "text": "Fill the Word invoice your finance team already uses. Add a QR code for payment, and embed Factur-X XML if you need e-invoicing.",
+        "more": "Generate invoices"
+      },
+      "reports": {
+        "tab": "Reports",
+        "title": "Reports from a spreadsheet",
+        "text": "Fill the rows of an Excel sheet and its formulas keep working. Add a native chart, then convert the workbook to PDF.",
+        "more": "Build Excel reports"
+      },
+      "forms": {
+        "tab": "Forms",
+        "title": "PDF forms you were given",
+        "text": "Fill the fields of an existing PDF form from JSON, then flatten it so nobody can change the values.",
+        "more": "Fill PDF forms"
+      }
+    },
+    "blocks": {
+      "title": "The building blocks",
+      "text": "Use one on its own, or chain several in a single request.",
+      "tabsLabel": "Building blocks",
+      "example": "{label} example",
+      "fill": {
+        "label": "Fill",
+        "line": "Tags, loops and filters",
+        "title": "Write the tags in the document",
+        "text": "A tag takes on the formatting of the text around it, even when Word has split it across runs. Where you put a loop’s tags decides what repeats: text, table rows, paragraphs, sheet rows or slides.",
+        "points": ["Filters for money and dates", "Conditions, sums and sorting", "Translations from one template"],
+        "comments": {
+          "row": "A table row in invoice-template.docx, a tag per cell",
+          "elsewhere": "Elsewhere in the same document"
+        },
+        "more": "Template syntax"
+      },
+      "insert": {
+        "label": "Insert",
+        "line": "Images, codes and charts",
+        "title": "More than text",
+        "text": "A filter can turn a tag into a logo, a QR code or barcode, a link, coloured text, a native chart or a safe subset of HTML.",
+        "points": ["Native charts in DOCX, PPTX and XLSX", "QR, Code 128 and other barcodes", "A safe subset of HTML"],
+        "linkText": "Pay now",
+        "more": "Rich content"
+      },
+      "convert": {
+        "label": "Convert",
+        "line": "PDF or another format",
+        "title": "Convert with no network access",
+        "text": "LibreOffice turns the filled file into a PDF or another Office format, and Fagus lays out HTML written for print. Neither can reach the network while it works. You can also send several files and get them back merged or as a ZIP.",
+        "points": ["Office, OpenDocument and text", "HTML and CSS, laid out without a browser", "PDF/A and PDF/UA on export"],
+        "comments": {
+          "fill": "Fill and convert in one call",
+          "existing": "Or convert files you already have"
+        },
+        "more": "Conversion"
+      },
+      "finish": {
+        "label": "Finish",
+        "line": "Steps you list, in order",
+        "title": "Finish the PDF in the same request",
+        "text": "List the steps in one field and they run in order, each on the result of the one before. You can stamp a PDF, set its metadata and encrypt it without adding a library to your app.",
+        "stamp": "PAID",
+        "more": "The pipeline"
+      },
+      "batch": {
+        "label": "Batch",
+        "line": "One file per record",
+        "title": "A letter for every customer",
+        "text": "Send one template and a list. You get back a single ZIP with one finished file for each item in the list, named from the data.",
+        "points": ["Names from a tag, such as the customer", "The same steps on every file", "An overall time limit, not per file"],
+        "more": "Batch rendering"
+      },
+      "deliver": {
+        "label": "Deliver",
+        "line": "Response or webhook",
+        "title": "Get it in the response or by webhook",
+        "text": "Normally the document comes back in the response. If you add a webhook header, the service replies straight away and posts the document to your URL when it’s ready.",
+        "points": ["Signed with a key of your own", "Carries the request id from your logs", "Private addresses are refused by default"],
+        "more": "Webhooks"
+      }
+    },
+    "runIt": {
+      "title": "Ways to run it",
+      "text": "It’s one image with one binary in it. If you run several replicas, the only thing they share is a bucket or a volume.",
+      "container": {
+        "title": "One container",
+        "text": "Everything the service needs is in one hardened image. There’s no Node, Java or Chromium in it.",
+        "link": "Run it in Docker"
+      },
+      "replicas": {
+        "title": "Many replicas",
+        "text": "Point every replica at the same S3 bucket or shared volume. A template you upload to one can be rendered from any of them.",
+        "link": "Run many containers"
+      },
+      "cli": {
+        "title": "The command line",
+        "text": "The same binary renders on your machine or in a CI job, with no server running. To convert, it needs LibreOffice installed.",
+        "link": "Use the CLI"
+      }
+    },
+    "stack": {
+      "title": "Works with what you already run",
+      "http": { "title": "Any HTTP client", "text": "You send a multipart form and get a file back. Every route is in the OpenAPI description." },
+      "webhooks": { "title": "Signed webhooks", "text": "Verify each delivery with your signing key." },
+      "storage": { "title": "S3 or a shared volume", "text": "Every replica reads the same stored templates and fonts." },
+      "metrics": { "title": "Prometheus metrics", "text": "/metrics reports requests, stage timings and webhook outcomes." },
+      "logs": { "title": "JSON logs", "text": "Access and audit lines, each with the request id." },
+      "auth": { "title": "Your sign-in", "text": "One API key, in a header or as a bearer token." },
+      "probes": { "title": "Kubernetes probes", "text": "/ready waits until a new replica has its fonts." },
+      "proxy": { "title": "Your egress proxy", "text": "Webhooks and downloads can leave through RUSTICDOC_OUTBOUND_PROXY." }
+    },
+    "faq": {
+      "title": "Questions",
+      "else": "Something else? <a href=\"{issues}\">Ask on GitHub</a>.",
+      "items": {
+        "openSource": {
+          "q": "Is every feature in the open-source build?",
+          "a": "Yes. Everything on this site is in the Apache-2.0 build, including images, barcodes, charts, HTML, PDF forms and webhooks. There’s no paid edition."
+        },
+        "webPages": {
+          "q": "Can it turn web pages into PDFs?",
+          "a": "It converts HTML you’ve written for print: Fagus lays out the CSS, page rules and images as Chrome prints them, without a browser. It can’t capture a live web page, because nothing fetches a URL or runs JavaScript. For that you need a tool that runs a browser."
+        },
+        "internet": {
+          "q": "Does it need internet access?",
+          "a": "Not to render. The only outbound requests come from webhooks and downloadFrom, and you can send those through your proxy with RUSTICDOC_OUTBOUND_PROXY. LibreOffice can’t reach the network at all."
+        },
+        "production": {
+          "q": "Is it ready for production?",
+          "a": "Pin a version, try it with your own templates, and read the known limits before you depend on it. Each release lists what changed in the changelog."
+        },
+        "scripts": {
+          "q": "Which scripts and languages can templates use?",
+          "a": "Office templates show whatever the installed fonts cover, and you can upload more fonts as a ZIP. Values the service draws into a PDF form use those fonts too. Stamp and watermark text is Latin only for now."
+        },
+        "sdk": {
+          "q": "Is there an SDK?",
+          "a": "Not yet. Any HTTP client works, because every request is one multipart form. The OpenAPI description is there if you want to generate a client."
+        }
+      }
+    },
+    "closing": {
+      "title": "Fill your first template",
+      "text": "The quickstart takes you from nothing to a filled invoice in a few commands. It comes with a sample template and data to download.",
+      "limits": "See the known limits",
+      "terminalLabel": "Quickstart commands",
+      "comments": {
+        "start": "Start the service",
+        "fill": "Fill the sample invoice and convert it"
+      }
+    }
+  },
+  "about": {
+    "title": "About: rusticdoc",
+    "heading": "About rusticdoc",
+    "madeBy": "rusticdoc is made by the team at Crafted Systems, a software development company in Nairobi, Kenya.",
+    "project": {
+      "title": "The project",
+      "text": "rusticdoc is a document service. Send it a Word, Excel or PDF template and some JSON, and it sends back the filled document, as a PDF if you want one. It runs in a single container on your own servers.",
+      "more": "How it works"
+    },
+    "facts": {
+      "licence": "Licence",
+      "source": "Source",
+      "version": "Version",
+      "versionText": "{version}. Version numbers stay below 1.0, and a minor release can break compatibility. The <a href=\"{changelog}\">changelog</a> has what changed.",
+      "builtWith": "Built with",
+      "builtWithText": "Rust, with LibreOffice for conversion and qpdf and pdfcpu for some of the PDF work.",
+      "status": "Status",
+      "statusText": "The <a href=\"{limits}\">known limits</a> list what it doesn’t do, and the <a href=\"{changelog}\">changelog</a> what each release changed.",
+      "help": "Help",
+      "helpText": "<a href=\"{issues}\">Open an issue on GitHub</a> to report a bug or ask a question."
+    },
+    "team": {
+      "title": "Crafted Systems",
+      "text": "Crafted Systems has built web and mobile software for businesses since 2013. The team is based in Nairobi and maintains rusticdoc.",
+      "website": "Website",
+      "github": "GitHub",
+      "linkedin": "LinkedIn",
+      "opensAnother": ", Crafted Systems (opens another site)"
+    }
+  },
+  "notFound": {
+    "title": "Page not found: rusticdoc",
+    "description": "This page doesn’t exist.",
+    "heading": "This page doesn’t exist",
+    "text": "The link may be out of date. Try the <a href=\"{docs}\">documentation</a> or the <a href=\"{home}\">home page</a>."
+  }
+}

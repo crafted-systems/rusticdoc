@@ -3,6 +3,27 @@ import starlight from '@astrojs/starlight';
 import sitemap from '@astrojs/sitemap';
 import starlightOpenAPI, { createOpenAPISidebarGroup } from 'starlight-openapi';
 import { prepareApiSpec } from './scripts/api-spec.mjs';
+import { rename, rmdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+
+// The languages of the marketing pages besides English, as in src/i18n.ts.
+const TRANSLATIONS = ['sw', 'fr', 'de', 'es'];
+
+// The Worker answers a path with no page with the nearest 404.html above it,
+// so a missing page under /fr/ gets the French one. Astro writes only the
+// English one as 404.html; this moves each language's into place.
+const notFoundPages = {
+  name: 'not-found-pages',
+  hooks: {
+    'astro:build:done': async ({ dir }) => {
+      for (const lang of TRANSLATIONS) {
+        const folder = fileURLToPath(new URL(`${lang}/404/`, dir));
+        await rename(`${folder}index.html`, fileURLToPath(new URL(`${lang}/404.html`, dir)));
+        await rmdir(folder);
+      }
+    },
+  },
+};
 
 // The HTTP API reference is built from the service's OpenAPI description. This
 // placeholder marks where its pages go in the sidebar.
@@ -87,6 +108,8 @@ export default defineConfig({
         },
       ],
     }),
-    sitemap(),
+    // The 404 pages are not pages to find.
+    sitemap({ filter: (page) => !page.endsWith('/404/') }),
+    notFoundPages,
   ],
 });
