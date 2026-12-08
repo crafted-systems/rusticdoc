@@ -6,12 +6,17 @@ import ThemeProvider from '../components/ThemeProvider.astro';
 import ThemeSwitch from '../components/ThemeSwitch.astro';
 import Logo from '../components/Logo.astro';
 import SiteMenus from '../components/SiteMenus.astro';
+import LanguageMenu from '../components/LanguageMenu.astro';
 import { REPO } from '../site';
+import { LANGUAGES, fill, isTranslated, localize, words, type Lang } from '../i18n';
 import { OG_IMAGE_ALT } from '../seo';
 
 interface Props {
+  /** The page's language. Pages written only in English leave it out. */
+  lang?: Lang;
   title: string;
   description: string;
+  /** The page's English path; a translated page's own is worked out from it. */
   path: string;
   /** The page's schema.org JSON-LD, from graph() in src/seo.ts. */
   jsonLd?: string;
@@ -22,55 +27,79 @@ interface Props {
   /** paper: a neutral background for pages made for reading. See tokens.css. */
   tone?: 'paper';
 }
-const { title, description, path, jsonLd, published, shareImage, tone } = Astro.props;
+const { lang = 'en', title, description, path, jsonLd, published, shareImage, tone } = Astro.props;
+const w = words(lang).frame;
 // Under a base path, such as on GitHub Pages, the page's own address and the
 // preview image sit below it.
 const root = import.meta.env.BASE_URL.replace(/\/$/, '');
-const canonical = new URL(root + path, Astro.site).href;
+const canonical = new URL(root + localize(lang, path), Astro.site).href;
+// A page that exists in every language names the others, so a search engine
+// shows each reader the one in their language.
+const alternates = isTranslated(path)
+  ? [
+      ...LANGUAGES.map((l) => ({ hreflang: l.code, href: new URL(root + localize(l.code, path), Astro.site).href })),
+      { hreflang: 'x-default', href: new URL(root + path, Astro.site).href },
+    ]
+  : [];
+// An English page that has translations takes a reader who chose another
+// language on an earlier visit to that language's version, before it paints.
+// Search engines keep nothing between visits, so they always see English.
+const others = LANGUAGES.map((l) => l.code).filter((code) => code !== 'en');
+const remember = lang === 'en' && isTranslated(path);
 const image = new URL(shareImage?.src ?? root + '/og.png', Astro.site).href;
 const imageAlt = shareImage?.alt ?? OG_IMAGE_ALT;
+const f = w.footer;
 const footer = [
   {
-    title: 'Use it',
+    title: f.useTitle,
     links: [
-      { href: '/docs/start/quickstart/', label: 'Quickstart' },
-      { href: '/docs/templates/syntax/', label: 'Template syntax' },
-      { href: '/docs/use-cases/invoices/', label: 'Use cases' },
-      { href: '/docs/reference/api/', label: 'HTTP API' },
-      { href: '/docs/reference/cli/', label: 'CLI' },
+      { href: '/docs/start/quickstart/', label: f.quickstart },
+      { href: '/docs/templates/syntax/', label: f.syntax },
+      { href: '/docs/use-cases/invoices/', label: f.useCases },
+      { href: '/docs/reference/api/', label: f.api },
+      { href: '/docs/reference/cli/', label: f.cli },
     ],
   },
   {
-    title: 'Run it',
+    title: f.runTitle,
     links: [
-      { href: '/docs/operate/docker/', label: 'Docker' },
-      { href: '/docs/operate/kubernetes/', label: 'Kubernetes' },
-      { href: '/docs/operate/observability/', label: 'Logs and metrics' },
-      { href: '/docs/project/security-overview/', label: 'Security' },
+      { href: '/docs/operate/docker/', label: f.docker },
+      { href: '/docs/operate/kubernetes/', label: f.kubernetes },
+      { href: '/docs/operate/observability/', label: f.observability },
+      { href: '/docs/project/security-overview/', label: f.security },
     ],
   },
   {
-    title: 'Project',
+    title: f.projectTitle,
     links: [
-      { href: '/about/', label: 'About' },
-      { href: '/blog/', label: 'Blog' },
-      { href: '/docs/project/changelog/', label: 'Changelog' },
-      { href: '/docs/project/known-limits/', label: 'Known limits' },
-      { href: '/docs/compare/gotenberg/', label: 'Compare' },
-      { href: REPO, label: 'GitHub' },
-      { href: `${REPO}/issues`, label: 'Report a problem' },
+      { href: localize(lang, '/about/'), label: f.about },
+      { href: '/blog/', label: f.blog },
+      { href: '/docs/project/changelog/', label: f.changelog },
+      { href: '/docs/project/known-limits/', label: f.limits },
+      { href: '/docs/compare/gotenberg/', label: f.compare },
+      { href: REPO, label: f.github },
+      { href: `${REPO}/issues`, label: f.issues },
     ],
   },
 ];
 ---
 <!doctype html>
-<html lang="en" data-tone={tone}>
+<html lang={lang} data-tone={tone}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {alternates.map((a) => <link rel="alternate" hreflang={a.hreflang} href={a.href} />)}
+    {remember && (
+      <script is:inline define:vars={{ others }}>
+        try {
+          const chosen = localStorage.getItem('rusticdoc.language');
+          if (others.includes(chosen)) location.replace('/' + chosen + location.pathname + location.search + location.hash);
+        } catch {}
+      </script>
+    )}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <meta property="og:type" content={published ? 'article' : 'website'} />
@@ -93,25 +122,26 @@ const footer = [
     <ThemeProvider expect="main" />
   </head>
   <body>
-    <a class="skip" href="#main">Skip to content</a>
+    <a class="skip" href="#main">{w.skip}</a>
     <header class="masthead">
-      <a class="brand" href="/" aria-label="rusticdoc home">
+      <a class="brand" href={localize(lang, '/')} aria-label={w.homeLabel}>
         <Logo />
         <span>rustic<span class="wordmark-doc">doc</span></span>
       </a>
       <nav aria-label="Main">
-        <SiteMenus path={path} />
-        <ThemeSwitch />
-        <a class="nav-outline" href={REPO}>GitHub</a>
-        <a class="nav-action" href="/docs/start/quickstart/">Quickstart</a>
+        <SiteMenus path={path} lang={lang} />
+        <LanguageMenu path={path} lang={lang} />
+        <ThemeSwitch lang={lang} />
+        <a class="nav-outline" href={REPO}>{w.github}</a>
+        <a class="nav-action" href="/docs/start/quickstart/">{w.quickstart}</a>
       </nav>
     </header>
     <main id="main"><slot /></main>
     <footer class="colophon">
       <div class="colophon-inner">
         <div class="colophon-brand">
-          <a class="brand" href="/" aria-label="rusticdoc home"><Logo /><span>rustic<span class="wordmark-doc">doc</span></span></a>
-          <p>Keep document layout out of your code and fill templates from JSON, in one container you run yourself. Open source under the <a href={`${REPO}/blob/main/LICENSE`}>Apache-2.0 licence</a>.</p>
+          <a class="brand" href={localize(lang, '/')} aria-label={w.homeLabel}><Logo /><span>rustic<span class="wordmark-doc">doc</span></span></a>
+          <p set:html={fill(f.blurb, { licence: `${REPO}/blob/main/LICENSE` })} />
         </div>
         {footer.map((col) => (
           <nav class="colophon-col" aria-label={col.title}>

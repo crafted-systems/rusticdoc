@@ -1,0 +1,420 @@
+---
+// The home page, in any of the site's languages: pages/index.astro draws it in
+// English and pages/[lang]/index.astro in the others. The code in the examples
+// stays as it is; only its comments are translated.
+import Base from '../layouts/Base.astro';
+import Sheet from '../components/Sheet.astro';
+import Icon from '../components/Icon.astro';
+import Logo from '../components/Logo.astro';
+import { IMAGE, REPO } from '../site';
+import { faqPage, graph, organization, software, website } from '../seo';
+import { fill, words, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const w = words(lang).home;
+
+// Light highlighting for the snippets: comments, template tags and strings.
+const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const hl = (src: string) =>
+  src
+    .split('\n')
+    .map((line) => {
+      if (line.trimStart().startsWith('#')) return `<span class="c">${escape(line)}</span>`;
+      // One pass, so a later rule never matches inside markup an earlier one added.
+      return line.replace(/(\{\{.*?\}\}|\{%.*?%\})|("[^"]*")|([^{"]+|[{"])/g, (_, tag, str, rest) =>
+        tag ? `<span class="t">${escape(tag)}</span>` : str ? `<span class="s">${escape(str)}</span>` : escape(rest));
+    })
+    .join('\n');
+
+const steps = 'convert pdfa pdfua merge split watermark stamp rotate flatten optimize bookmarks metadata embed factur-x encrypt'.split(' ');
+const b = w.blocks;
+
+const blocks = [
+  {
+    id: 'fill',
+    icon: 'braces',
+    ...b.fill,
+    code: `# ${b.fill.comments.row}
+{% for item in items %}{{ item.name }}
+{{ item.qty }}
+{{ item.price | currency(currency) }}{% endfor %}
+
+# ${b.fill.comments.elsewhere}
+Issued {{ issued | date("%d %B %Y") }}
+{% if total > 100000 %}Payment due in 14 days{% endif %}`,
+    href: '/docs/templates/syntax/',
+  },
+  {
+    id: 'insert',
+    icon: 'image',
+    ...b.insert,
+    code: `{{ logo | image(width=120) }}
+{{ payment_url | barcode("qr", size=90) }}
+{{ sku | barcode("code128") }}
+{{ payment_url | link("${b.insert.linkText}") }}
+{{ status | color("#c00") }}`,
+    href: '/docs/templates/rich-content/',
+  },
+  {
+    id: 'convert',
+    icon: 'file',
+    ...b.convert,
+    code: `# ${b.convert.comments.fill}
+curl http://localhost:9027/v1/render \\
+  -F template=@invoice-template.docx \\
+  -F "data=<invoice.json" \\
+  -F steps=convert -o invoice.pdf
+
+# ${b.convert.comments.existing}
+curl http://localhost:9027/v1/convert \\
+  -F files=@report.docx -F files=@deck.pptx \\
+  -F merge=true -o bundle.pdf`,
+    href: '/docs/guides/convert/',
+  },
+  {
+    id: 'finish',
+    icon: 'layers',
+    ...b.finish,
+    points: steps,
+    pills: true,
+    code: `curl http://localhost:9027/v1/render \\
+  -F template=@invoice-template.docx \\
+  -F "data=<invoice.json" \\
+  -F steps=convert,stamp,metadata,encrypt \\
+  -F stampSource=text -F stampExpression=${b.finish.stamp} \\
+  -F 'metadata={"Title":"Invoice INV-2041"}' \\
+  -F userPassword=open-sesame -o invoice.pdf`,
+    href: '/docs/guides/pipeline/',
+  },
+  {
+    id: 'batch',
+    icon: 'copy',
+    ...b.batch,
+    code: `curl http://localhost:9027/v1/render/batch \\
+  -F template=@letter.docx \\
+  -F "data=<customers.json" -F splitBy=customers \\
+  -F 'batchName={{ item.name }}' \\
+  -F steps=convert -o letters.zip`,
+    href: '/docs/templates/batch/',
+  },
+  {
+    id: 'deliver',
+    icon: 'send',
+    ...b.deliver,
+    code: `curl http://localhost:9027/v1/render \\
+  -H "X-Rusticdoc-Webhook-Url: https://receiver.example.com/documents" \\
+  -H "X-Rusticdoc-Webhook-Error-Url: https://receiver.example.com/failures" \\
+  -F template=@invoice-template.docx \\
+  -F "data=<invoice.json" -F steps=convert`,
+    href: '/docs/guides/webhooks/',
+  },
+] as const;
+
+const stack = [
+  { icon: 'code', ...w.stack.http, href: '/docs/reference/api/' },
+  { icon: 'send', ...w.stack.webhooks, href: '/docs/guides/webhooks/' },
+  { icon: 'bucket', ...w.stack.storage, href: '/docs/operate/many-containers/' },
+  { icon: 'chart', ...w.stack.metrics, href: '/docs/operate/observability/' },
+  { icon: 'list', ...w.stack.logs, href: '/docs/operate/observability/' },
+  { icon: 'key', ...w.stack.auth, href: '/docs/guides/authentication/' },
+  { icon: 'pulse', ...w.stack.probes, href: '/docs/operate/kubernetes/' },
+  { icon: 'swap', ...w.stack.proxy, href: '/docs/reference/configuration/' },
+] as const;
+
+const faq = Object.values(w.faq.items);
+const uses = [
+  { ...w.uses.invoices, code: '{{ payment_url | barcode("qr", size=90) }}', href: '/docs/use-cases/invoices/' },
+  { ...w.uses.reports, code: '{% for r in rows %}{{ r.month }}  {{ r.sales }}{% endfor %}', href: '/docs/use-cases/excel-reports/' },
+  { ...w.uses.forms, code: '-F template=@application.pdf -F steps=flatten', href: '/docs/use-cases/pdf-forms/' },
+];
+const before = w.compare.before;
+const after = w.compare.after;
+---
+<Base lang={lang} title={w.title} description={w.description} path="/" jsonLd={graph(website, organization, software, faqPage(faq))}>
+  <section class="hero">
+    <h1 set:html={w.heading} />
+    <p class="lede">{w.lede}</p>
+    <p class="actions">
+      <a class="button" href="/docs/start/quickstart/">{w.readQuickstart}</a>
+      <a class="button secondary" href={REPO}>{w.viewGithub}</a>
+    </p>
+  </section>
+
+  <section class="stage" id="how-it-works" aria-label={w.stageLabel}>
+    <div class="stage-in">
+      <article class="file">
+        <h2 class="file-name"><Icon name="file" />invoice-template.docx</h2>
+        <pre class="file-body" set:html={hl(`{{ seller.name }}      Invoice {{ number }}
+Billed to {{ customer.name }}
+
+{% for item in items %}{{ item.name }}
+  {{ item.qty }} × {{ item.price }}{% endfor %}
+
+Total due {{ total | currency(currency) }}
+{{ payment_url | barcode("qr", size=90) }}`)} />
+      </article>
+      <article class="file">
+        <h2 class="file-name"><Icon name="braces" />invoice.json</h2>
+        <pre class="file-body" set:html={hl(`{
+  "number": "INV-2041",
+  "customer": { "name": "Amani Otieno" },
+  "items": [ 3 items ],
+  "total": 36300
+}`)} />
+      </article>
+    </div>
+    <div class="stage-run">
+      <div class="run">
+        <p class="run-head"><span class="verb">POST</span> /v1/render</p>
+        <ol class="run-steps">
+          <li><strong>{w.run.fill}</strong><span>{w.run.fillText}</span></li>
+          <li><strong>{w.run.convert}</strong><span>{w.run.convertText}</span></li>
+          <li><strong>{w.run.finish}</strong><span>{w.run.finishText}</span></li>
+        </ol>
+      </div>
+    </div>
+    <div class="stage-out">
+      <h2 class="file-name"><Icon name="file" />invoice.pdf</h2>
+      <Sheet lang={lang} />
+    </div>
+  </section>
+
+  <section class="formats" id="formats" aria-label={w.formats.label}>
+    <div class="format-row">
+      <h2>{w.formats.in}</h2>
+      <ul>{['DOCX', 'XLSX', 'PPTX', 'ODT', 'ODS', 'ODP', w.formats.pdfForms, 'HTML', 'Markdown', 'CSV', 'XML'].map((f) => <li>{f}</li>)}</ul>
+    </div>
+    <div class="format-row">
+      <h2>{w.formats.out}</h2>
+      <ul>{['PDF', 'PDF/A', 'PDF/UA', 'Factur-X', w.formats.office, w.formats.zip].map((f) => <li>{f}</li>)}</ul>
+    </div>
+  </section>
+
+  <section class="band split-compare">
+    <header class="section-head">
+      <h2>{w.compare.title}</h2>
+      <p>{w.compare.text}</p>
+    </header>
+    <div class="vs">
+      <div class="vs-side before">
+        <h3>{before.title}</h3>
+        <ol class="flow" aria-label={before.flowLabel}>
+          {Object.values(before.flow).map((part) => <li>{part}</li>)}
+        </ol>
+        <ul class="vs-list">
+          {Object.values(before.points).map((point) => <li>{point}</li>)}
+        </ul>
+      </div>
+      <div class="vs-side after">
+        <h3><Logo size={22} /> {after.title}</h3>
+        <ol class="flow" aria-label={after.flowLabel}>
+          <li>{after.flow.app}</li>
+          <li class="main">{after.flow.request}</li>
+          <li class="done">{after.flow.done}</li>
+        </ol>
+        <ul class="vs-list">
+          {Object.values(after.points).map((point) => <li>{point}</li>)}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="made-for" class="band">
+    <header class="section-head">
+      <h2>{w.uses.title}</h2>
+    </header>
+    <div class="uses">
+      {uses.map((u) => (
+        <article class="use">
+          <p class="use-tab">{u.tab}</p>
+          <h3>{u.title}</h3>
+          <p>{u.text}</p>
+          <code set:html={hl(u.code)} />
+          <p class="more"><a href={u.href}>{u.more}</a></p>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section id="building-blocks" class="band blocks" data-tabs>
+    <header class="section-head">
+      <h2>{b.title}</h2>
+      <p>{b.text}</p>
+    </header>
+    <div class="tablist" role="tablist" aria-label={b.tabsLabel}>
+      {blocks.map((block, i) => (
+        <button type="button" role="tab" id={`tab-${block.id}`} aria-controls={`panel-${block.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>
+          <Icon name={block.icon} />
+          <strong>{block.label}</strong>
+          <span>{block.line}</span>
+        </button>
+      ))}
+    </div>
+    {blocks.map((block, i) => (
+      <div class="tabpanel" role="tabpanel" id={`panel-${block.id}`} aria-labelledby={`tab-${block.id}`} hidden={i !== 0}>
+        <div class="tabpanel-text">
+          <h3>{block.title}</h3>
+          <p>{block.text}</p>
+          {'pills' in block ? (
+            <p class="pill-list">{block.points.map((p) => <code>{p}</code>)}</p>
+          ) : (
+            <ul class="ticks">{block.points.map((p) => <li>{p}</li>)}</ul>
+          )}
+          <p class="more"><a href={block.href}>{block.more}</a></p>
+        </div>
+        <div class="terminal" role="region" aria-label={fill(b.example, { label: block.label })} tabindex="0">
+          <p class="terminal-bar" aria-hidden="true"><i></i><i></i><i></i></p>
+          <pre><code set:html={hl(block.code)} /></pre>
+        </div>
+      </div>
+    ))}
+  </section>
+
+  <section id="run-it" class="band">
+    <header class="section-head">
+      <h2>{w.runIt.title}</h2>
+      <p>{w.runIt.text}</p>
+    </header>
+    <div class="ways">
+      <article class="way">
+        <h3>{w.runIt.container.title}</h3>
+        <p>{w.runIt.container.text}</p>
+        <code>docker run -p 127.0.0.1:9027:9027 {IMAGE}</code>
+        <a class="way-link" href="/docs/operate/docker/">{w.runIt.container.link} <Icon name="arrow" /></a>
+      </article>
+      <article class="way">
+        <h3>{w.runIt.replicas.title}</h3>
+        <p>{w.runIt.replicas.text}</p>
+        <code>RUSTICDOC_STORE=s3://my-bucket/rusticdoc</code>
+        <a class="way-link" href="/docs/operate/many-containers/">{w.runIt.replicas.link} <Icon name="arrow" /></a>
+      </article>
+      <article class="way">
+        <h3>{w.runIt.cli.title}</h3>
+        <p>{w.runIt.cli.text}</p>
+        <code>rusticdoc render letter.txt --data data.json --steps convert -o letter.pdf</code>
+        <a class="way-link" href="/docs/reference/cli/">{w.runIt.cli.link} <Icon name="arrow" /></a>
+      </article>
+    </div>
+  </section>
+
+  <section class="band">
+    <header class="section-head">
+      <h2>{w.stack.title}</h2>
+    </header>
+    <ul class="stack">
+      {stack.map((s) => (
+        <li>
+          <a href={s.href}>
+            <span class="tile"><Icon name={s.icon} /></span>
+            <strong>{s.title}</strong>
+            <span>{s.text}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section id="questions" class="band">
+    <div class="two faq-wrap">
+      <header class="section-head left">
+        <h2>{w.faq.title}</h2>
+        <p set:html={fill(w.faq.else, { issues: `${REPO}/issues` })} />
+      </header>
+      <div class="faq">
+        {faq.map((f) => (
+          <details>
+            <summary>{f.q}</summary>
+            <p>{f.a}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="closing">
+    <div class="closing-text">
+      <h2>{w.closing.title}</h2>
+      <p>{w.closing.text}</p>
+      <p class="actions">
+        <a class="button" href="/docs/start/quickstart/">{w.readQuickstart}</a>
+        <a class="button secondary" href="/docs/project/known-limits/">{w.closing.limits}</a>
+      </p>
+    </div>
+    <div class="terminal" role="region" aria-label={w.closing.terminalLabel} tabindex="0">
+      <p class="terminal-bar" aria-hidden="true"><i></i><i></i><i></i></p>
+      <pre><code set:html={hl(`# ${w.closing.comments.start}
+docker run -d -p 127.0.0.1:9027:9027 \\
+  ${IMAGE}
+
+# ${w.closing.comments.fill}
+curl http://localhost:9027/v1/render \\
+  -F template=@invoice-template.docx \\
+  -F "data=<invoice.json" \\
+  -F steps=convert -o invoice.pdf`)} /></pre>
+    </div>
+  </section>
+</Base>
+
+<script>
+  // Questions open and close by sliding: the answer's height and opacity
+  // ease between closed and open. Without this script, or with reduced
+  // motion asked for, they open and close at once as plain disclosures.
+  const easing = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  for (const item of document.querySelectorAll<HTMLDetailsElement>('.faq details')) {
+    const summary = item.querySelector('summary');
+    const answer = item.querySelector<HTMLElement>('summary ~ *');
+    if (!summary || !answer) continue;
+    let running: Animation | null = null;
+    summary.addEventListener('click', (event) => {
+      if (still.matches) return;
+      event.preventDefault();
+      const opening = !item.open || item.classList.contains('is-closing');
+      const from = item.offsetHeight;
+      running?.cancel();
+      item.style.overflow = 'hidden';
+      if (opening) {
+        item.classList.remove('is-closing');
+        item.open = true;
+      } else {
+        item.classList.add('is-closing');
+      }
+      const to = opening ? summary.offsetHeight + answer.offsetHeight + parseFloat(getComputedStyle(answer).marginBottom) : summary.offsetHeight;
+      running = item.animate({ height: [`${from}px`, `${to}px`] }, { duration: 300, easing });
+      answer.animate({ opacity: opening ? [0, 1] : [1, 0] }, { duration: opening ? 300 : 180, easing, fill: 'both' });
+      running.onfinish = () => {
+        if (!opening) item.open = false;
+        item.classList.remove('is-closing');
+        item.style.overflow = '';
+        running = null;
+        for (const a of answer.getAnimations()) a.cancel();
+      };
+    });
+  }
+
+  // Tabs: arrow keys move between them, as the ARIA pattern describes.
+  for (const root of document.querySelectorAll<HTMLElement>('[data-tabs]')) {
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const select = (tab: HTMLButtonElement, focus = false) => {
+      for (const t of tabs) {
+        const on = t === tab;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        const panel = document.getElementById(t.getAttribute('aria-controls') ?? '');
+        if (panel) panel.hidden = !on;
+      }
+      if (focus) tab.focus();
+    };
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => select(tab));
+      tab.addEventListener('keydown', (e) => {
+        const n = tabs.length;
+        const to = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+        if (to >= 0) { e.preventDefault(); select(tabs[to], true); }
+      });
+    });
+  }
+</script>

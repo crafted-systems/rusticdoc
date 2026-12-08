@@ -14,6 +14,7 @@
     "check:links": "node scripts/check-links.mjs",
     "test:examples": "node scripts/test-examples.mjs",
     "check:config": "node scripts/check-config.mjs",
+    "check:words": "node scripts/check-words.mjs",
     "indexnow": "node scripts/indexnow.mjs"
   },
   "dependencies": {

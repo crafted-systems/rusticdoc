@@ -12,11 +12,23 @@ npm run build
 
 | Path | Holds |
 |---|---|
-| `src/pages/` | Marketing pages |
+| `src/pages/` | Marketing pages; `[lang]/` builds the translated ones |
+| `src/views/` | The home, About and 404 pages, drawn in any language |
+| `src/locales/` | The words of the marketing pages, one file per language |
 | `src/content/docs/docs/` | Documentation, served under `/docs/` |
 | `src/content/docs/docs/reference/` | `api/` and `cli.md` are generated, so do not edit them |
 | `src/site.ts` | The version and image name the marketing pages use |
 | `samples/` | The invoice shown across the site, and how to rebuild it |
+
+## Languages
+
+The home page, About, the 404 page and the menus and footer around them are in English, Kiswahili, French, German and Spanish. English is at the root (`/`, `/about/`), and each other language has the same pages under its code (`/fr/`, `/fr/about/`). The docs and the blog are in English only.
+
+- Every word on those pages comes from `src/locales/<code>.json`. English is the source; the others have the same keys. `npm run check:words` fails on a missing key, or a `{placeholder}` or tag that differs from the English.
+- New text goes in all five files. Write it in English first, then translate it in the same change. Keep code, names and formats as they are.
+- Links to the translated pages go through `localize()` in `src/i18n.ts`, so a French page links to French pages and to the English docs.
+- The language menu sits in the top bar beside the theme switch. A choice is kept in this browser, and the English home and About pages then take the reader to their language. Search engines find each version through `hreflang` links and the sitemap.
+- A new language needs a file in `src/locales/`, an entry in `LANGUAGES` in `src/i18n.ts`, and its code in `TRANSLATIONS` in `astro.config.mjs`, which puts its 404 page where the Worker looks.
 
 ## Writing docs
 

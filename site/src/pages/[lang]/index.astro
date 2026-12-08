@@ -1,0 +1,11 @@
+---
+// The same page in each language other than English, under /<code>/.
+import Home from '../../views/Home.astro';
+import { TRANSLATIONS, type Lang } from '../../i18n';
+
+export function getStaticPaths() {
+  return TRANSLATIONS.map((lang) => ({ params: { lang } }));
+}
+const lang = Astro.params.lang as Lang;
+---
+<Home lang={lang} />

@@ -1,11 +1,18 @@
 ---
+import { words, type Lang } from '../i18n';
+
+interface Props {
+  /** The page's language. The docs leave it out: they are in English. */
+  lang?: Lang;
+}
+const t = words(Astro.props.lang ?? 'en').frame.theme;
 const options = [
-  { value: 'light', label: 'Light', path: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4' },
-  { value: 'dark', label: 'Dark', path: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z' },
-  { value: 'auto', label: 'Match device', path: 'M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM9 21h6M12 17v4' },
+  { value: 'light', label: t.light, path: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4' },
+  { value: 'dark', label: t.dark, path: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z' },
+  { value: 'auto', label: t.auto, path: 'M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM9 21h6M12 17v4' },
 ];
 ---
-<div class="theme-switch" role="group" aria-label="Colour theme">
+<div class="theme-switch" role="group" aria-label={t.group}>
   {options.map((o) => (
     <button type="button" data-theme-choice={o.value} aria-pressed="false" aria-label={o.label} title={o.label}>
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={o.path} /></svg>
