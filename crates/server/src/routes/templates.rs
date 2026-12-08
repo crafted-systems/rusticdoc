@@ -891,7 +891,12 @@ impl PreviewAsk {
                     .into()
             }
         } else {
+            // A preview with no data draws an Office template as written, tags
+            // and all, to show its layout; `/v1/render` reads the tags instead.
+            let as_written = data.as_object().is_none_or(|m| m.is_empty())
+                && rusticdoc_core::template::is_office_format(&template.extension());
             let mut req = rusticdoc_core::RenderRequest::new(template);
+            req.templating = !as_written;
             req.data = data;
             req.ctx = ctx;
             req.render_options = render_choices;

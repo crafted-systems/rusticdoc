@@ -100,7 +100,7 @@ A template is an ordinary document with tags typed into its text. **Where a bloc
 - When a block spans paragraphs or rows, `{% else %}` and `{% elif %}` each need a paragraph or row of their own.
 - A block can't span parts: not body to header, not one sheet to another.
 - Tags aren't read in field codes, hyperlink addresses or document properties. They are read in headers, footers, text boxes, sheet names, and the alt text of pictures and charts.
-- **Always send non-empty `data` with an Office template.** With `data` absent or `{}`, the service returns the file unchanged and reports nothing. Validation always reads the tags.
+- **A template with tags renders even with no `data`.** With `data` absent or `{}`, the first tag with no value gets a `422` naming it, in Office and text templates alike. An Office file with no tags comes back as sent.
 - Word splitting a tag across runs is fine, because rusticdoc joins them. Curly quotes inside tags are read as straight ones.
 - Fonts the service lacks, such as Aptos, are reported in `missing_fonts` and render in a substitute. Prefer fonts the user's service has, or tell them to upload the font.
 

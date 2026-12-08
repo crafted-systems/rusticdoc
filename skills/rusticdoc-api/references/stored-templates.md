@@ -296,7 +296,7 @@ grep -qi "^x-page-count: 1" headers.txt
 curl -X DELETE "http://localhost:9027/v1/templates/$ID"
 ```
 
-The response is `image/png`, with the rendered document's page count in `X-Page-Count`. Office templates are converted with LibreOffice and HTML with its HTML engine, and a PDF form is filled when `data` isn't empty. The page is then drawn by poppler's `pdftoppm`.
+The response is `image/png`, with the rendered document's page count in `X-Page-Count`. Office templates are converted with LibreOffice and HTML with its HTML engine, and a PDF form is filled when `data` isn't empty. An Office template previewed with empty `data` is drawn as written, tags and all, to show its layout. The page is then drawn by poppler's `pdftoppm`.
 
 | Status | When |
 |---|---|

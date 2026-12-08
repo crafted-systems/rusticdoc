@@ -29,7 +29,7 @@ test "$(head -c 4 letter.pdf)" = "%PDF"
 
 `-F "data=<letter.json"` sends the file's contents as a text field. Uploading it as a file with `-F data=@letter.json` does the same thing, whatever the file is called and wherever the part sits in the form. If a part isn't valid JSON, you get a `400`.
 
-Two things about the form can still catch you out. The template is the first file part left once `data` and `ctx` are set aside, whatever its field name. And an Office template sent with no data comes back unchanged, because when `data` is absent or `{}` the service doesn't read any tags in a DOCX, ODT, XLSX, ODS, PPTX or ODP, so it doesn't report any errors either. If a template needs no values, send any non-empty object, like `data={"_":1}`. Text templates are always rendered.
+One thing about the form can still catch you out: the template is the first file part left once `data` and `ctx` are set aside, whatever its field name. A template sent with no data, or with `{}`, is still rendered, so a `data` part that went missing or was sent under another name gets a `422` naming the first tag with no value, not your template back.
 
 ## What a template can see
 

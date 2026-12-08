@@ -45,8 +45,8 @@ The template is either a file you send as the `template` part or the `templateId
 
 - Invalid JSON returns `400`.
 - A tag with no value in the data returns `422`, and the error tells you where the tag is.
-- If you send no `data`, or `{}`, the service skips the template stage for an Office file and hands it to the steps untouched. You get `200`, with the tags still in the output.
-- A text template always goes through the template stage, so the same mistake returns `422`.
+- If you send no `data`, or `{}`, a template with tags still goes through the template stage, so the first tag with no value returns `422`. This holds for Office and text templates alike.
+- An Office file with no tags in it isn't a template, so with no `data` it goes to the steps as you sent it.
 
 ```bash test=fail
 curl -F template=@letter.txt -F 'data={}' http://localhost:9027/v1/render

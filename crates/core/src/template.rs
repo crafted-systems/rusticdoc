@@ -440,7 +440,7 @@ fn describe(e: &minijinja::Error) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use serde_json::json;
 
@@ -554,7 +554,7 @@ mod tests {
         assert!(err.to_string().contains("line 2"), "{err}");
     }
 
-    fn tiny_docx(body: &str) -> Vec<u8> {
+    pub(crate) fn tiny_docx(body: &str) -> Vec<u8> {
         use std::io::Write as _;
         let mut buf = std::io::Cursor::new(Vec::new());
         {

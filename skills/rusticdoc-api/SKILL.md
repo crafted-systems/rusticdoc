@@ -46,7 +46,7 @@ Requests are multipart forms unless noted. Every response carries `x-request-id`
 |---|---|
 | `template` | The file. The first file part left after `data` and `ctx` takes this role, whatever its name |
 | `templateId` | A stored template's id or alias, instead of a file. Both together are a `400` |
-| `data` | A JSON object, as text (`-F "data=<data.json"`) or as a file (`-F data=@data.json`). **Office templates and PDFs are only filled when `data` is a non-empty object**, otherwise they come back unchanged |
+| `data` | A JSON object, as text (`-F "data=<data.json"`) or as a file (`-F data=@data.json`). A PDF is only filled when `data` is a non-empty object. A template with tags renders even with no `data`, so a missing value gets a `422` naming it. An Office file with no tags comes back as sent |
 | `steps` | Comma-separated and run in order (section 3) |
 | `to` | The format for `convert`: `pdf` (default), `docx`, `xlsx`, `pptx`, `odt`, `ods`, `odp`, `html`, `txt` |
 | `lang`, `timezone`, `currency`, `translations` | Settings that win over the template's |

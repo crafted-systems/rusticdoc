@@ -194,7 +194,9 @@ impl Pipeline {
 
         let has_data = !is_empty_object(&req.data);
         let ext = req.template.extension();
-        let first = if req.templating && (has_data || template::is_text_template(&ext)) {
+        let first = if !req.templating {
+            req.template.clone()
+        } else if has_data || template::is_text_template(&ext) {
             // Rendering is CPU work on client code: it runs in a worker or off
             // the async threads, and its output is capped as it is written.
             self.renderer
@@ -207,6 +209,26 @@ impl Pipeline {
                     &req.render_options,
                 )
                 .await?
+        } else if template::is_office_format(&ext) {
+            // An Office file with no data is rendered when it holds tags, so a
+            // caller who forgot the data, or sent it under the wrong name, hears
+            // which value is missing instead of getting the template back. A
+            // file with no tags is a plain document on its way to the steps,
+            // and goes on as it came.
+            let mut session = self.renderer.session(self.timeout).await?;
+            if session.tags(&req.template).await?.is_empty() {
+                req.template.clone()
+            } else {
+                session
+                    .render(
+                        &req.template,
+                        &req.data,
+                        &req.ctx,
+                        self.max_output,
+                        &req.render_options,
+                    )
+                    .await?
+            }
         } else {
             req.template.clone()
         };
@@ -761,9 +783,53 @@ mod tests {
         assert!(matches!(err, Error::InvalidRequest(_)), "{err}");
     }
 
+    use crate::template::tests::tiny_docx;
+
+    const TAGGED: &str = r#"<w:p><w:r><w:t>Dear {{ customer.name }},</w:t></w:r></w:p>"#;
+
     #[tokio::test]
-    async fn office_file_without_data_passes_through_to_the_steps() {
-        let mut req = RenderRequest::new(Document::new("report.docx", vec![0x50, 0x4b, 3, 4]));
+    async fn office_template_with_tags_and_no_data_names_the_missing_value() {
+        for data in [json!(null), json!({})] {
+            let mut req = RenderRequest::new(Document::new("letter.docx", tiny_docx(TAGGED)));
+            req.data = data;
+            let err = pipeline().run(req).await.unwrap_err();
+            assert!(matches!(err, Error::Template(_)), "{err}");
+            assert!(err.to_string().contains("customer"), "{err}");
+        }
+    }
+
+    #[tokio::test]
+    async fn office_template_with_no_data_prints_blanks_when_asked() {
+        let mut req = RenderRequest::new(Document::new("letter.docx", tiny_docx(TAGGED)));
+        req.data = json!({});
+        req.render_options.undefined_as_empty = true;
+        let out = pipeline().run(req).await.unwrap();
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(out.bytes.to_vec())).unwrap();
+        let mut xml = String::new();
+        std::io::Read::read_to_string(&mut archive.by_name("word/document.xml").unwrap(), &mut xml)
+            .unwrap();
+        assert!(xml.contains("Dear ,"), "{xml}");
+        assert!(!xml.contains("{{"), "{xml}");
+    }
+
+    #[tokio::test]
+    async fn office_file_without_tags_or_data_passes_through_to_the_steps() {
+        let plain = tiny_docx(r#"<w:p><w:r><w:t>Nothing to fill</w:t></w:r></w:p>"#);
+        let req = RenderRequest::new(Document::new("report.docx", plain.clone()));
+        let out = pipeline().run(req).await.unwrap();
+        assert_eq!(&out.bytes[..], &plain[..], "returned as it came");
+
+        let mut req = RenderRequest::new(Document::new("report.docx", plain));
+        req.steps = vec![Step::Convert { to: Format::Pdf }];
+        let err = pipeline().run(req).await.unwrap_err();
+        assert!(matches!(err, Error::EngineUnavailable(_)), "{err}");
+    }
+
+    #[tokio::test]
+    async fn office_file_is_not_read_when_templating_is_off() {
+        // A convert route hands any file to the steps, tags and all.
+        let mut req = RenderRequest::new(Document::new("letter.docx", tiny_docx(TAGGED)));
+        req.templating = false;
         req.steps = vec![Step::Convert { to: Format::Pdf }];
         let err = pipeline().run(req).await.unwrap_err();
         assert!(matches!(err, Error::EngineUnavailable(_)), "{err}");

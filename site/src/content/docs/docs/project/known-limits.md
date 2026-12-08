@@ -7,10 +7,6 @@ sidebar:
 
 Read this list before you depend on rusticdoc. These are the things that don't work or could surprise you. How to set up fonts, signing, stores and sizing is in the guides.
 
-## Requests
-
-- An Office template sent with no data, or with `{}`, comes back unchanged with a `200`. Nothing warns you.
-
 ## Office output
 
 - A placeholder picture in an XLSX sees the data's top level but not loop variables, and a row loop doesn't copy it.

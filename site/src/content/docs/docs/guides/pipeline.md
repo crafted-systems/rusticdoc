@@ -42,7 +42,7 @@ A file named exactly `data.json` or `ctx.json` is read as that field, whichever 
 
 ## With no data and no steps, a document comes back unchanged
 
-A form with an Office file or PDF, no `data` and no `steps` is a no-op. You get a `200` with the same bytes you sent.
+A form with a PDF, or an Office file with no tags in it, and no `data` and no `steps` is a no-op. You get a `200` with the same bytes you sent.
 
 ```bash test
 curl -F template=@report.docx \
@@ -51,7 +51,7 @@ head -c2 same.docx | grep -q PK
 grep -qi "report.docx" headers.txt
 ```
 
-Tags in an Office file are only filled when `data` is a non-empty object, so `steps=convert` with no `data` converts the file with its tags as written. Text templates (`.txt`, `.md`, `.html`, `.htm`, `.csv`, `.xml`, `.json`, `.svg`) always render, so one with tags and no data gets a `422`.
+An Office file with tags in it is a template, and it renders whether or not you send `data`. With no `data`, or `{}`, the first tag with no value gets a `422 template_error` that names it, as text templates (`.txt`, `.md`, `.html`, `.htm`, `.csv`, `.xml`, `.json`, `.svg`) always have. Send `undefinedAsEmpty=true` to print the missing values as nothing instead. To convert a template with its tags as written, use [`/v1/convert`](/docs/guides/convert/), which never reads them.
 
 A file in any other format gets `501 not_supported` if you send `data` with it, and passes through if you don't.
 

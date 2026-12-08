@@ -9,6 +9,10 @@ sidebar:
 
 rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. A new minor number, like 0.2.0, may change behaviour you rely on, and its entry here says what changed. A new patch number, like 0.1.1, fixes faults and may add features, without changing what works. Pin the exact version, and read the entry before you move to a new minor one.
 
+## Unreleased
+
+- `/v1/render` no longer returns an Office template unchanged when `data` is missing or `{}`. A DOCX, ODT, XLSX, ODS, PPTX or ODP with tags in it is rendered as a text template always was, so the first tag with no value gets a `422 template_error` that names it, and `undefinedAsEmpty=true` prints the missing values as nothing. Before, you got a `200` with the tags still in the file. This covers `/v1/render`, with a template you send or a stored one named by `templateId`, and `rusticdoc render`. An Office file with no tags still goes to the steps as you sent it, so `steps=convert` with a plain document works as before, and `/v1/convert` never reads tags. A template preview with empty `data` still draws an Office template as written.
+
 ## 0.9.0
 
 Released on 7 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.9.0`, for amd64 and arm64.
