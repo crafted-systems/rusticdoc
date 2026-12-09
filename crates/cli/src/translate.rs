@@ -186,6 +186,13 @@ pub fn local_partials(path: &Path, doc: &Document) -> anyhow::Result<BTreeMap<St
         }
         let file = dir.join(relative);
         tried.insert(name.clone());
+        // A link beside the template may point anywhere: what it names must
+        // be inside the folder too.
+        if let (Ok(real), Ok(folder)) = (file.canonicalize(), dir.canonicalize())
+            && !real.starts_with(&folder)
+        {
+            bail!("partial {name:?} must be a path inside {}", dir.display());
+        }
         let text = match std::fs::read_to_string(&file) {
             Ok(text) => text,
             // `ignore missing`: the render prints nothing for it.
@@ -372,6 +379,21 @@ mod tests {
         );
         let needed = Document::new("letter.txt", b"{% include 'gone.txt' %}".to_vec());
         assert!(local_partials(&path, &needed).is_err());
+        // A link that leads out of the folder is refused like `..`.
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::write(outside.path().join("secret.txt"), "secret").unwrap();
+        std::os::unix::fs::symlink(
+            outside.path().join("secret.txt"),
+            dir.path().join("link.txt"),
+        )
+        .unwrap();
+        let linked = Document::new("letter.txt", b"{% include 'link.txt' %}".to_vec());
+        assert!(
+            local_partials(&path, &linked)
+                .unwrap_err()
+                .to_string()
+                .contains("must be a path inside")
+        );
         let escape = Document::new("letter.txt", b"{% include '../secret.txt' %}".to_vec());
         assert!(
             local_partials(&path, &escape)

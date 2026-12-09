@@ -2982,6 +2982,23 @@ async fn partials_left_in_comments_or_optional_are_not_needed() {
     }
     assert_eq!(render(parts).await.status(), StatusCode::OK);
 
+    // A template that names more partials than one render may use is refused
+    // before they are looked up, found or not.
+    let many: String = (0..70)
+        .map(|i| format!("{{% include 'p{i}' ignore missing %}}"))
+        .collect();
+    let res = render(vec![
+        part("template", Some("page.txt"), many.as_bytes()),
+        part("data", None, b"{}"),
+    ])
+    .await;
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert!(
+        String::from_utf8(bytes(res).await)
+            .unwrap()
+            .contains("at most 64 partials")
+    );
+
     // A part's name is kept whole, folders and all.
     let res = render(vec![
         part(

@@ -127,6 +127,9 @@ pub async fn resolve(store: &Store, scope: &str, reference: &str) -> ApiResult<(
     }
 }
 
+/// Stored partials `partials_for` looks up at once.
+const LOOKUPS_AT_ONCE: usize = 8;
+
 /// Office templates whose tags `office_tags` keeps at once.
 const OFFICE_TAGS_KEPT: usize = 256;
 
@@ -234,6 +237,14 @@ pub async fn partials_for(
     } else {
         String::new()
     };
+    let too_many = || {
+        ApiError::bad_request(format!(
+            "a template may use at most {MAX_PARTIALS} partials holding {MAX_PARTIAL_BYTES} bytes together"
+        ))
+    };
+    // Lookups of stored partials so far, found or not, and the bytes found.
+    let mut tried = 0usize;
+    let mut bytes = 0usize;
     let mut by_variable = partials::picks_by_variable(&source);
     let mut found: std::collections::BTreeMap<String, Found> = std::collections::BTreeMap::new();
     let mut level = partials::referenced(&source);
@@ -254,6 +265,7 @@ pub async fn partials_for(
             match sent.get(&usage.name) {
                 Some(text) => {
                     let text = text.clone();
+                    bytes += text.len();
                     new_names.push(usage.name.clone());
                     found.insert(
                         usage.name,
@@ -266,15 +278,29 @@ pub async fn partials_for(
                 None => wanted.push(usage),
             }
         }
-        let looked_up = futures_util::future::try_join_all(
-            wanted
-                .iter()
-                .map(|usage| stored_partial(state, &usage.name)),
-        )
-        .await?;
+        // Bounded before anything is looked up: a template can name any
+        // number of partials, and each lookup reads the store. Names found
+        // nowhere count too, so they can't be used to read it for nothing.
+        tried += wanted.len();
+        if found.len() + tried > MAX_PARTIALS {
+            return Err(too_many());
+        }
+        let mut looked_up: Vec<Option<String>> = Vec::with_capacity(wanted.len());
+        for chunk in wanted.chunks(LOOKUPS_AT_ONCE) {
+            looked_up.extend(
+                futures_util::future::try_join_all(
+                    chunk.iter().map(|usage| stored_partial(state, &usage.name)),
+                )
+                .await?,
+            );
+        }
         for (usage, text) in wanted.into_iter().zip(looked_up) {
             match text {
                 Some(text) => {
+                    bytes += text.len();
+                    if bytes > MAX_PARTIAL_BYTES {
+                        return Err(too_many());
+                    }
                     new_names.push(usage.name.clone());
                     found.insert(usage.name, Found { text, stored: true });
                 }
@@ -311,10 +337,7 @@ pub async fn partials_for(
     }
     let bytes: usize = found.values().map(|p| p.text.len()).sum();
     if found.len() > MAX_PARTIALS || bytes > MAX_PARTIAL_BYTES {
-        return Err(ApiError::bad_request(format!(
-            "a template may use at most {MAX_PARTIALS} partials holding {MAX_PARTIAL_BYTES} bytes together; this one uses {} holding {bytes}",
-            found.len()
-        )));
+        return Err(too_many());
     }
     if let Some(notes) = notes {
         let sent_names: Vec<&String> = found
