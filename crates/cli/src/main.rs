@@ -7,6 +7,7 @@ use std::time::Duration;
 use anyhow::{Context, bail};
 use clap::{Args, Parser, Subcommand};
 
+mod cloud;
 #[cfg(target_os = "linux")]
 mod init;
 mod pdf;
@@ -37,6 +38,9 @@ enum Command {
     Render(RenderArgs),
     /// Convert one or more documents.
     Convert(ConvertArgs),
+    /// Use rusticdoc Cloud: sign in with an API key, manage templates, render,
+    /// and read jobs and usage.
+    Cloud(cloud::CloudArgs),
     /// Run the HTTP service. Settings come from RUSTICDOC_* variables.
     Serve {
         /// Address to listen on.
@@ -260,6 +264,14 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
                 }
                 Ok(r) => bail!("health returned {}", r.status()),
                 Err(e) => bail!("health request failed: {e}"),
+            }
+        }
+        Command::Cloud(args) => {
+            // No logging is set up here, so nothing about a request (its
+            // headers included) is ever written to a log.
+            if let Err(error) = cloud::run(args).await {
+                eprintln!("error: {error}");
+                std::process::exit(1);
             }
         }
         Command::Pdf(args) => {
