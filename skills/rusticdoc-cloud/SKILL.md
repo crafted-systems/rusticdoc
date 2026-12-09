@@ -3,12 +3,12 @@ name: rusticdoc-cloud
 description: Use rusticdoc Cloud, the hosted rusticdoc service at api.rusticdoc.com, safely from a shell, code or an assistant. Covers API keys (test and live, scopes, regions), the `rusticdoc cloud` CLI and its stored login, the MCP server, plans and their limits, usage, background jobs, webhooks, pipelines, fonts and assets per environment, the cloud's error codes, its zero data retention (what it keeps and for how long), and how the cloud differs from a self-hosted engine. Use when someone has a rusticdoc Cloud account or an `rd_test_…` / `rd_live_…` key, asks to render or manage templates in the cloud, wires an app or CI to it, hits a cloud limit or error, or is choosing between the cloud and running the engine.
 license: Apache-2.0
 metadata:
-  version: "0.9.0"
+  version: "0.10.0"
 ---
 
 # rusticdoc Cloud
 
-rusticdoc Cloud runs the open-source rusticdoc engine for an organisation: the same `/v1` routes, fields, steps and errors, at `https://api.rusticdoc.com`, plus accounts, keys, plans, usage, delivery and an MCP server. It has zero data retention: the data sent with a render and the documents made are deleted once the document has been handed over, and only what an organisation chooses to store (templates, assets, fonts, pipelines) is kept. This skill describes the cloud as of rusticdoc 0.9.0. Folder paths below are relative to this skill's folder. For writing templates, use the `rusticdoc-templates` skill; for the request fields and steps themselves, the `rusticdoc-api` skill. Both apply to the cloud unchanged.
+rusticdoc Cloud runs the open-source rusticdoc engine for an organisation: the same `/v1` routes, fields, steps and errors, at `https://api.rusticdoc.com`, plus accounts, keys, plans, usage, delivery and an MCP server. It has zero data retention: the data sent with a render and the documents made are deleted once the document has been handed over, and only what an organisation chooses to store (templates, assets, fonts, pipelines) is kept. This skill describes the cloud as of rusticdoc 0.10.0. Folder paths below are relative to this skill's folder. For writing templates, use the `rusticdoc-templates` skill; for the request fields and steps themselves, the `rusticdoc-api` skill. Both apply to the cloud unchanged.
 
 ## 1. Before anything: which way in
 

@@ -4,7 +4,7 @@
 
 Sign in to rusticdoc Cloud with an API key once, then render, manage stored templates, collect job results and read usage with rusticdoc cloud. Where the key is kept and what the CLI refuses to do.
 
-`rusticdoc cloud` is the [CLI](https://rusticdoc.com/docs/reference/cli/)'s way into rusticdoc Cloud. You sign in once with an [API key](api-keys.md). After that you can render, store templates, collect job results and read usage without the key showing up in your shell history or your scripts. It's part of the same `rusticdoc` binary as the engine's commands ([install](https://rusticdoc.com/docs/start/install/)), in releases after 0.9.0.
+`rusticdoc cloud` is the [CLI](https://rusticdoc.com/docs/reference/cli/)'s way into rusticdoc Cloud. You sign in once with an [API key](api-keys.md). After that you can render, store templates, collect job results and read usage without the key showing up in your shell history or your scripts. It's part of the same `rusticdoc` binary as the engine's commands ([install](https://rusticdoc.com/docs/start/install/)), from release 0.10.0 on.
 
 ## Sign in
 
