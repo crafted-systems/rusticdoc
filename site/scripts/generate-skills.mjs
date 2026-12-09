@@ -30,7 +30,15 @@ const REFERENCES = {
     'guides/background-jobs', 'guides/webhooks', 'guides/authentication', 'guides/fonts', 'guides/assets',
     'reference/errors', 'reference/cli',
   ],
+  'rusticdoc-cloud': [
+    'cloud/index', 'cloud/accounts', 'cloud/api-keys', 'cloud/limits', 'cloud/delivery', 'cloud/pipelines',
+    'cloud/differences', 'cloud/move', 'cloud/cli', 'mcp',
+  ],
 };
+
+// A page's file in references/: its last part, but a section's index page
+// takes the section's name, so cloud/index is cloud.md.
+const fileOf = (page) => `${page.endsWith('/index') ? page.split('/').at(-2) : page.split('/').pop()}.md`;
 
 // Files one skill owns and the others carry a copy of: [owner, path, copies].
 const SHARED = [
@@ -72,7 +80,8 @@ function reference(page, pages) {
   body = body.replace(/\]\((\/[^)\s]*)\)/g, (_, target) => {
     const [path, anchor] = target.split('#');
     const name = path.replace(/^\/docs\//, '').replace(/\/$/, '');
-    if (pages.includes(name)) return `](${name.split('/').pop()}.md${anchor ? `#${anchor}` : ''})`;
+    const page = [name, `${name}/index`].find((p) => pages.includes(p));
+    if (page) return `](${fileOf(page)}${anchor ? `#${anchor}` : ''})`;
     return `](${SITE}${target})`;
   });
   const notice = `<!-- Generated from site/src/content/docs/docs/${page}.md by site/scripts/generate-skills.mjs. Do not edit. -->`;
@@ -81,8 +90,8 @@ function reference(page, pages) {
 
 for (const [skill, pages] of Object.entries(REFERENCES)) {
   const folder = join(skills, skill, 'references');
-  const wanted = new Set(pages.map((p) => `${p.split('/').pop()}.md`));
-  for (const page of pages) write(join(folder, `${page.split('/').pop()}.md`), reference(page, pages));
+  const wanted = new Set(pages.map(fileOf));
+  for (const page of pages) write(join(folder, fileOf(page)), reference(page, pages));
   // A page dropped from the list leaves no file behind.
   if (existsSync(folder)) {
     for (const file of readdirSync(folder)) {

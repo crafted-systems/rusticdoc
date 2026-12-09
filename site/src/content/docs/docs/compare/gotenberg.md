@@ -6,7 +6,7 @@ sidebar:
   order: 1
 ---
 
-Gotenberg and rusticdoc are both self-hosted HTTP services that take files in a multipart `POST` and send back PDFs. They overlap on Office conversion and PDF processing, and differ on where the document comes from and how HTML becomes a PDF.
+Gotenberg and rusticdoc are both HTTP services you can host yourself that take files in a multipart `POST` and send back PDFs. They overlap on Office conversion and PDF processing, and differ on where the document comes from and how HTML becomes a PDF.
 
 - **Gotenberg** is a Docker-based API for PDF. It prints web pages, HTML and Markdown with headless Chromium, converts Office documents with LibreOffice, and runs PDF operations with its own engine, litho.
 - **rusticdoc** fills Office, text, HTML and PDF form templates from JSON, converts the result with LibreOffice or, for HTML, with Fagus, and finishes it with PDF operations. It runs as a container or as a CLI.
@@ -25,7 +25,7 @@ Gotenberg and rusticdoc are both self-hosted HTTP services that take files in a 
 | Images of pages | One page of a stored template as a PNG preview, with a store configured | Screenshots of URLs and HTML, and PDF pages rendered as images |
 | PDF operations | Merge, split, overlay, rotate, watermark, stamp, flatten, optimize, encrypt, metadata, bookmarks, embedded files, Factur-X, form filling, PDF/A and PDF/UA, image signatures and certificate signatures up to PAdES B-LTA | Merge, split, select, rotate, stamp, form filling and flattening, metadata, bookmarks, attachments, text extraction, redaction, optimize, encrypt, sign, timestamp, and PDF/A, PDF/UA and Factur-X remediation and validation |
 | Authentication and TLS | One API key. Plain HTTP, so you terminate TLS in front of it | Basic authentication or OIDC bearer tokens, and HTTPS built in |
-| Hosting | Self-hosted only | Self-hosted. A public demo instance is there to try the API |
+| Hosting | Self-hosted, or hosted as [rusticdoc Cloud](/docs/cloud/) | Self-hosted. A public demo instance is there to try the API |
 
 ## Where they differ
 
@@ -53,7 +53,7 @@ curl -F files=@invoice.html -F assets=@invoice.css -F assets=@logo.png \
   http://localhost:9027/v1/convert -o invoice.pdf
 ```
 
-That suits HTML you write to be printed, such as invoices and statements, and keeps documents from reaching the network. It doesn't suit pages built for the web. Text in `@page` margin boxes ignores its alignment, and an image in a flex row needs both its width and height. The [known limits](/docs/project/known-limits/#pdf-output) list these.
+That suits HTML you write to be printed, such as invoices and statements, and keeps documents from reaching the network. It doesn't suit pages built for the web. Text in `@page` margin boxes ignores its alignment, and an image in a flex row needs both its width and height. [HTML to PDF](/docs/guides/html/#limits) points to Fagus's notes on where it differs from Chrome.
 
 ### PDF operations
 

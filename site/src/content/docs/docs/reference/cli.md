@@ -17,6 +17,7 @@ Usage: rusticdoc [OPTIONS] <COMMAND>
 Commands:
   render          Fill a template and run the steps, writing one file
   convert         Convert one or more documents
+  cloud           Use rusticdoc Cloud: sign in with an API key, manage templates, render, and read jobs and usage
   serve           Run the HTTP service. Settings come from RUSTICDOC_* variables
   openapi         Print the OpenAPI description as JSON
   health          Check a running service, for container health checks. Exits 0 when up
@@ -99,6 +100,487 @@ Options:
       --html-engine <HTML_ENGINE>  What turns HTML into PDF: fagus or libreoffice [default: fagus]
   -o, --output <OUTPUT>            Output file (one input or --merge), or directory (several inputs)
   -h, --help                       Print help
+```
+
+### rusticdoc cloud
+
+```text
+Use rusticdoc Cloud: sign in with an API key, manage templates, render, and read jobs and usage
+
+Usage: rusticdoc cloud [OPTIONS] <COMMAND>
+
+Commands:
+  login      Store an API key for the profile, after checking it with the service
+  logout     Remove the profile's key from the credential store, and the profile
+  status     Show the profile, the API URL, the key's prefix and where it came from, and this period's use when the key may read it
+  templates  List, show, upload, download and delete stored templates
+  render     Render a stored template, or a template file, and save the result
+  validate   Check a template file against sample data and list every problem. Exits 1 when it would not render
+  convert    Convert documents, and save the result
+  jobs       Follow background jobs and collect their files
+  usage      Show this period's use: the plan, documents made and included
+  api        Call any /v1 route with the stored key, as `gh api` does
+  help       Print this message or the help of the given subcommand(s)
+
+Options:
+      --profile <NAME>  The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+  -v, --verbose...      Log verbosity: -v for debug, -vv for trace
+      --api-url <URL>   The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+      --timeout <SECS>  Seconds to wait for an answer [default: 300]
+  -q, --quiet           Print nothing on stderr but errors: no live-key notice, no "wrote" line
+  -h, --help            Print help
+
+Keys are never taken as arguments. `login` asks for one with the input hidden,
+or reads it from stdin with --with-key. In CI, set RUSTICDOC_API_KEY instead:
+it overrides the stored key.
+
+Keys are kept in the macOS Keychain or the Windows Credential Manager (service
+rusticdoc-cloud, account: the profile's name). Elsewhere they are kept in
+rusticdoc/credentials.json in the configuration directory, readable only by
+you. RUSTICDOC_CREDENTIAL_STORE=file uses that file on any system, for tests
+and machines without a desktop session.
+
+Environment:
+  RUSTICDOC_API_KEY           A key to use instead of the stored one
+  RUSTICDOC_CLOUD_PROFILE     The profile, as --profile
+  RUSTICDOC_CLOUD_URL         The API URL, as --api-url
+  RUSTICDOC_CREDENTIAL_STORE  `file` to keep keys in credentials.json on any system
+  XDG_CONFIG_HOME             Where rusticdoc/cloud.json and credentials.json go
+```
+
+#### rusticdoc cloud login
+
+```text
+Store an API key for the profile, after checking it with the service.
+
+At a terminal the key is asked for with the input hidden. With --with-key it is read from stdin: `rusticdoc cloud login --with-key < key.txt`. A key the service refuses is not stored.
+
+Usage: rusticdoc cloud login [OPTIONS]
+
+Options:
+      --profile <NAME>
+          The profile: one stored key and the API URL it is for
+          
+          [env: RUSTICDOC_CLOUD_PROFILE]
+          [default: default]
+
+  -v, --verbose...
+          Log verbosity: -v for debug, -vv for trace
+
+      --with-key
+          Read the key from stdin instead of asking for it
+
+      --api-url <URL>
+          The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost
+          
+          [env: RUSTICDOC_CLOUD_URL]
+
+      --timeout <SECS>
+          Seconds to wait for an answer
+          
+          [default: 300]
+
+  -q, --quiet
+          Print nothing on stderr but errors: no live-key notice, no "wrote" line
+
+  -h, --help
+          Print help (see a summary with '-h')
+```
+
+#### rusticdoc cloud logout
+
+```text
+Remove the profile's key from the credential store, and the profile
+
+Usage: rusticdoc cloud logout [OPTIONS]
+
+Options:
+      --profile <NAME>  The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+  -v, --verbose...      Log verbosity: -v for debug, -vv for trace
+      --api-url <URL>   The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+      --timeout <SECS>  Seconds to wait for an answer [default: 300]
+  -q, --quiet           Print nothing on stderr but errors: no live-key notice, no "wrote" line
+  -h, --help            Print help
+```
+
+#### rusticdoc cloud status
+
+```text
+Show the profile, the API URL, the key's prefix and where it came from, and this period's use when the key may read it
+
+Usage: rusticdoc cloud status [OPTIONS]
+
+Options:
+      --profile <NAME>  The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+  -v, --verbose...      Log verbosity: -v for debug, -vv for trace
+      --api-url <URL>   The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+      --timeout <SECS>  Seconds to wait for an answer [default: 300]
+  -q, --quiet           Print nothing on stderr but errors: no live-key notice, no "wrote" line
+  -h, --help            Print help
+```
+
+#### rusticdoc cloud templates
+
+```text
+List, show, upload, download and delete stored templates
+
+Usage: rusticdoc cloud templates [OPTIONS] <COMMAND>
+
+Commands:
+  list       List stored templates, newest first, a page at a time
+  show       Show a stored template's details
+  upload     Store a template file. Its syntax is checked first
+  download   Download a stored template's file
+  delete     Delete a stored template, by its id. Asks first, or needs --yes
+  variables  List the variables a stored template reads
+  help       Print this message or the help of the given subcommand(s)
+
+Options:
+      --profile <NAME>  The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+  -v, --verbose...      Log verbosity: -v for debug, -vv for trace
+      --api-url <URL>   The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+      --timeout <SECS>  Seconds to wait for an answer [default: 300]
+  -q, --quiet           Print nothing on stderr but errors: no live-key notice, no "wrote" line
+  -h, --help            Print help
+```
+
+##### rusticdoc cloud templates list
+
+```text
+List stored templates, newest first, a page at a time
+
+Usage: rusticdoc cloud templates list [OPTIONS]
+
+Options:
+      --name <NAME>      Only templates with exactly this file name
+      --profile <NAME>   The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+  -v, --verbose...       Log verbosity: -v for debug, -vv for trace
+      --api-url <URL>    The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+      --limit <N>        How many to list, up to 200. The service's default is 50
+      --cursor <CURSOR>  Where to carry on: `nextCursor` from the page before
+      --timeout <SECS>   Seconds to wait for an answer [default: 300]
+  -q, --quiet            Print nothing on stderr but errors: no live-key notice, no "wrote" line
+  -h, --help             Print help
+```
+
+##### rusticdoc cloud templates show
+
+```text
+Show a stored template's details
+
+Usage: rusticdoc cloud templates show [OPTIONS] <REF>
+
+Arguments:
+  <REF>  The template's id, or an alias as `name` or `name@version`
+
+Options:
+      --profile <NAME>  The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+  -v, --verbose...      Log verbosity: -v for debug, -vv for trace
+      --api-url <URL>   The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+      --timeout <SECS>  Seconds to wait for an answer [default: 300]
+  -q, --quiet           Print nothing on stderr but errors: no live-key notice, no "wrote" line
+  -h, --help            Print help
+```
+
+##### rusticdoc cloud templates upload
+
+```text
+Store a template file. Its syntax is checked first
+
+Usage: rusticdoc cloud templates upload [OPTIONS] <FILE>
+
+Arguments:
+  <FILE>  The template file
+
+Options:
+      --name <NAME>     A name for it in place of the file's. The extension stays the file's
+      --profile <NAME>  The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+  -v, --verbose...      Log verbosity: -v for debug, -vv for trace
+      --api-url <URL>   The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+      --timeout <SECS>  Seconds to wait for an answer [default: 300]
+  -q, --quiet           Print nothing on stderr but errors: no live-key notice, no "wrote" line
+  -h, --help            Print help
+```
+
+##### rusticdoc cloud templates download
+
+```text
+Download a stored template's file
+
+Usage: rusticdoc cloud templates download [OPTIONS] <REF>
+
+Arguments:
+  <REF>  The template's id, or an alias as `name` or `name@version`
+
+Options:
+  -o, --output <PATH>   Where to write the file, or `-` for stdout. By default the name the service gives it, in the current directory
+      --profile <NAME>  The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+  -v, --verbose...      Log verbosity: -v for debug, -vv for trace
+      --api-url <URL>   The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+      --force           Replace the file if it exists
+      --timeout <SECS>  Seconds to wait for an answer [default: 300]
+  -q, --quiet           Print nothing on stderr but errors: no live-key notice, no "wrote" line
+  -h, --help            Print help
+```
+
+##### rusticdoc cloud templates delete
+
+```text
+Delete a stored template, by its id. Asks first, or needs --yes
+
+Usage: rusticdoc cloud templates delete [OPTIONS] <ID>
+
+Arguments:
+  <ID>  The template's id. An alias is refused, so a name that moves never decides what is deleted
+
+Options:
+      --profile <NAME>  The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+  -v, --verbose...      Log verbosity: -v for debug, -vv for trace
+      --yes             Delete without asking
+      --api-url <URL>   The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+      --timeout <SECS>  Seconds to wait for an answer [default: 300]
+  -q, --quiet           Print nothing on stderr but errors: no live-key notice, no "wrote" line
+  -h, --help            Print help
+```
+
+##### rusticdoc cloud templates variables
+
+```text
+List the variables a stored template reads
+
+Usage: rusticdoc cloud templates variables [OPTIONS] <REF>
+
+Arguments:
+  <REF>  The template's id, or an alias as `name` or `name@version`
+
+Options:
+      --profile <NAME>  The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+  -v, --verbose...      Log verbosity: -v for debug, -vv for trace
+      --api-url <URL>   The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+      --timeout <SECS>  Seconds to wait for an answer [default: 300]
+  -q, --quiet           Print nothing on stderr but errors: no live-key notice, no "wrote" line
+  -h, --help            Print help
+```
+
+#### rusticdoc cloud render
+
+```text
+Render a stored template, or a template file, and save the result
+
+Usage: rusticdoc cloud render [OPTIONS] <REF|--file <TEMPLATE>>
+
+Arguments:
+  [REF]  A stored template's id, or an alias as `name` or `name@version`
+
+Options:
+      --file <TEMPLATE>     Render this template file instead of a stored template
+      --profile <NAME>      The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+  -v, --verbose...          Log verbosity: -v for debug, -vv for trace
+      --api-url <URL>       The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+  -d, --data <FILE>         JSON file with the data the template sees
+      --timeout <SECS>      Seconds to wait for an answer [default: 300]
+      --to <FMT>            Output format for `convert`: pdf, docx, xlsx, pptx, odt, ods, odp, html, txt or eml
+  -q, --quiet               Print nothing on stderr but errors: no live-key notice, no "wrote" line
+  -s, --steps <LIST>        Steps in order, comma-separated: convert, pdfa, merge, watermark, …
+  -F, --field <NAME=VALUE>  Another form field: name=value, name=@file (sent as a file) or name=<file (the file's text). Repeat it for each
+  -o, --output <PATH>       Where to write the file, or `-` for stdout. By default the name the service gives it, in the current directory
+      --force               Replace the file if it exists
+  -h, --help                Print help
+```
+
+#### rusticdoc cloud validate
+
+```text
+Check a template file against sample data and list every problem. Exits 1 when it would not render
+
+Usage: rusticdoc cloud validate [OPTIONS] <TEMPLATE>
+
+Arguments:
+  <TEMPLATE>  The template file
+
+Options:
+  -d, --data <FILE>     JSON file with the data the template sees
+      --profile <NAME>  The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+  -v, --verbose...      Log verbosity: -v for debug, -vv for trace
+      --api-url <URL>   The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+      --timeout <SECS>  Seconds to wait for an answer [default: 300]
+  -q, --quiet           Print nothing on stderr but errors: no live-key notice, no "wrote" line
+  -h, --help            Print help
+```
+
+#### rusticdoc cloud convert
+
+```text
+Convert documents, and save the result
+
+Usage: rusticdoc cloud convert [OPTIONS] <FILES>...
+
+Arguments:
+  <FILES>...  Documents to convert
+
+Options:
+      --profile <NAME>  The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+      --to <FMT>        Output format: pdf, docx, xlsx, pptx, odt, ods, odp, html or txt
+  -v, --verbose...      Log verbosity: -v for debug, -vv for trace
+      --api-url <URL>   The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+      --merge           Merge all inputs into one PDF instead of a ZIP of them
+  -o, --output <PATH>   Where to write the file, or `-` for stdout. By default the name the service gives it, in the current directory
+      --timeout <SECS>  Seconds to wait for an answer [default: 300]
+      --force           Replace the file if it exists
+  -q, --quiet           Print nothing on stderr but errors: no live-key notice, no "wrote" line
+  -h, --help            Print help
+```
+
+#### rusticdoc cloud jobs
+
+```text
+Follow background jobs and collect their files
+
+Usage: rusticdoc cloud jobs [OPTIONS] <COMMAND>
+
+Commands:
+  list    List this environment's recent jobs
+  show    Show a job: its status, and its error if it failed
+  result  Download a finished job's file. It is handed over once, then deleted
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+      --profile <NAME>  The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+  -v, --verbose...      Log verbosity: -v for debug, -vv for trace
+      --api-url <URL>   The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+      --timeout <SECS>  Seconds to wait for an answer [default: 300]
+  -q, --quiet           Print nothing on stderr but errors: no live-key notice, no "wrote" line
+  -h, --help            Print help
+```
+
+##### rusticdoc cloud jobs list
+
+```text
+List this environment's recent jobs
+
+Usage: rusticdoc cloud jobs list [OPTIONS]
+
+Options:
+      --profile <NAME>  The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+  -v, --verbose...      Log verbosity: -v for debug, -vv for trace
+      --api-url <URL>   The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+      --timeout <SECS>  Seconds to wait for an answer [default: 300]
+  -q, --quiet           Print nothing on stderr but errors: no live-key notice, no "wrote" line
+  -h, --help            Print help
+```
+
+##### rusticdoc cloud jobs show
+
+```text
+Show a job: its status, and its error if it failed
+
+Usage: rusticdoc cloud jobs show [OPTIONS] <ID>
+
+Arguments:
+  <ID>  The job's id
+
+Options:
+      --profile <NAME>  The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+  -v, --verbose...      Log verbosity: -v for debug, -vv for trace
+      --api-url <URL>   The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+      --timeout <SECS>  Seconds to wait for an answer [default: 300]
+  -q, --quiet           Print nothing on stderr but errors: no live-key notice, no "wrote" line
+  -h, --help            Print help
+```
+
+##### rusticdoc cloud jobs result
+
+```text
+Download a finished job's file. It is handed over once, then deleted
+
+Usage: rusticdoc cloud jobs result [OPTIONS] <ID>
+
+Arguments:
+  <ID>  The job's id
+
+Options:
+  -o, --output <PATH>   Where to write the file, or `-` for stdout. By default the name the service gives it, in the current directory
+      --profile <NAME>  The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+  -v, --verbose...      Log verbosity: -v for debug, -vv for trace
+      --api-url <URL>   The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+      --force           Replace the file if it exists
+      --timeout <SECS>  Seconds to wait for an answer [default: 300]
+  -q, --quiet           Print nothing on stderr but errors: no live-key notice, no "wrote" line
+  -h, --help            Print help
+```
+
+#### rusticdoc cloud usage
+
+```text
+Show this period's use: the plan, documents made and included
+
+Usage: rusticdoc cloud usage [OPTIONS]
+
+Options:
+      --profile <NAME>  The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+  -v, --verbose...      Log verbosity: -v for debug, -vv for trace
+      --api-url <URL>   The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+      --timeout <SECS>  Seconds to wait for an answer [default: 300]
+  -q, --quiet           Print nothing on stderr but errors: no live-key notice, no "wrote" line
+  -h, --help            Print help
+```
+
+#### rusticdoc cloud api
+
+```text
+Call any /v1 route with the stored key, as `gh api` does.
+
+A JSON answer is printed; any other answer is saved as a file. DELETE asks first, or needs --yes.
+
+Usage: rusticdoc cloud api [OPTIONS] <METHOD> <PATH>
+
+Arguments:
+  <METHOD>
+          GET, POST, PUT, PATCH or DELETE
+
+  <PATH>
+          The path, starting /v1/, with any query: /v1/templates?limit=5
+
+Options:
+  -F, --field <NAME=VALUE>
+          A multipart form field: name=value, name=@file (sent as a file) or name=<file (the file's text). Repeat it for each
+
+      --profile <NAME>
+          The profile: one stored key and the API URL it is for
+          
+          [env: RUSTICDOC_CLOUD_PROFILE]
+          [default: default]
+
+  -v, --verbose...
+          Log verbosity: -v for debug, -vv for trace
+
+      --api-url <URL>
+          The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost
+          
+          [env: RUSTICDOC_CLOUD_URL]
+
+      --json <FILE>
+          Send this JSON file as the body, or `-` for stdin
+
+      --timeout <SECS>
+          Seconds to wait for an answer
+          
+          [default: 300]
+
+      --yes
+          Send a DELETE without asking
+
+  -o, --output <PATH>
+          Write the answer to this file, whatever it is, or `-` for stdout
+
+  -q, --quiet
+          Print nothing on stderr but errors: no live-key notice, no "wrote" line
+
+      --force
+          Replace the output file if it exists
+
+  -h, --help
+          Print help (see a summary with '-h')
 ```
 
 ### rusticdoc serve

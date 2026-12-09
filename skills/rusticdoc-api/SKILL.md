@@ -8,7 +8,7 @@ metadata:
 
 # rusticdoc API
 
-rusticdoc is a self-hosted document service: one container, usually on port 9027, with no hosted version. It fills templates from JSON, converts with LibreOffice or Fagus, and runs PDF steps, all in one multipart request. This skill describes rusticdoc 0.9.0. Folder paths below are relative to this skill's folder. For writing the templates themselves, use the `rusticdoc-templates` skill.
+rusticdoc is a document service you run yourself, one container usually on port 9027, or use hosted as rusticdoc Cloud at `https://api.rusticdoc.com` with the same routes. It fills templates from JSON, converts with LibreOffice or Fagus, and runs PDF steps, all in one multipart request. This skill describes rusticdoc 0.9.0. Folder paths below are relative to this skill's folder. For writing the templates themselves, use the `rusticdoc-templates` skill. For the cloud's keys, plans, limits, CLI and MCP server, use the `rusticdoc-cloud` skill.
 
 ## 1. Before calling it
 

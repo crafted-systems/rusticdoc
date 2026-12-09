@@ -4,47 +4,44 @@
     "homeLabel": "Inicio de rusticdoc",
     "github": "GitHub",
     "quickstart": "Guía rápida",
-    "theme": {
-      "group": "Tema de color",
-      "light": "Claro",
-      "dark": "Oscuro",
-      "auto": "Igual que el dispositivo"
-    },
-    "language": {
-      "group": "Idioma",
-      "docsNote": "La documentación y el blog están solo en inglés."
-    },
+    "theme": { "group": "Tema de color", "light": "Claro", "dark": "Oscuro", "auto": "Igual que el dispositivo" },
+    "language": { "group": "Idioma", "docsNote": "La documentación y el blog están solo en inglés." },
     "menus": {
       "product": {
         "label": "Producto",
         "doesTitle": "Qué hace",
-        "useTitle": "Cómo se usa",
+        "useTitle": "Dos formas de ejecutarlo",
         "howItWorks": { "title": "Cómo funciona", "text": "Entra una plantilla con JSON y sale un documento terminado" },
         "formats": { "title": "Formatos", "text": "Las plantillas que lee y los archivos que genera" },
         "madeFor": { "title": "Para qué sirve", "text": "Facturas, informes y formularios PDF" },
         "blocks": { "title": "Componentes", "text": "Plantillas, conversión y pasos PDF en una sola solicitud" },
-        "runIt": { "title": "Formas de ejecutarlo", "text": "Un contenedor, muchas réplicas o la línea de comandos" },
-        "questions": { "title": "Preguntas", "text": "Lo que la gente pregunta antes de empezar" }
+        "cloud": { "title": "rusticdoc Cloud", "text": "Nosotros ejecutamos el motor; tú envías solicitudes" },
+        "openSource": { "title": "Código abierto", "text": "Ejecuta el motor Apache-2.0 en tus servidores" },
+        "agents": { "title": "Agentes y MCP", "text": "Conecta Claude, ChatGPT y agentes de programación" },
+        "compare": { "title": "Cloud o autoalojado", "text": "Qué es igual y qué cambia" }
       },
       "docs": {
         "label": "Docs",
         "learnTitle": "Aprende",
-        "projectTitle": "Proyecto",
-        "quickstart": { "title": "Guía rápida", "text": "Rellena tu primera plantilla en cinco minutos" },
+        "projectTitle": "Más",
+        "quickstart": { "title": "Guía rápida", "text": "Tu primer documento, en la nube o en tu máquina" },
         "templates": { "title": "Escribe plantillas", "text": "Etiquetas, bucles, condiciones y filtros" },
         "api": { "title": "API HTTP", "text": "Cada ruta, campo y respuesta" },
-        "run": { "title": "Ejecútalo", "text": "Docker, Kubernetes, dimensionamiento y logs" },
+        "cloud": { "title": "Usa rusticdoc Cloud", "text": "Claves, regiones, planes y el panel" },
+        "run": { "title": "Ejecútalo tú mismo", "text": "Docker, Kubernetes, dimensionamiento y logs" },
+        "mcp": { "title": "Servidor MCP", "text": "Herramientas para agentes, con OAuth o una clave" },
         "security": { "title": "Seguridad", "text": "Cómo trata los documentos de desconocidos" },
         "changelog": { "title": "Registro de cambios", "text": "Qué contiene cada versión" },
         "limits": { "title": "Límites conocidos", "text": "Lo que no hace" }
       },
       "blog": "Blog",
-      "about": "Acerca de"
+      "about": "Acerca de",
+      "pricing": "Precios"
     },
     "footer": {
-      "blurb": "Deja el diseño de los documentos fuera de tu código y rellena plantillas desde JSON, en un contenedor que ejecutas tú mismo. Código abierto bajo la <a href=\"{licence}\">licencia Apache-2.0</a>.",
+      "blurb": "Deja el diseño de los documentos fuera de tu código y rellena plantillas desde JSON. Ejecuta tú mismo el motor de código abierto bajo la <a href=\"{licence}\">licencia Apache-2.0</a>, o deja que rusticdoc Cloud lo ejecute por ti.",
       "useTitle": "Úsalo",
-      "runTitle": "Ejecútalo",
+      "runTitle": "Ejecútalo tú mismo",
       "projectTitle": "Proyecto",
       "quickstart": "Guía rápida",
       "syntax": "Sintaxis de plantillas",
@@ -61,33 +58,35 @@
       "limits": "Límites conocidos",
       "compare": "Comparar",
       "github": "GitHub",
-      "issues": "Reportar un problema"
-    }
+      "issues": "Reportar un problema",
+      "cloudTitle": "Cloud",
+      "startFree": "Empieza gratis",
+      "pricing": "Precios",
+      "cloudDocs": "Docs de la nube",
+      "mcp": "Servidor MCP",
+      "cloudCli": "CLI rusticdoc cloud",
+      "openSource": "Código abierto",
+      "legalTitle": "Políticas",
+      "terms": "Términos",
+      "privacy": "Privacidad",
+      "refunds": "Reembolsos",
+      "company": "rusticdoc lo hace Crafted Systems Limited, en Nairobi."
+    },
+    "githubStars": "GitHub, {count} estrellas",
+    "signIn": "Inicia sesión",
+    "startFree": "Empieza gratis"
   },
   "home": {
     "title": "rusticdoc: deja el diseño de los documentos fuera de tu código y rellena plantillas desde JSON",
-    "description": "Diseña el documento en Word, Excel o PowerPoint, envíalo con JSON y recibe un PDF terminado. Autoalojado, de código abierto, en un solo contenedor.",
+    "description": "Deja el diseño de los documentos fuera de tu código: rellena plantillas de Office, HTML y PDF desde JSON y recibe PDF terminados. Ejecuta el motor de código abierto en tu propio contenedor o usa rusticdoc Cloud.",
     "heading": "Deja el diseño de los documentos fuera de tu&nbsp;código.<br>Rellena plantillas desde&nbsp;JSON.",
-    "lede": "Las plantillas son archivos normales de Word, Excel y PowerPoint, así que el diseño cambia en el editor, no en tu código. Envía una con tus datos y una sola solicitud rellena las etiquetas y te devuelve un PDF terminado, desde un contenedor en tus propios servidores.",
+    "lede": "Las plantillas son archivos normales de Word, Excel y PowerPoint, así que el diseño cambia en el editor, no en tu código. Envía una con tus datos y una sola solicitud te devuelve un PDF terminado. Ejecuta el motor en tus propios servidores o deja que lo ejecutemos por ti.",
     "readQuickstart": "Lee la guía rápida",
     "viewGithub": "Ver en GitHub",
     "stageLabel": "Cómo una solicitud convierte una plantilla y unos datos en una factura terminada",
-    "run": {
-      "fill": "Rellenar",
-      "fillText": "Etiquetas, bucles, el código QR",
-      "convert": "Convertir",
-      "convertText": "LibreOffice, sin conexión",
-      "finish": "Finalizar",
-      "finishText": "Los pasos que indiques"
-    },
-    "sheet": {
-      "switchLabel": "Qué versión mostrar",
-      "template": "Plantilla",
-      "filled": "Rellenada",
-      "caption": "Este es un resultado real. Las marcas azules muestran dónde están las etiquetas; no están en el archivo. Descarga la <a href=\"{template}\">plantilla</a>, los <a href=\"{data}\">datos</a> o el <a href=\"{pdf}\">PDF</a>.",
-      "templateAlt": "Una plantilla de factura en Word, con etiquetas como seller.name, customer.name y un bucle sobre items donde irán los valores.",
-      "filledAlt": "La misma factura rellenada: Mawingu Coffee Co. factura a Amani Otieno KES 36,300.00 por tres artículos, con un código QR para pagar.",
-      "toast": "Factura rellenada"
+    "pipe": {
+      "caption": "Son archivos reales. Descarga la <a href=\"{template}\">plantilla</a>, los <a href=\"{data}\">datos</a> o el <a href=\"{pdf}\">PDF</a> que generan.",
+      "done": "Factura rellenada"
     },
     "formats": {
       "label": "Formatos",
@@ -95,6 +94,8 @@
       "out": "Documentos de salida",
       "pdfForms": "Formularios PDF",
       "office": "Formatos de Office",
+      "email": "Correo electrónico",
+      "text": "Texto y CSV",
       "zip": "Un ZIP con varios"
     },
     "compare": {
@@ -132,7 +133,7 @@
       }
     },
     "uses": {
-      "title": "Lo que la gente crea con él",
+      "title": "Lo que los desarrolladores crean con él",
       "invoices": {
         "tab": "Facturas",
         "title": "Facturas con un código QR para pagar",
@@ -174,7 +175,11 @@
         "line": "Imágenes, códigos y gráficos",
         "title": "Más que texto",
         "text": "Un filtro puede convertir una etiqueta en un logotipo, un código QR o de barras, un enlace, texto en color, un gráfico nativo o un subconjunto seguro de HTML.",
-        "points": ["Gráficos nativos en DOCX, PPTX y XLSX", "QR, Code 128 y otros códigos de barras", "Un subconjunto seguro de HTML"],
+        "points": [
+          "Gráficos nativos en DOCX, PPTX y XLSX",
+          "QR, Code 128 y otros códigos de barras",
+          "Un subconjunto seguro de HTML"
+        ],
         "linkText": "Pagar ahora",
         "more": "Contenido enriquecido"
       },
@@ -184,10 +189,7 @@
         "title": "Convierte sin acceso a la red",
         "text": "LibreOffice convierte el archivo rellenado en un PDF o en otro formato de Office, y Fagus maqueta HTML escrito para imprimir. Ninguno puede acceder a la red mientras trabaja. También puedes enviar varios archivos y recibirlos combinados o en un ZIP.",
         "points": ["Office, OpenDocument y texto", "HTML y CSS, maquetados sin navegador", "PDF/A y PDF/UA al exportar"],
-        "comments": {
-          "fill": "Rellena y convierte en una sola llamada",
-          "existing": "O convierte archivos que ya tienes"
-        },
+        "comments": { "fill": "Rellena y convierte en una sola llamada", "existing": "O convierte archivos que ya tienes" },
         "more": "Conversión"
       },
       "finish": {
@@ -203,7 +205,11 @@
         "line": "Un archivo por registro",
         "title": "Una carta para cada cliente",
         "text": "Envía una plantilla y una lista. Recibes un único ZIP con un archivo terminado por cada elemento de la lista, con el nombre tomado de los datos.",
-        "points": ["Nombres a partir de una etiqueta, como el cliente", "Los mismos pasos en cada archivo", "Un límite de tiempo global, no por archivo"],
+        "points": [
+          "Nombres a partir de una etiqueta, como el cliente",
+          "Los mismos pasos en cada archivo",
+          "Un límite de tiempo global, no por archivo"
+        ],
         "more": "Generación por lotes"
       },
       "deliver": {
@@ -211,13 +217,17 @@
         "line": "Respuesta o webhook",
         "title": "Recíbelo en la respuesta o por webhook",
         "text": "Normalmente el documento vuelve en la respuesta. Si añades una cabecera de webhook, el servicio responde de inmediato y envía el documento a tu URL cuando está listo.",
-        "points": ["Firmado con una clave propia", "Lleva el id de solicitud de tus logs", "Las direcciones privadas se rechazan por defecto"],
+        "points": [
+          "Firmado con una clave propia",
+          "Lleva el id de solicitud de tus logs",
+          "Las direcciones privadas se rechazan por defecto"
+        ],
         "more": "Webhooks"
       }
     },
     "runIt": {
       "title": "Formas de ejecutarlo",
-      "text": "Es una imagen con un solo binario dentro. Si ejecutas varias réplicas, lo único que comparten es un bucket o un volumen.",
+      "text": "Envía solicitudes a rusticdoc Cloud, o ejecuta tú mismo la imagen única, con un solo binario dentro. Varias réplicas solo comparten un bucket o un volumen.",
       "container": {
         "title": "Un contenedor",
         "text": "Todo lo que necesita el servicio está en una sola imagen reforzada. No lleva Node, Java ni Chromium.",
@@ -232,18 +242,35 @@
         "title": "La línea de comandos",
         "text": "El mismo binario genera documentos en tu máquina o en un job de CI, sin ningún servidor en marcha. Para convertir, necesita LibreOffice instalado.",
         "link": "Usa la CLI"
+      },
+      "cloud": {
+        "title": "rusticdoc Cloud",
+        "text": "Regístrate, crea una clave y envía la solicitud. Nosotros ejecutamos los motores y guardamos tus plantillas en tu región, sin retener nada de lo que generas.",
+        "link": "Empieza con la nube"
       }
     },
     "stack": {
       "title": "Funciona con lo que ya usas",
-      "http": { "title": "Cualquier cliente HTTP", "text": "Envías un formulario multipart y recibes un archivo. Todas las rutas están en la descripción OpenAPI." },
+      "http": {
+        "title": "Cualquier cliente HTTP",
+        "text": "Envías un formulario multipart y recibes un archivo. Todas las rutas están en la descripción OpenAPI."
+      },
       "webhooks": { "title": "Webhooks firmados", "text": "Verifica cada entrega con tu clave de firma." },
-      "storage": { "title": "S3 o un volumen compartido", "text": "Todas las réplicas leen las mismas plantillas y fuentes guardadas." },
-      "metrics": { "title": "Métricas de Prometheus", "text": "/metrics muestra las solicitudes, los tiempos por etapa y los resultados de los webhooks." },
+      "storage": {
+        "title": "S3 o un volumen compartido",
+        "text": "Todas las réplicas leen las mismas plantillas y fuentes guardadas."
+      },
+      "metrics": {
+        "title": "Métricas de Prometheus",
+        "text": "/metrics muestra las solicitudes, los tiempos por etapa y los resultados de los webhooks."
+      },
       "logs": { "title": "Logs JSON", "text": "Líneas de acceso y de auditoría, cada una con el id de solicitud." },
       "auth": { "title": "Tu autenticación", "text": "Una clave de API, en una cabecera o como token bearer." },
       "probes": { "title": "Sondas de Kubernetes", "text": "/ready espera hasta que una réplica nueva tenga sus fuentes." },
-      "proxy": { "title": "Tu proxy de salida", "text": "Los webhooks y las descargas pueden salir a través de RUSTICDOC_OUTBOUND_PROXY." }
+      "proxy": {
+        "title": "Tu proxy de salida",
+        "text": "Los webhooks y las descargas pueden salir a través de RUSTICDOC_OUTBOUND_PROXY."
+      }
     },
     "faq": {
       "title": "Preguntas",
@@ -251,7 +278,15 @@
       "items": {
         "openSource": {
           "q": "¿Están todas las funciones en la edición de código abierto?",
-          "a": "Sí. Todo lo que aparece en este sitio está en la edición Apache-2.0, incluidas las imágenes, los códigos de barras, los gráficos, el HTML, los formularios PDF y los webhooks. No hay edición de pago."
+          "a": "Todas las funciones del motor lo están, bajo Apache-2.0: imágenes, códigos de barras, gráficos, HTML, formularios PDF, firma, facturas electrónicas y webhooks. rusticdoc Cloud no añade funciones de generación. Lo que añade es que ejecutamos el motor por ti: el panel, personas y roles, claves de prueba, planes y el servidor MCP."
+        },
+        "move": {
+          "q": "¿Puedo pasar de la nube a mis propios servidores y al revés?",
+          "a": "Sí. La nube sirve las rutas /v1, los campos y el formato de error del motor sin cambios, así que un cliente se mueve cambiando la URL base y la clave. Las plantillas son archivos normales, así que puedes descargarlas de un lado y subirlas al otro."
+        },
+        "data": {
+          "q": "¿Qué guarda la nube de mis documentos?",
+          "a": "Nada: rusticdoc Cloud tiene cero retención de datos. Un documento vuelve en la respuesta, a tu dirección de webhook o a tu bucket de almacenamiento, y la copia de la nube se borra. Los datos que envías se usan para generar el documento y no se guardan. Las plantillas, recursos y fuentes que almacenas se quedan en la región de tu organización hasta que los borres."
         },
         "webPages": {
           "q": "¿Puede convertir páginas web en PDF?",
@@ -280,10 +315,86 @@
       "text": "La guía rápida te lleva de cero a una factura rellenada en unos pocos comandos. Incluye una plantilla y datos de ejemplo para descargar.",
       "limits": "Ver los límites conocidos",
       "terminalLabel": "Comandos de la guía rápida",
-      "comments": {
-        "start": "Inicia el servicio",
-        "fill": "Rellena la factura de ejemplo y conviértela"
-      }
+      "comments": { "key": "Pega la clave de prueba que creaste en el panel", "fill": "Rellena la factura de ejemplo y conviértela" }
+    },
+    "deploy": {
+      "label": "Dónde se ejecuta rusticdoc",
+      "cloud": "rusticdoc Cloud",
+      "self": "Tus servidores",
+      "note": "Solo cambian la dirección y la clave. Las plantillas, los campos, los pasos y las respuestas son los mismos.",
+      "cloudPrimary": "Empieza gratis",
+      "cloudSecondary": "Guía rápida de la nube",
+      "selfPrimary": "Lee la guía rápida",
+      "selfSecondary": "Ver en GitHub",
+      "terminalLabel": "La misma solicitud, en la nube o en tus servidores"
+    },
+    "twoWays": {
+      "title": "Un motor, dos formas de ejecutarlo",
+      "text": "rusticdoc Cloud ejecuta el mismo motor de código abierto que puedes descargar de GitHub. Elige según quién debe ejecutarlo, no según las funciones que necesitas.",
+      "cloud": {
+        "title": "rusticdoc Cloud",
+        "who": "Lo ejecutamos nosotros",
+        "points": {
+          "dashboard": "Un panel para plantillas, claves, trabajos y consumo",
+          "test": "Claves de prueba que no cuestan nada: sus PDF llevan una marca",
+          "region": "Tus plantillas se quedan en la UE o en EE. UU., como elijas",
+          "team": "Personas con roles: propietario, administrador, desarrollador, facturación, lector",
+          "pipelines": "Pipelines guardados que se ejecutan según un calendario o cuando otro sistema envía datos",
+          "mcp": "Un servidor MCP, para que los agentes generen documentos por ti"
+        },
+        "action": "Empieza gratis",
+        "more": "Cómo funciona la nube"
+      },
+      "same": {
+        "title": "Igual en los dos",
+        "points": {
+          "api": "La API /v1: rutas, campos y errores",
+          "templates": "Plantillas de Word, Excel, PowerPoint, HTML y PDF",
+          "steps": "La conversión y todos los pasos PDF",
+          "batch": "Lotes, divisiones y facturas electrónicas",
+          "delivery": "Trabajos en segundo plano y webhooks firmados",
+          "skills": "Las skills para agentes"
+        }
+      },
+      "self": {
+        "title": "Código abierto",
+        "who": "Lo ejecutas tú",
+        "points": {
+          "licence": "Apache-2.0, con todas las funciones del motor",
+          "network": "Dentro de tu red: no sale nada que tú no envíes",
+          "signing": "Firma los PDF con tu propio certificado",
+          "limits": "Sin cupo de documentos: el límite es tu hardware",
+          "store": "Guarda las plantillas en un volumen o en tu propio bucket S3",
+          "cli": "El mismo binario genera documentos en un portátil o en CI"
+        },
+        "action": "Ejecuta el contenedor",
+        "more": "Por qué ejecutarlo tú mismo"
+      },
+      "compare": "Compara en detalle la nube y el autoalojamiento"
+    },
+    "agents": {
+      "title": "Deja que los agentes hagan los documentos",
+      "text": "Los agentes de programación y las apps de chat pueden encontrar tus plantillas, comprobar datos con ellas, ver una página y generar documentos, con los permisos que les des.",
+      "mcp": {
+        "title": "Servidor MCP",
+        "badge": "Cloud, en Pro y Scale",
+        "text": "Claude, ChatGPT y Claude Code se conectan a rusticdoc Cloud como servidor MCP. Las personas inician sesión con OAuth y eligen qué puede hacer la app; los scripts usan una clave de API.",
+        "link": "Conecta un agente"
+      },
+      "skills": {
+        "title": "Skills para agentes",
+        "badge": "Cloud y autoalojado",
+        "text": "Las skills enseñan a un agente a escribir plantillas y llamar a la API. Hay una para las plantillas, una para la API y una para la nube.",
+        "link": "Instala las skills"
+      },
+      "cli": {
+        "title": "rusticdoc cloud",
+        "badge": "Cloud",
+        "text": "La línea de comandos inicia sesión con una clave de API que guarda en el llavero de tu sistema, y luego sube plantillas, genera documentos y recoge trabajos.",
+        "link": "Usa la CLI"
+      },
+      "terminalLabel": "Conecta Claude Code a rusticdoc Cloud",
+      "comment": "Claude Code abre la página de inicio de sesión la primera vez que se conecta"
     }
   },
   "about": {
@@ -321,5 +432,295 @@
     "description": "Esta página no existe.",
     "heading": "Esta página no existe",
     "text": "Puede que el enlace esté desactualizado. Prueba con la <a href=\"{docs}\">documentación</a> o con la <a href=\"{home}\">página de inicio</a>."
+  },
+  "cloud": {
+    "title": "rusticdoc Cloud: el motor de documentos, ejecutado para ti",
+    "description": "rusticdoc Cloud ejecuta por ti el motor de código abierto rusticdoc, con cero retención de datos: un panel, claves de API, plantillas guardadas, trabajos en segundo plano, webhooks, pipelines y un servidor MCP, en la UE o en EE. UU.",
+    "heading": "El mismo motor, ejecutado para ti",
+    "lede": "Regístrate, crea una clave y envía la misma solicitud que enviarías a tu propio contenedor. Nosotros ejecutamos los motores y guardamos tus plantillas en tu región, con cero retención de los datos que envías y de los documentos que generamos.",
+    "start": "Empieza gratis",
+    "pricing": "Ver precios",
+    "note": "Gratis: 50 documentos al mes, y 100 documentos de prueba en todos los planes. Sin tarjeta para empezar.",
+    "steps": {
+      "title": "Del registro a tu primer documento",
+      "items": {
+        "signUp": {
+          "title": "Regístrate",
+          "text": "Con un enlace que se envía a tu correo electrónico. Los registros nuevos se revisan; mientras tanto, las claves de prueba funcionan."
+        },
+        "org": {
+          "title": "Crea una organización",
+          "text": "Ponle nombre y elige su región, la UE o EE. UU. La región no se puede cambiar después, y tus archivos guardados se quedan en ella."
+        },
+        "key": {
+          "title": "Crea una clave de prueba",
+          "text": "Las claves de prueba no cuestan nada. Sus PDF llevan la marca de rusticdoc Cloud, y generan hasta 100 documentos al mes."
+        },
+        "render": {
+          "title": "Genera",
+          "text": "Envía la misma solicitud que al motor, a api.rusticdoc.com con tu clave. O prueba antes una plantilla en el playground del panel."
+        },
+        "live": {
+          "title": "Pasa a producción",
+          "text": "Crea una clave de producción cuando estés listo. Los documentos de producción no llevan marca y cuentan para tu plan."
+        }
+      }
+    },
+    "features": {
+      "title": "Lo que la nube añade al motor",
+      "text": "Todo esto está alrededor del motor. La generación en sí es el código abierto.",
+      "items": {
+        "templates": {
+          "title": "Plantillas guardadas",
+          "text": "Súbelas una vez y genera por nombre. Los alias fijan versiones, así que invoice@3 será el mismo archivo el año que viene."
+        },
+        "playground": {
+          "title": "Playground",
+          "text": "Mira una página, comprueba tus datos con una plantilla y genera, antes de escribir código."
+        },
+        "assets": {
+          "title": "Recursos y fuentes",
+          "text": "Logotipos, hojas de estilo y tus propias fuentes, guardados por organización y disponibles en cada generación."
+        },
+        "jobs": {
+          "title": "Trabajos y entrega",
+          "text": "Los trabajos en segundo plano entregan a un webhook firmado o directamente a tu bucket S3 o R2, con reintentos."
+        },
+        "pipelines": {
+          "title": "Pipelines",
+          "text": "Una plantilla, sus pasos y el destino del resultado, guardados con un nombre. Ejecuta uno por API, según un calendario o desde su propia dirección de entrada."
+        },
+        "team": {
+          "title": "Personas y roles",
+          "text": "Invita a tu equipo como propietarios, administradores, desarrolladores, facturación o lectores. Cada rol ve y hace solo su parte."
+        },
+        "usage": {
+          "title": "Un consumo que se entiende",
+          "text": "Documentos por día, el total de este periodo y los límites de tu plan, en el panel y en la API."
+        },
+        "agents": {
+          "title": "MCP y la CLI",
+          "text": "Los agentes se conectan por MCP con OAuth. Los scripts usan rusticdoc cloud, que guarda su clave en tu llavero."
+        }
+      }
+    },
+    "modes": {
+      "title": "Prueba y producción",
+      "text": "Cada organización tiene los dos modos, cada uno con sus propias claves y su propio historial.",
+      "test": {
+        "title": "Claves de prueba",
+        "points": {
+          "free": "Gratis en todos los planes",
+          "mark": "Los PDF llevan la marca de rusticdoc Cloud",
+          "limit": "100 documentos al mes, de uno en uno",
+          "use": "Para desarrollar y para CI"
+        }
+      },
+      "live": {
+        "title": "Claves de producción",
+        "points": {
+          "clean": "Documentos sin marca",
+          "count": "Cuentan para el cupo de tu plan",
+          "extra": "Documentos extra por encima del cupo, si los activas y fijas un tope",
+          "use": "Para tus clientes"
+        }
+      }
+    },
+    "privacy": {
+      "title": "Cero retención de datos",
+      "text": "Lo que generas solo pasa por el servicio. Los datos que envías y los documentos que salen de ellos se borran en cuanto el documento te llega. Solo se queda lo que tú decides almacenar.",
+      "items": {
+        "made": {
+          "title": "No se guarda nada de lo generado",
+          "text": "Un documento vuelve en la respuesta, a tu webhook o a tu bucket, y nuestra copia se borra. Un archivo que recoges tú espera como máximo una hora."
+        },
+        "data": {
+          "title": "Tus datos solo pasan",
+          "text": "El JSON que envías se usa para generar el documento y no se guarda. La solicitud de un trabajo en segundo plano solo espera hasta que el trabajo se ejecuta. La única excepción son los datos que guardes en un pipeline programado."
+        },
+        "region": {
+          "title": "Tu región",
+          "text": "Las plantillas, recursos y fuentes se quedan en la región de tu organización. El bucket de la UE usa la jurisdicción UE de Cloudflare R2."
+        },
+        "keys": {
+          "title": "Claves como hashes",
+          "text": "Una clave de API se muestra una sola vez y solo se guarda como hash. Puedes cortar el acceso a una app conectada en Ajustes en cualquier momento."
+        }
+      },
+      "policy": "Todos los plazos de conservación están en la política de privacidad"
+    },
+    "closing": {
+      "title": "Pruébalo con una clave de prueba",
+      "text": "Crea una organización, sube una plantilla y genérala en pocos minutos. Si más adelante la quieres en tus propios servidores, las mismas solicitudes funcionan allí.",
+      "docs": "Lee la guía rápida de la nube"
+    }
+  },
+  "pricing": {
+    "title": "Precios: los planes de rusticdoc Cloud y el motor de código abierto gratuito",
+    "description": "rusticdoc es gratis si lo ejecutas tú mismo, bajo Apache-2.0. rusticdoc Cloud tiene un plan Free con 50 documentos al mes, y los planes Starter, Pro y Scale.",
+    "heading": "Ejecútalo tú mismo gratis, o páganos para que lo ejecutemos",
+    "lede": "El motor es de código abierto, con todas sus funciones. Los planes de la nube pagan su ejecución: los documentos que generas, a qué velocidad y cuántos a la vez.",
+    "monthly": "Mensual",
+    "yearly": "Anual",
+    "yearlyNote": "Dos meses gratis",
+    "intervalLabel": "Periodo de facturación",
+    "perMonth": "/mes",
+    "perYear": "/año",
+    "popular": "El más popular",
+    "currencyLabel": "Moneda",
+    "perMonthVat": "/mes + IVA",
+    "perYearVat": "/año + IVA",
+    "kesNote": "Los precios en chelines son para organizaciones en Kenia. No incluyen el 16 % de IVA y se pagan con M-PESA o tarjeta a través de Paystack.",
+    "free": "Gratis",
+    "selfHosted": {
+      "name": "Autoalojado",
+      "price": "Gratis",
+      "sub": "Apache-2.0, para siempre",
+      "points": {
+        "all": "Todas las funciones del motor",
+        "limits": "Sin cupo de documentos",
+        "network": "Se ejecuta dentro de tu red",
+        "support": "Ayuda a través de issues de GitHub"
+      },
+      "action": "Ejecuta el contenedor"
+    },
+    "plans": {
+      "free": { "blurb": "Para probarlo de verdad", "action": "Empieza gratis" },
+      "starter": { "blurb": "Para un primer producto", "action": "Elige Starter" },
+      "pro": { "blurb": "Para un negocio que funciona con documentos", "action": "Elige Pro" },
+      "scale": { "blurb": "Para grandes volúmenes", "action": "Elige Scale" }
+    },
+    "docsPerMonth": "{n} documentos al mes",
+    "pagesPerDoc": "Hasta {n} páginas por documento",
+    "extra": "Documentos extra a {price} cada uno",
+    "noExtra": "Se detiene al llegar al cupo",
+    "seats": "{n} usuarios",
+    "seat": "1 usuario",
+    "features": {
+      "jobs": "Trabajos en segundo plano y webhooks",
+      "pipelines": "Pipelines y calendarios",
+      "mcp": "Servidor MCP para agentes"
+    },
+    "table": {
+      "title": "Los planes, uno al lado del otro",
+      "caption": "Lo que incluye y permite cada plan de la nube",
+      "limit": "Límite",
+      "rows": {
+        "documents": "Documentos al mes",
+        "pages": "Páginas que cubre un documento",
+        "extra": "Precio de un documento extra",
+        "previews": "Vistas previas de página al mes",
+        "rendersPerMinute": "Generaciones por minuto",
+        "rendersAtOnce": "Generaciones a la vez",
+        "maxPages": "Máximo de páginas en un archivo",
+        "maxSeconds": "Generación más larga",
+        "maxFile": "Archivo más grande",
+        "fonts": "Tus propias fuentes",
+        "queued": "Trabajos en espera a la vez",
+        "seats": "Usuarios",
+        "jobs": "Trabajos en segundo plano y webhooks",
+        "pipelines": "Pipelines",
+        "mcp": "Servidor MCP"
+      },
+      "yes": "Sí",
+      "no": "No",
+      "none": "Ninguna",
+      "seconds": "{n} s",
+      "minutes": "{n} min",
+      "mb": "{n} MB"
+    },
+    "notes": {
+      "title": "Cómo se cuentan los documentos",
+      "items": {
+        "document": "Un documento es un archivo que sale. Un archivo más largo que las páginas por documento de tu plan cuenta como un documento más por cada bloque de páginas adicional.",
+        "test": "Las claves de prueba generan hasta 100 documentos al mes en todos los planes, gratis. Sus PDF llevan la marca de rusticdoc Cloud.",
+        "previews": "Las vistas previas de página y las comprobaciones de plantillas no generan documentos y no se cobran. Las vistas previas tienen su propio límite mensual.",
+        "tax": "Los precios están en dólares estadounidenses y no incluyen impuestos. En Kenia, los planes tienen precio en chelines kenianos, con un 16 % de IVA añadido."
+      }
+    },
+    "faq": {
+      "title": "Preguntas sobre los planes",
+      "items": {
+        "selfVsCloud": {
+          "q": "¿El motor autoalojado es una versión limitada?",
+          "a": "No. Es el mismo motor que ejecuta la nube, con todas las funciones de generación. Los planes pagan el alojamiento, el panel y las personas que lo mantienen en marcha."
+        },
+        "retention": {
+          "q": "¿Guardáis los documentos que genero?",
+          "a": "No, en ningún plan. rusticdoc Cloud tiene cero retención de datos: lo que envías se usa para generar el documento, y este se borra en cuanto te llega. Solo se guarda lo que tú decides almacenar, como plantillas y fuentes."
+        },
+        "limit": {
+          "q": "¿Qué pasa cuando se acaba mi cupo?",
+          "a": "En Free, la generación se detiene hasta el mes siguiente. En un plan de pago abonado con tarjeta puedes activar los documentos extra y fijar un tope de gasto; se cobran después de generarse, al precio de tu plan."
+        },
+        "change": {
+          "q": "¿Puedo cambiar o cancelar mi plan?",
+          "a": "Desde la pantalla de facturación, en cualquier momento. Un plan cancelado sigue activo hasta el final del periodo pagado. El primer pago se puede reembolsar por completo en un plazo de 14 días."
+        },
+        "trial": {
+          "q": "¿Necesito una tarjeta para empezar?",
+          "a": "No. El plan Free y las claves de prueba no necesitan datos de pago."
+        }
+      }
+    },
+    "custom": {
+      "title": "¿Necesitas más que Scale?",
+      "text": "Para volúmenes mayores, límites propios o condiciones que tu empresa necesite, preparamos un plan contigo.",
+      "action": "Escríbenos"
+    },
+    "policies": "Los pagos se rigen por los <a href=\"/terms/\">Términos del servicio</a> y la <a href=\"/refunds/\">Política de reembolsos</a>."
+  },
+  "openSource": {
+    "title": "Código abierto: ejecuta el motor de rusticdoc en tus propios servidores",
+    "description": "El motor de rusticdoc es de código abierto bajo Apache-2.0. Todas las funciones se ejecutan en un contenedor en tus servidores, sin clave de licencia y sin conectarse con nosotros.",
+    "heading": "Código abierto, todo",
+    "lede": "El motor es Apache-2.0. Todas las funciones de este sitio se ejecutan en el contenedor que descargas: plantillas, conversión, pasos PDF, firma, facturas electrónicas y webhooks. No hay clave de licencia y nada se conecta con nosotros.",
+    "run": "Ejecuta el contenedor",
+    "github": "Ver en GitHub",
+    "why": {
+      "title": "Por qué ejecutarlo tú mismo",
+      "items": {
+        "network": {
+          "title": "Los documentos nunca salen",
+          "text": "Genera dentro de tu propia red. Las únicas solicitudes salientes son los webhooks y las descargas que pides, y pueden pasar por tu proxy."
+        },
+        "keys": {
+          "title": "Tus claves, tus firmas",
+          "text": "Firma los PDF con tu propio certificado y tu propia autoridad de sellado de tiempo, y valida el XML de las facturas electrónicas con tus propias reglas."
+        },
+        "cost": {
+          "title": "Sin cupo",
+          "text": "Genera tanto como permita tu hardware. Añade réplicas que compartan un bucket o un volumen."
+        },
+        "change": {
+          "title": "Léelo y cámbialo",
+          "text": "El código está en GitHub. Fija una versión, lee lo que cambió cada versión y crea tu propia imagen si lo necesitas."
+        }
+      }
+    },
+    "box": {
+      "title": "Qué incluye",
+      "text": "Una imagen reforzada con un solo binario dentro. Sin Node, Java ni Chromium.",
+      "items": {
+        "http": "API HTTP con descripción OpenAPI",
+        "cli": "Una línea de comandos para portátiles y CI",
+        "office": "LibreOffice, aislado con Landlock",
+        "html": "Fagus, que maqueta HTML sin navegador",
+        "pdf": "Pasos PDF: PDF/A, PDF/UA, firma, formularios, Factur-X",
+        "ops": "Métricas, logs JSON, sondas de salud y disponibilidad"
+      }
+    },
+    "honest": {
+      "title": "Cuándo encaja mejor la nube",
+      "text": "Ejecutarlo tú mismo significa que lo dimensionas, lo actualizas y lo vigilas. Si prefieres no hacerlo, rusticdoc Cloud ejecuta el mismo motor y las mismas solicitudes funcionan allí.",
+      "link": "Ver rusticdoc Cloud"
+    },
+    "community": {
+      "title": "Trabaja en él con nosotros",
+      "text": "Informa de un problema, pide una función o envía un cambio. Cada versión dice qué ha cambiado y qué no hace todavía.",
+      "issues": "Reportar un problema",
+      "changelog": "Lee el registro de cambios",
+      "limits": "Límites conocidos"
+    }
   }
 }

@@ -17,7 +17,6 @@ Read this list before you depend on rusticdoc. These are the things that don't w
 
 ## PDF output
 
-- HTML is laid out by Fagus, not a browser. JavaScript never runs and no URL is rendered. See [HTML to PDF](/docs/guides/html/#limits).
 - Watermark and stamp text is Latin only.
 
 ## PDF signatures
@@ -38,7 +37,3 @@ Read this list before you depend on rusticdoc. These are the things that don't w
 - Nothing is escaped in `.csv` and `.md` templates. A value starting with `=` can run as a formula when a spreadsheet opens the file, and Markdown can hold raw HTML.
 - The disk limit on a conversion is measured every 100 ms and per conversion. A conversion can go past it by a little before it stops, and several together can use `RUSTICDOC_WORKERS` times the limit.
 - LibreOffice workers are confined only where the kernel has Landlock, Linux 5.13 or newer. Elsewhere a compromised LibreOffice can see other requests' temporary files and anything else the service's user can read. See [Security](/docs/operate/security/#libreoffice).
-
-## SDKs
-
-- No SDK is published. You generate the TypeScript, Python and Go clients yourself. Their `render` call sends JSON, so it works with a stored template and not with an uploaded file. See [SDKs](/docs/project/sdks/).

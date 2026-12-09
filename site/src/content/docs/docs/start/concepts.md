@@ -3,7 +3,7 @@ title: Concepts
 seoTitle: "How rusticdoc fills templates and converts documents"
 description: How a request moves through the template, data, steps and engines, and what the service keeps.
 sidebar:
-  order: 3
+  order: 4
 ---
 
 Every request goes through the same few stages. Once you know them, you can predict what the service will do with yours and where to look when something goes wrong.

@@ -5,6 +5,10 @@ description: Upload a template once, then render it by id or alias, roll version
 sidebar: { order: 4 }
 ---
 
+:::note[rusticdoc Cloud]
+In rusticdoc Cloud, templates and aliases are kept per organisation and per environment, test or live, with no store to set up. Storing one needs a key with `templates:write`.
+:::
+
 Stored templates let you upload a file once and then send only its id or a name. You can give a template an alias and roll its versions forward and back, render it with a form or with JSON, list the data it reads and draw a page of it.
 
 ## Turn it on

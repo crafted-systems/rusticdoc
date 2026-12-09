@@ -1,4 +1,8 @@
 ---
+// The colour theme, as one small button in the top bar that shows the current
+// choice and opens a menu of the three. It is a disclosure like the site's
+// menus and shares their script, which opens it on hover and closes it on
+// Escape or a click elsewhere. Choosing closes it.
 import { words, type Lang } from '../i18n';
 
 interface Props {
@@ -12,28 +16,82 @@ const options = [
   { value: 'auto', label: t.auto, path: 'M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM9 21h6M12 17v4' },
 ];
 ---
-<div class="theme-switch" role="group" aria-label={t.group}>
-  {options.map((o) => (
-    <button type="button" data-theme-choice={o.value} aria-pressed="false" aria-label={o.label} title={o.label}>
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={o.path} /></svg>
-    </button>
-  ))}
-</div>
-<noscript><style is:inline>.theme-switch { display: none !important; }</style></noscript>
+<details class="theme-menu" data-site-menu data-theme-menu>
+  <summary title={t.group}>
+    {options.map((o) => (
+      <span class="theme-current" data-shows={o.value}>
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={o.path} /></svg>
+        <span class="sr-only">{t.group}: {o.label}</span>
+      </span>
+    ))}
+    <svg class="chevron" viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.75" /></svg>
+  </summary>
+  <div class="theme-panel" role="group" aria-label={t.group}>
+    {options.map((o) => (
+      <button type="button" data-theme-choice={o.value} aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={o.path} /></svg>
+        {o.label}
+      </button>
+    ))}
+  </div>
+</details>
+<noscript><style is:inline>.theme-menu { display: none !important; }</style></noscript>
 
 <style>
-  .theme-switch { display: inline-flex; flex: none; align-self: center; gap: 0.125rem; padding: 0.1875rem; background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--r-small); }
-  button {
-    appearance: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; padding: 0;
-    border: 0; border-radius: var(--r-small); background: transparent; color: var(--ink-soft); cursor: pointer;
+  .theme-menu { position: relative; flex: none; align-self: center; }
+  summary {
+    display: inline-flex; align-items: center; gap: 0.25rem; list-style: none; cursor: pointer;
+    color: var(--ink-soft); line-height: 1; padding: 0.5rem 0.5rem; border-radius: var(--r-small);
   }
-  button:hover { color: var(--blue-deep); }
-  /* The pressed look follows the choice the head script puts on the root element,
-     so it is right in the first paint rather than after this script runs. */
-  :global(:root[data-theme-choice='light']) button[data-theme-choice='light'],
-  :global(:root[data-theme-choice='dark']) button[data-theme-choice='dark'],
-  :global(:root[data-theme-choice='auto']) button[data-theme-choice='auto'] { background: var(--blue-wash); color: var(--blue-deep); }
-  button:focus-visible { outline: 3px solid var(--blue); outline-offset: 1px; }
+  summary::-webkit-details-marker { display: none; }
+  summary:hover, .theme-menu[open] summary { background: var(--blue-wash); color: var(--blue-deep); }
+  summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .chevron { transition: transform 150ms; }
+  .theme-menu[open] .chevron { transform: rotate(180deg); }
+  @media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }
+
+  /* The button shows the choice the head script puts on the root element, so
+     it is right in the first paint rather than after this script runs. */
+  .theme-current { display: none; }
+  :global(:root[data-theme-choice='light']) .theme-current[data-shows='light'],
+  :global(:root[data-theme-choice='dark']) .theme-current[data-shows='dark'],
+  :global(:root[data-theme-choice='auto']) .theme-current[data-shows='auto'],
+  :global(:root:not([data-theme-choice])) .theme-current[data-shows='auto'] { display: inline-flex; }
+
+  .theme-panel {
+    position: absolute; top: calc(100% + 0.5rem); right: 0; z-index: 30;
+    display: grid; gap: 0.1rem; width: max-content; min-width: 11rem; padding: 0.4rem;
+    background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--r-panel);
+    box-shadow: var(--shadow-panel);
+  }
+  /* Covers the gap above the panel, as the site's menus do. */
+  .theme-panel::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 0.6rem; }
+  button {
+    appearance: none; display: flex; align-items: center; gap: 0.6rem; width: 100%; margin: 0;
+    padding: 0.45rem 0.7rem; border: 0; border-radius: var(--r-small); background: transparent;
+    color: var(--ink); font: inherit; font-size: 0.95rem; font-weight: 500; text-align: start; cursor: pointer;
+  }
+  button svg { color: var(--ink-soft); flex: none; }
+  button:hover, button:focus-visible { background: var(--blue-wash); color: var(--blue-deep); }
+  button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+  button[aria-pressed='true'] { background: var(--blue-wash); color: var(--blue-deep); font-weight: 600; }
+  button:hover svg, button[aria-pressed='true'] svg { color: var(--blue-deep); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .theme-menu::details-content {
+      opacity: 0;
+      transition: opacity 150ms ease, content-visibility 150ms allow-discrete;
+    }
+    .theme-menu[open]::details-content { opacity: 1; }
+  }
+  /* On a phone the bar wraps, so the panel hangs from the button's left edge. */
+  @media (max-width: 640px) {
+    .theme-panel { left: 0; right: auto; }
+  }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
 </style>
 
 <script>
@@ -63,6 +121,11 @@ const options = [
     const choice = button.dataset.themeChoice as Choice;
     save(choice);
     apply(choice);
+    const menu = button.closest<HTMLDetailsElement>('[data-theme-menu]');
+    if (menu) {
+      menu.open = false;
+      menu.querySelector('summary')?.focus();
+    }
   });
   matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
     if (load() === 'auto') apply('auto');

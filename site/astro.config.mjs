@@ -7,7 +7,7 @@ import { rename, rmdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 // The languages of the marketing pages besides English, as in src/i18n.ts.
-const TRANSLATIONS = ['sw', 'fr', 'de', 'es'];
+const TRANSLATIONS = ['fr', 'de', 'es'];
 
 // The Worker answers a path with no page with the nearest 404.html above it,
 // so a missing page under /fr/ gets the French one. Astro writes only the
@@ -41,7 +41,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'rusticdoc',
-      description: 'Keep document layout out of your code: fill Office, HTML and PDF templates from JSON, convert them with LibreOffice and finish them with PDF operations, in one self-hosted container.',
+      description: 'Keep document layout out of your code: fill Office, HTML and PDF templates from JSON, convert them with LibreOffice and finish them with PDF operations. Run the open-source engine in your own container, or use rusticdoc Cloud.',
       logo: { light: './src/assets/logo-light.svg', dark: './src/assets/logo-dark.svg', alt: '' },
       favicon: '/favicon.svg',
       disable404Route: true,
@@ -87,11 +87,18 @@ export default defineConfig({
       ],
       sidebar: [
         { label: 'Start here', items: [{ autogenerate: { directory: 'docs/start' } }] },
+        { label: 'rusticdoc Cloud', items: [{ autogenerate: { directory: 'docs/cloud' } }] },
+        { label: 'Self-host', items: [{ autogenerate: { directory: 'docs/operate' } }] },
         { label: 'Use cases', items: [{ autogenerate: { directory: 'docs/use-cases' } }] },
         { label: 'Write templates', items: [{ autogenerate: { directory: 'docs/templates' } }] },
         { label: 'Use the API', items: [{ autogenerate: { directory: 'docs/guides' } }] },
-        { label: 'Run it', items: [{ autogenerate: { directory: 'docs/operate' } }] },
-        { label: 'Use with AI', items: [{ autogenerate: { directory: 'docs/ai' } }] },
+        {
+          label: 'Use with AI',
+          items: [
+            { autogenerate: { directory: 'docs/ai' } },
+            { slug: 'docs/mcp', badge: { text: 'Cloud', variant: 'note' } },
+          ],
+        },
         {
           label: 'Reference',
           items: [

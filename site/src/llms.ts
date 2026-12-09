@@ -9,36 +9,42 @@ export const SITE = 'https://rusticdoc.com';
 // The sidebar's sections, in its order.
 const SECTIONS: Array<[string, string]> = [
   ['start', 'Start here'],
+  ['cloud', 'rusticdoc Cloud'],
+  ['operate', 'Self-host'],
   ['use-cases', 'Use cases'],
   ['templates', 'Write templates'],
   ['guides', 'Use the API'],
-  ['operate', 'Run it'],
   ['ai', 'Use with AI'],
   ['reference', 'Reference'],
   ['compare', 'Compare'],
   ['project', 'Project'],
 ];
 
-export const SUMMARY = `rusticdoc is a self-hosted document service written in Rust, at version ${VERSION}. It keeps document layout out of application code: templates are ordinary files made in Word, Excel, PowerPoint, an HTML editor or a PDF form tool. It fills Office (.docx, .xlsx, .pptx, .odt, .ods, .odp), text, HTML and PDF form templates from JSON, converts the result with LibreOffice or Fagus, and finishes it with PDF operations, in one multipart HTTP request or from the \`rusticdoc\` CLI.`;
+export const SUMMARY = `rusticdoc is a document service written in Rust, at version ${VERSION}: an open-source engine you run yourself, and rusticdoc Cloud, which runs the same engine for you. It keeps document layout out of application code: templates are ordinary files made in Word, Excel, PowerPoint, an HTML editor or a PDF form tool. It fills Office (.docx, .xlsx, .pptx, .odt, .ods, .odp), text, HTML and PDF form templates from JSON, converts the result with LibreOffice or Fagus, and finishes it with PDF operations, in one multipart HTTP request or from the \`rusticdoc\` CLI.`;
 
 export const DETAILS = `Things to know before writing templates or calls:
 
 - Templates use a Jinja-style syntax evaluated by minijinja: \`{{ customer.name }}\`, \`{% for %}\`, \`{% if %}\` and filters. It is not Carbone's \`{d.field}\` or docxtemplater's \`{#items}\` syntax.
 - A missing value stops the render with an error instead of printing nothing. \`POST /v1/templates/validate\` lists every problem in a template against sample data.
 - \`image\` takes base64 or a data URL and never fetches a URL. HTML is laid out by Fagus with no browser, no JavaScript and no network.
-- There is no hosted service: every call goes to the reader's own deployment, usually on port 9027, with an \`X-Api-Key\` header when credentials are configured.
+- Calls go either to the reader's own deployment, usually on port 9027, with an \`X-Api-Key\` header when credentials are configured, or to rusticdoc Cloud at https://api.rusticdoc.com with an organisation's API key (\`rd_test_…\` or \`rd_live_…\`) as \`Authorization: Bearer\`. Both serve the same \`/v1\` paths, fields and errors.
+- rusticdoc Cloud is also an MCP server at https://mcp.rusticdoc.com/mcp, on its Pro and Scale plans: https://rusticdoc.com/docs/mcp/
 - Every docs page is also served as Markdown: add \`index.md\` to its address, e.g. https://rusticdoc.com/docs/start/quickstart/index.md.
-- Agent skills for writing templates and calling the API are in the repository's \`skills/\` folder: https://github.com/crafted-systems/rusticdoc/tree/main/skills`;
+- Agent skills for writing templates, calling the API and using rusticdoc Cloud are in the repository's \`skills/\` folder: https://github.com/crafted-systems/rusticdoc/tree/main/skills`;
 
 type Page = CollectionEntry<'docs'>;
 
 export async function pages(): Promise<Array<[string, Page[]]>> {
-  const all = await getCollection('docs', (p) => p.id.startsWith('docs/') && p.id.split('/').length === 3);
+  // Pages one folder down, plus two that sit higher: the cloud's overview at
+  // docs/cloud and the MCP page at docs/mcp, which the cloud's OAuth metadata
+  // names as its documentation.
+  const all = await getCollection('docs', (p) => (p.id.startsWith('docs/') && p.id.split('/').length === 3) || p.id === 'docs/cloud' || p.id === 'docs/mcp');
+  const section = (p: Page) => (p.id === 'docs/mcp' ? 'ai' : p.id.split('/')[1]);
   const order = (p: Page) => p.data.sidebar?.order ?? Number.MAX_SAFE_INTEGER;
   return SECTIONS.map(([dir, label]) => [
     label,
     all
-      .filter((p) => p.id.split('/')[1] === dir)
+      .filter((p) => section(p) === dir)
       .sort((a, b) => order(a) - order(b) || a.data.title.localeCompare(b.data.title)),
   ]);
 }
@@ -57,6 +63,13 @@ export function hasMarkdown(id: string): Promise<boolean> {
 // the site reads.
 export function markdown(p: Page): string {
   return (p.body ?? '')
+    // MDX pages: imports dropped, a tab's label as a heading, card links as list items.
+    .replace(/^import .*;\n+/gm, '')
+    .replace(/^<\/?Tabs[^>]*>\n?/gm, '')
+    .replace(/^<TabItem label="([^"]+)">$/gm, '### $1')
+    .replace(/^<\/TabItem>$/gm, '')
+    .replace(/^\s*<LinkCard title="([^"]+)" description="([^"]+)" href="([^"]+)" \/>$/gm, '- [$1]($3): $2')
+    .replace(/^<\/?CardGrid>\n?/gm, '')
     .replace(/^([ \t]*```[a-z]*)[ \t].*$/gm, '$1')
     // Starlight asides, :::note[Title] … :::, as block quotes.
     .replace(/^:::(\w+)(?:\[(.*?)\])?\n([\s\S]*?)\n:::$/gm, (_, kind: string, label: string | undefined, body: string) => {

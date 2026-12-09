@@ -1,0 +1,253 @@
+---
+// The pricing page, in any of the site's languages: the free self-hosted
+// engine beside the cloud's plans, then every plan's limits side by side. The
+// numbers come from src/plans.ts, a copy of the table the cloud enforces.
+import Base from '../layouts/Base.astro';
+import { CLOUD_SIGN_UP, REPO, SUPPORT_EMAIL } from '../site';
+import { PLANS, TEST_DOCUMENTS, dollars, perDocument, perDocumentKes, shillings, type Plan } from '../plans';
+import { graph, organization, software } from '../seo';
+import { fill, words, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const w = words(lang).pricing;
+const n = (x: number) => x.toLocaleString(lang);
+const t = w.table;
+const yes = (on: boolean) => (on ? t.yes : t.no);
+const time = (s: number) => (s < 60 ? fill(t.seconds, { n: s }) : fill(t.minutes, { n: s / 60 }));
+// A price in both currencies; the page shows the one picked. Shillings are for
+// organisations in Kenya, and only visitors there are offered them.
+const both = (usd: string, kes: string) => `<span class="cur-usd">${usd}</span><span class="cur-kes">${kes}</span>`;
+const price = (cents: number, money: (c: number) => string) => (cents === 0 ? w.free : money(cents));
+const rows: { label: string; cell: (p: Plan) => string }[] = [
+  { label: t.rows.documents, cell: (p) => n(p.documents) },
+  { label: t.rows.pages, cell: (p) => n(p.pagesPerDocument) },
+  { label: t.rows.extra, cell: (p) => (p.overageMicroUsd === null || p.overageMicroKes === null ? w.noExtra : both(perDocument(p.overageMicroUsd), perDocumentKes(p.overageMicroKes))) },
+  { label: t.rows.previews, cell: (p) => n(p.previews) },
+  { label: t.rows.rendersPerMinute, cell: (p) => n(p.rendersPerMinute) },
+  { label: t.rows.rendersAtOnce, cell: (p) => n(p.rendersAtOnce) },
+  { label: t.rows.maxPages, cell: (p) => n(p.maxPages) },
+  { label: t.rows.maxSeconds, cell: (p) => time(p.maxRenderSeconds) },
+  { label: t.rows.maxFile, cell: (p) => fill(t.mb, { n: p.maxFileMb }) },
+  { label: t.rows.fonts, cell: (p) => (p.fonts === 0 ? t.none : n(p.fonts)) },
+  { label: t.rows.queued, cell: (p) => (p.queuedJobs === 0 ? t.none : n(p.queuedJobs)) },
+  { label: t.rows.seats, cell: (p) => n(p.seats) },
+  { label: t.rows.jobs, cell: (p) => yes(p.jobs) },
+  { label: t.rows.pipelines, cell: (p) => yes(p.pipelines) },
+  { label: t.rows.mcp, cell: (p) => yes(p.mcp) },
+];
+---
+<Base lang={lang} title={w.title} description={w.description} path="/pricing/" jsonLd={graph(organization, software)}>
+  <header class="page-head center">
+    <h1>{w.heading}</h1>
+    <p>{w.lede}</p>
+  </header>
+
+  <section class="plans-band" data-interval>
+    <div class="plans-switches">
+    <fieldset class="deploy-switch interval-switch">
+      <legend class="sr">{w.intervalLabel}</legend>
+      <input type="radio" name="interval" id="interval-month" value="month" checked />
+      <label for="interval-month">{w.monthly}</label>
+      <input type="radio" name="interval" id="interval-year" value="year" />
+      <label for="interval-year">{w.yearly} <span class="interval-note">{w.yearlyNote}</span></label>
+    </fieldset>
+    <fieldset class="deploy-switch interval-switch currency-switch" data-currency hidden>
+      <legend class="sr">{w.currencyLabel}</legend>
+      <input type="radio" name="currency" id="currency-usd" value="usd" checked />
+      <label for="currency-usd">USD</label>
+      <input type="radio" name="currency" id="currency-kes" value="kes" />
+      <label for="currency-kes">KES</label>
+    </fieldset>
+    </div>
+
+    <div class="plans">
+      <article class="plan plan-self">
+        <h2>{w.selfHosted.name}</h2>
+        <p class="plan-blurb">{w.selfHosted.sub}</p>
+        <p class="plan-price"><strong>{w.selfHosted.price}</strong></p>
+        <ul class="ticks">{Object.values(w.selfHosted.points).map((x) => <li>{x}</li>)}</ul>
+        <a class="button secondary" href="/docs/operate/docker/">{w.selfHosted.action}</a>
+      </article>
+      {PLANS.map((p) => (
+        <article class={`plan plan-${p.id}`}>
+          {p.id === 'pro' && <p class="plan-badge">{w.popular}</p>}
+          <h2>{p.name}</h2>
+          <p class="plan-blurb">{w.plans[p.id].blurb}</p>
+          <p class="plan-price per-month cur-usd"><strong>{price(p.usd.month, dollars)}</strong>{p.usd.month > 0 && <span>{w.perMonth}</span>}</p>
+          <p class="plan-price per-year cur-usd"><strong>{price(p.usd.year, dollars)}</strong>{p.usd.year > 0 && <span>{w.perYear}</span>}</p>
+          <p class="plan-price per-month cur-kes"><strong>{price(p.kes.month, shillings)}</strong>{p.kes.month > 0 && <span>{w.perMonthVat}</span>}</p>
+          <p class="plan-price per-year cur-kes"><strong>{price(p.kes.year, shillings)}</strong>{p.kes.year > 0 && <span>{w.perYearVat}</span>}</p>
+          <ul class="ticks">
+            <li>{fill(w.docsPerMonth, { n: n(p.documents) })}</li>
+            <li>{fill(w.pagesPerDoc, { n: p.pagesPerDocument })}</li>
+            {p.overageMicroUsd === null || p.overageMicroKes === null ? <li>{w.noExtra}</li> : (
+              <><li class="cur-usd">{fill(w.extra, { price: perDocument(p.overageMicroUsd) })}</li><li class="cur-kes">{fill(w.extra, { price: perDocumentKes(p.overageMicroKes) })}</li></>
+            )}
+            <li>{p.seats === 1 ? w.seat : fill(w.seats, { n: p.seats })}</li>
+            {p.jobs && <li>{w.features.jobs}</li>}
+            {p.pipelines && <li>{w.features.pipelines}</li>}
+            {p.mcp && <li>{w.features.mcp}</li>}
+          </ul>
+          <a class={p.id === 'pro' ? 'button' : 'button secondary'} href={CLOUD_SIGN_UP}>{w.plans[p.id].action}</a>
+        </article>
+      ))}
+    </div>
+    <aside class="plan-custom">
+      <div>
+        <h2>{w.custom.title}</h2>
+        <p>{w.custom.text}</p>
+      </div>
+      <a class="button secondary" href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('rusticdoc Cloud: a custom plan')}`}>{w.custom.action}</a>
+    </aside>
+    <p class="plans-foot cur-kes">{w.kesNote}</p>
+    <p class="plans-foot" set:html={w.policies} />
+  </section>
+
+  <section class="band" aria-labelledby="side-by-side">
+    <header class="section-head">
+      <h2 id="side-by-side">{t.title}</h2>
+    </header>
+    <div class="plan-table-wrap" tabindex="0" role="region" aria-labelledby="side-by-side">
+      <table class="plan-table">
+        <caption class="sr">{t.caption}</caption>
+        <thead>
+          <tr><th scope="col">{t.limit}</th>{PLANS.map((p) => <th scope="col">{p.name}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr><th scope="row">{r.label}</th>{PLANS.map((p) => <td set:html={r.cell(p)} />)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="two">
+      <header class="section-head left">
+        <h2>{w.notes.title}</h2>
+        <ul class="vs-list notes">{Object.values(w.notes.items).map((x) => <li>{fill(x, { n: TEST_DOCUMENTS })}</li>)}</ul>
+      </header>
+      <div>
+        <h2 class="faq-title">{w.faq.title}</h2>
+        <div class="faq">
+          {Object.values(w.faq.items).map((f) => (
+            <details>
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  try {
+    if (localStorage.getItem('rusticdoc.interval') === 'year') {
+      const year = document.getElementById('interval-year') as HTMLInputElement | null;
+      if (year) year.checked = true;
+    }
+  } catch {}
+  for (const radio of document.querySelectorAll<HTMLInputElement>('[data-interval] input[name="interval"]')) {
+    radio.addEventListener('change', () => {
+      try { localStorage.setItem('rusticdoc.interval', radio.value); } catch {}
+    });
+  }
+
+  // Shillings are offered to visitors in Kenya, where organisations pay
+  // through Paystack. The country is Cloudflare's, from the trace every site
+  // behind it answers; where that isn't there, as in development, the time
+  // zone stands in. ?currency=kes shows the switch anywhere. The choice is
+  // kept for the next visit.
+  const switcher = document.querySelector<HTMLFieldSetElement>('[data-currency]');
+  const kes = document.getElementById('currency-kes') as HTMLInputElement | null;
+  const CURRENCY = 'rusticdoc.currency';
+  async function inKenya(): Promise<boolean> {
+    if (new URLSearchParams(location.search).get('currency') === 'kes') return true;
+    try {
+      const trace = await fetch('/cdn-cgi/trace', { cache: 'no-store' });
+      if (trace.ok) {
+        const loc = /^loc=(\w+)$/m.exec(await trace.text())?.[1];
+        if (loc) return loc === 'KE';
+      }
+    } catch {}
+    return Intl.DateTimeFormat().resolvedOptions().timeZone === 'Africa/Nairobi';
+  }
+  if (switcher && kes) {
+    inKenya().then((kenya) => {
+      if (!kenya) return;
+      let kept: string | null = null;
+      try { kept = localStorage.getItem(CURRENCY); } catch {}
+      kes.checked = kept !== 'usd';
+      switcher.hidden = false;
+    });
+    for (const radio of switcher.querySelectorAll<HTMLInputElement>('input[name="currency"]')) {
+      radio.addEventListener('change', () => {
+        try { localStorage.setItem(CURRENCY, radio.value); } catch {}
+      });
+    }
+  }
+</script>
+
+<style>
+  .page-head.center { text-align: center; }
+  .page-head.center h1, .page-head.center p { margin-inline: auto; }
+  .plans-band { padding: 0 var(--gutter) clamp(3rem, 6vw, 4.5rem); }
+  .plans-switches { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-bottom: 2.25rem; }
+  .interval-switch { margin: 0; }
+  .currency-switch[hidden] { display: none; }
+  .interval-note { font-weight: 500; opacity: 0.8; font-size: 0.85em; }
+  .plans { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.75rem; align-items: stretch; }
+  .plan { display: flex; flex-direction: column; padding: 1.4rem 1.25rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+  .plan h2 { font-size: 1.3rem; margin: 0; letter-spacing: -0.01em; }
+  .plan-blurb { color: var(--ink-soft); font-size: 0.93rem; line-height: 1.4; min-height: 2.6em; margin: 0.3rem 0 0.9rem; }
+  .plan-price { margin: 0 0 1.1rem; display: flex; align-items: baseline; gap: 0.2rem; }
+  .plan-price strong { font-size: 2rem; font-weight: 650; letter-spacing: -0.03em; line-height: 1; }
+  .plan-price { flex-wrap: wrap; }
+  .plan-price strong { white-space: nowrap; }
+  .plan-price.cur-kes strong { font-size: 1.6rem; }
+  .plan-price span { color: var(--ink-soft); font-size: 0.92rem; }
+  .plan .ticks { margin-bottom: 1.4rem; }
+  .plan .ticks li { font-weight: 450; font-size: 0.93rem; line-height: 1.4; }
+  .plan .button { margin-top: auto; justify-content: center; }
+  .plan-self { background: var(--tint); border-style: dashed; border-color: var(--line-strong); box-shadow: none; }
+  .plan-self .ticks li::before { background-color: var(--teal); }
+  /* Pro is the plan most people pick: a blue edge, a wash of blue and the label on its top edge. */
+  .plan-pro { position: relative; border: 2px solid var(--blue); background: linear-gradient(var(--blue-wash), var(--card) 9rem); box-shadow: 0 18px 40px -22px rgb(22 104 245 / 0.55), var(--shadow-panel); }
+  .plan-badge {
+    position: absolute; top: 0; left: 50%; transform: translate(-50%, -50%); margin: 0; white-space: nowrap;
+    background: var(--blue); color: #fff; font-size: 0.8rem; font-weight: 600; padding: 0.25rem 0.75rem; border-radius: var(--r-small);
+    box-shadow: 0 6px 14px -8px rgb(22 104 245 / 0.8);
+  }
+  /* The period and the currency only hide what doesn't apply. */
+  [data-interval]:has(#interval-year:checked) .per-month,
+  [data-interval]:not(:has(#interval-year:checked)) .per-year { display: none; }
+  /* Global, so they reach the table cells written as HTML too. */
+  :global(:root:not(:has(#currency-kes:checked)) .cur-kes),
+  :global(:root:has(#currency-kes:checked) .cur-usd) { display: none; }
+  .plan-custom {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem 2rem; flex-wrap: wrap;
+    margin: 1.5rem 0 0; padding: 1.25rem 1.5rem;
+    background: var(--card); border: 1px dashed var(--line-strong, var(--line)); border-radius: var(--r-card);
+  }
+  .plan-custom h2 { font-size: 1.1rem; margin: 0 0 0.25rem; }
+  .plan-custom p { margin: 0; color: var(--ink-soft); max-width: 46rem; }
+  .plans-foot { text-align: center; color: var(--ink-soft); font-size: 0.95rem; margin: 1.5rem 0 0; }
+  .plan-table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); }
+  .plan-table { width: 100%; border-collapse: collapse; font-size: 0.96rem; min-width: 40rem; table-layout: fixed; }
+  .plan-table thead th:first-child { width: 30%; }
+  .plan-table th, .plan-table td { padding: 0.7rem 1rem; text-align: left; border-bottom: 1px solid var(--line); }
+  .plan-table thead th { font-size: 1rem; background: var(--tint); }
+  .plan-table tbody th { font-weight: 500; color: var(--ink-soft); }
+  .plan-table td { font-variant-numeric: tabular-nums; }
+  .plan-table tbody tr:last-child > * { border-bottom: 0; }
+  .notes { margin-top: 1rem; }
+  .faq-title { font-size: clamp(1.75rem, 3.2vw, 2.6rem); }
+  @media (max-width: 1180px) { .plans { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 760px) { .plans { grid-template-columns: minmax(0, 1fr); } .plan-blurb { min-height: 0; } }
+</style>

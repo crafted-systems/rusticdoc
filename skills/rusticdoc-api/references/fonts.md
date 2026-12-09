@@ -4,6 +4,10 @@
 
 Add fonts by uploading them, mounting them or sending them with a request, choose what stands in for a font the service lacks, and check which fonts a document used.
 
+> **rusticdoc Cloud**
+>
+> In rusticdoc Cloud, an organisation's fonts are shared by its test and live environments, so only a live key may upload or delete one. Uploading needs the Starter plan or above, and each plan limits how many fonts you keep. See [plans, limits and usage](https://rusticdoc.com/docs/cloud/limits/).
+
 When a document names a font the service doesn't have, another font stands in for it and you get no error. Its line and page breaks can move. Word's default font, Aptos, isn't in the image, so a document set in it comes out in Noto Sans unless you add Aptos or [choose a stand-in](#map-a-font-to-a-stand-in) for it.
 
 There are four ways to add a font, and none of them needs a rebuild.

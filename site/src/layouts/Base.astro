@@ -7,7 +7,9 @@ import ThemeSwitch from '../components/ThemeSwitch.astro';
 import Logo from '../components/Logo.astro';
 import SiteMenus from '../components/SiteMenus.astro';
 import LanguageMenu from '../components/LanguageMenu.astro';
-import { REPO } from '../site';
+import Icon from '../components/Icon.astro';
+import { repoStars, shortCount } from '../github';
+import { CLOUD_SIGN_IN, CLOUD_SIGN_UP, REPO } from '../site';
 import { LANGUAGES, fill, isTranslated, localize, words, type Lang } from '../i18n';
 import { OG_IMAGE_ALT } from '../seo';
 
@@ -29,6 +31,7 @@ interface Props {
 }
 const { lang = 'en', title, description, path, jsonLd, published, shareImage, tone } = Astro.props;
 const w = words(lang).frame;
+const stars = await repoStars();
 // Under a base path, such as on GitHub Pages, the page's own address and the
 // preview image sit below it.
 const root = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -61,8 +64,19 @@ const footer = [
     ],
   },
   {
+    title: f.cloudTitle,
+    links: [
+      { href: CLOUD_SIGN_UP, label: f.startFree },
+      { href: localize(lang, '/pricing/'), label: f.pricing },
+      { href: '/docs/cloud/', label: f.cloudDocs },
+      { href: '/docs/mcp/', label: f.mcp },
+      { href: '/docs/cloud/cli/', label: f.cloudCli },
+    ],
+  },
+  {
     title: f.runTitle,
     links: [
+      { href: localize(lang, '/open-source/'), label: f.openSource },
       { href: '/docs/operate/docker/', label: f.docker },
       { href: '/docs/operate/kubernetes/', label: f.kubernetes },
       { href: '/docs/operate/observability/', label: f.observability },
@@ -81,6 +95,11 @@ const footer = [
       { href: `${REPO}/issues`, label: f.issues },
     ],
   },
+];
+const legal = [
+  { href: '/terms/', label: f.terms },
+  { href: '/privacy/', label: f.privacy },
+  { href: '/refunds/', label: f.refunds },
 ];
 ---
 <!doctype html>
@@ -132,8 +151,15 @@ const footer = [
         <SiteMenus path={path} lang={lang} />
         <LanguageMenu path={path} lang={lang} />
         <ThemeSwitch lang={lang} />
-        <a class="nav-outline" href={REPO}>{w.github}</a>
-        <a class="nav-action" href="/docs/start/quickstart/">{w.quickstart}</a>
+        <span class="nav-divider" aria-hidden="true"></span>
+        <a class="nav-github" href={REPO} aria-label={stars ? fill(w.githubStars, { count: stars.toLocaleString(lang) }) : undefined}>
+          <Icon name="github" />
+          {stars
+            ? <span class="nav-stars" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill="currentColor" /></svg>{shortCount(stars)}</span>
+            : <span>{w.github}</span>}
+        </a>
+        <a class="nav-signin" href={CLOUD_SIGN_IN}>{w.signIn}</a>
+        <a class="nav-action" href={CLOUD_SIGN_UP}>{w.startFree}</a>
       </nav>
     </header>
     <main id="main"><slot /></main>
@@ -149,6 +175,12 @@ const footer = [
             <ul>{col.links.map((l) => <li><a href={l.href}>{l.label}</a></li>)}</ul>
           </nav>
         ))}
+      </div>
+      <div class="colophon-base">
+        <p>{f.company}</p>
+        <nav aria-label={f.legalTitle}>
+          <ul>{legal.map((l) => <li><a href={l.href} aria-current={path === l.href ? 'page' : undefined}>{l.label}</a></li>)}</ul>
+        </nav>
       </div>
     </footer>
   </body>

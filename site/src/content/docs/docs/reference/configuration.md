@@ -299,6 +299,17 @@ The URL is the operator's choice, so it may be a private address, such as a cont
 
 XML sent for a check must be UTF-8 with no document type declaration, as invoice syntaxes are; anything else is a `400` and never reaches the validator. A PDF sent for a check must be one. The XML inside a hybrid PDF is read by the validator alone, so a validator of your own must refuse external entities, as the sidecar does.
 
+## The cloud command
+
+`rusticdoc cloud` reads these, and the service doesn't. See [the cloud from the command line](/docs/cloud/cli/).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `RUSTICDOC_API_KEY` | None | A rusticdoc Cloud key to use instead of the profile's stored one, for CI |
+| `RUSTICDOC_CLOUD_PROFILE` | `default` | The profile, as `--profile` |
+| `RUSTICDOC_CLOUD_URL` | The profile's, else `https://api.rusticdoc.com` | The API URL, as `--api-url`. `https://`, or `http://` to the local machine only |
+| `RUSTICDOC_CREDENTIAL_STORE` | The system's | `file` keeps keys in `rusticdoc/credentials.json` on any system, in place of the macOS Keychain or Windows Credential Manager |
+
 ## Passed to engines and otherwise unused
 
 The service passes these on to child engines from its own environment, and passes nothing else. `TMPDIR` also moves the temp directory that the service itself uses.
