@@ -155,6 +155,41 @@ test "$(cat out.txt)" = 'Montant|TPS|Note|other'
 
 Templates written before languages fell back keep working. `lang="fr-FR"` with `t.total.fr-FR` still finds it, and a `lang` that isn't a language tag still finds `t.key.<lang>` as written.
 
+## Plurals and values in a translation
+
+`t` takes named values. Each one fills its `{name}` in the text, as it prints, so a year or an invoice number stays `2026` or `100234`. A value is never read for placeholders itself, and `{{` and `}}` write a brace:
+
+```text
+{{ "greeting" | t(name=customer.name) }}
+```
+
+`count` also picks the plural form, and `{count}` is written as [`number`](filters.md#number) writes it in the language: `1,200` in English, `1 200` in French. It has to be a number, or text that is one, such as `"3"`; anything else is an error.
+
+Translate `items.one`, `items.other` and whichever other forms the language has, and `{{ "items" | t(count=n) }}` prints the right one for `n`. The forms come from [CLDR's plural rules](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html):
+
+| Language | Forms | For example |
+|---|---|---|
+| English, German, Swahili, Italian | `one`, `other` | 1 is `one`, 0 and 2 are `other` |
+| French, Portuguese | `one`, `many`, `other` | 0 and 1 are `one`, a million is `many` |
+| Polish | `one`, `few`, `many`, `other` | 2, 3, 4 and 22 are `few`, 5 and 12 are `many` |
+| Russian, Ukrainian | `one`, `few`, `many`, `other` | 21 is `one`, 22 is `few`, 25 is `many` |
+| Arabic | `zero`, `one`, `two`, `few`, `many`, `other` | |
+| Japanese, Chinese, Korean | `other` | |
+
+When the language has no text for the form, `t` uses `key.other`, then the key alone, as it would with no `count`. With no language set it follows English. A decimal keeps its decimals, so `1.5` and `1.0` both take `other` in English, as CLDR says.
+
+```bash
+cat > count.txt <<'EOF'
+{% for n in [1, 2, 5] %}{{ "items" | t(count=n) }}. {% endfor %}
+EOF
+curl -F template=@count.txt -F lang=pl \
+  -F 'translations={"pl": {"items.one": "{count} pozycja", "items.few": "{count} pozycje", "items.many": "{count} pozycji"}}' \
+  http://localhost:9027/v1/render -o out.txt
+test "$(cat out.txt)" = '1 pozycja. 2 pozycje. 5 pozycji. '
+```
+
+In `{% settings %}` the forms are keys like any other: `t.items.one.fr="{count} article"`.
+
 ## Dictionaries on the service
 
 Set `RUSTICDOC_TRANSLATIONS_DIR` to a directory of `<lang>.json` files, each a flat object of keys and texts:
@@ -183,13 +218,13 @@ rusticdoc translate --lang fr --out translations templates/
 
 The file is created if it's missing. If it exists, its translations are kept, and new keys are added with an empty text for a translator to fill in. Keys in the file that no template uses any more are listed, and kept.
 
-Directories are searched recursively for `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp` and text templates. A key that comes from data, as in `{{ label | t }}`, can't be known before a render, so it isn't listed.
+Directories are searched recursively for `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp` and text templates. A key that comes from data, as in `{{ label | t }}`, can't be known before a render, so it isn't listed. A key passed with a `count` is listed once per plural form of the language, as `items.one`, `items.many` and `items.other` for `--lang fr`, and also as `items` when a tag uses it without one.
 
 The result is a dictionary ready for `RUSTICDOC_TRANSLATIONS_DIR`. `rusticdoc render` takes `--lang`, `--translations FILE` and `--timezone`, and reads the same directory, so the command line renders the same way the service does.
 
 ## Checking translations
 
-When `/v1/templates/validate` has a `lang`, from the request or the template, it warns about each tag that passes `t` a literal key with no translation in that language or one it falls back to. A translation with no language doesn't count, since that's what the warning is about. Warnings don't make `ok` false.
+When `/v1/templates/validate` has a `lang`, from the request or the template, it warns about each tag that passes `t` a literal key with no translation in that language or one it falls back to. For a key passed with a `count`, it warns about each plural form the language has and the translations lack, such as `items.few` and `items.many` in Polish. A translation with no language doesn't count, since that's what the warning is about. Warnings don't make `ok` false.
 
 ```bash
 printf '{{ "total" | t }} {{ "due" | t }}' > v.txt

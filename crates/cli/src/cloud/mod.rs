@@ -110,7 +110,8 @@ enum CloudCommand {
     /// Render a stored template, or a template file, and save the result.
     Render(RenderArgs),
     /// Check a template file against sample data and list every problem.
-    /// Exits 1 when it would not render.
+    /// Exits 1 when it would not render. Partials beside it go with it, as
+    /// for `render --file`.
     Validate {
         /// The template file.
         template: PathBuf,
@@ -192,7 +193,8 @@ struct RenderArgs {
     /// A stored template's id, or an alias as `name` or `name@version`.
     #[arg(value_name = "REF")]
     template: Option<String>,
-    /// Render this template file instead of a stored template.
+    /// Render this template file instead of a stored template. The partials
+    /// it includes or imports go with it, read from files beside it.
     #[arg(long, value_name = "TEMPLATE")]
     file: Option<PathBuf>,
     /// JSON file with the data the template sees.
@@ -735,7 +737,7 @@ impl Ctx {
         let mut form = Form::new();
         form = match (&args.template, &args.file) {
             (Some(reference), None) => form.text("templateId", reference.clone()),
-            (None, Some(file)) => form.part("template", file_part(file)?),
+            (None, Some(file)) => with_partials(form.part("template", file_part(file)?), file)?,
             _ => bail!("give a stored template's id or alias, or --file, not both"),
         };
         if let Some(data) = &args.data {
@@ -762,7 +764,10 @@ impl Ctx {
 
     async fn validate(&mut self, template: PathBuf, data: Option<PathBuf>) -> anyhow::Result<()> {
         let (client, _) = self.connect()?;
-        let mut form = Form::new().part("template", file_part(&template)?);
+        let mut form = with_partials(
+            Form::new().part("template", file_part(&template)?),
+            &template,
+        )?;
         if let Some(data) = &data {
             form = form.text("data", read_json_text(data)?);
         }
@@ -942,6 +947,23 @@ fn confirm(question: &str, yes: bool) -> anyhow::Result<()> {
     } else {
         bail!("cancelled; nothing was changed")
     }
+}
+
+/// `form` with a `partials` part for each partial the template at `path`
+/// uses, read from the file of that name beside it and named as the template
+/// names it. The cloud looks up stored partials only for a stored template,
+/// so one that isn't there is an error here, before anything is sent.
+fn with_partials(mut form: Form, path: &std::path::Path) -> anyhow::Result<Form> {
+    let bytes = std::fs::read(path).with_context(|| format!("read {}", path.display()))?;
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "template".to_string());
+    let doc = rusticdoc_core::Document::new(name, bytes);
+    for (name, text) in crate::translate::local_partials(path, &doc)? {
+        form = form.part("partials", Part::text(text).file_name(name));
+    }
+    Ok(form)
 }
 
 /// A file as a form part, under its own name.

@@ -16,7 +16,7 @@ Filters format numbers, money and dates, translate labels, sum or sort lists, sh
 | `image`, `barcode`, `link`, `color`, `html`, `chart`, `pagebreak` | Yes | No | No |
 | [Text](#text-helpers), [number](#number-helpers) and [date](#date-helpers) helpers: `truncate`, `unaccent`, `pad_left`, `pad_right`, `avg`, `ceil`, `floor`, `words`, `date_add`, `date_sub`, `start_of`, `end_of`, `date_diff`, `duration` | Yes | Yes | Yes |
 | [`qrdata`](#qrdata) | Yes | Yes | Yes |
-| [Built-in filters](#built-in-filters) | Yes | Yes | Yes |
+| [Built-in filters](#built-in-filters) and [methods](#methods) | Yes | Yes | Yes |
 
 `currency`, `number`, `date`, `excel_date` and `t` read the same settings everywhere: the request's `lang`, `timezone`, `currency` and `translations` fields, then the template's `{% settings %}` and document properties. See [Translations and settings](/docs/templates/translations/).
 
@@ -191,14 +191,16 @@ unzip -p invoice-filled.docx word/document.xml |
 
 ## t
 
-`t` takes no arguments.
-
 ```text
 {{ "greeting" | t }}
 {{ label | t }}
+{{ "items" | t(count=n) }}
+{{ "welcome" | t(name=customer.name) }}
 ```
 
 It looks the key up in the language, then in the language it falls back to (`fr` for `fr-ca`), then in the template's translations with no language, and prints the key itself when none of them has it. The request's `translations` come first, then the service's dictionaries, then the template's own. See [Translations and settings](/docs/templates/translations/).
+
+Named values fill `{name}` in the translation, and `count` also picks the plural form, such as `items.one` or `items.few`, the language uses for that number. See [plurals and values](/docs/templates/translations/#plurals-and-values-in-a-translation).
 
 ## Built-in filters
 
@@ -217,6 +219,12 @@ These come from minijinja and work in every template. Each example here was run 
 | `lines` | `{{ text \| lines \| length }}` | The number of lines |
 | `indent` | `{{ text \| indent(2) }}` | Indents every line after the first |
 | `format` | `{{ "%s-%s" \| format(1, 2) }}` | `1-2` |
+| `wordwrap` | `{{ "one two three" \| wordwrap(7) }}` | `one two` and `three` on two lines. Also takes `width=`, `break_long_words=false`, `break_on_hyphens=false` and `wrapstring="<br>"` |
+| `center` | `{{ "ab" \| center(6, fill="-") }}` | `--ab--`. The width is 80 if you leave it out |
+| `wordcount` | `{{ "one, two three" \| wordcount }}` | `3` |
+| `striptags` | `{{ "<b>A</b> &amp; B" \| striptags }}` | `A & B`, with the tags gone and entities decoded |
+| `urlencode` | `{{ "a b&c" \| urlencode }}` | `a%20b%26c`. An object becomes `a=1&b=2` |
+| `filesizeformat` | `{{ 13400 \| filesizeformat }}` | `13.4 kB`, or `13.1 KiB` with `filesizeformat(true)` |
 
 ### Lists
 
@@ -271,6 +279,9 @@ These are the ones to use for totals. For `o` = `[{"a":1},{"a":0}]`:
 | `attr` | `{{ m \| attr("k") }}` | `v` |
 | `tojson` | `{{ m \| tojson }}` | `{"k": "v"}` |
 | `pprint` | `{{ m \| pprint }}` | The value spread over several lines |
+| `xmlattr` | `<p{{ {"class": "note", "id": none} \| xmlattr }}>` | `<p class="note">`. Values are escaped, and `null` ones are left out |
+
+`items`, `tojson` and a loop over an object keep the keys in the order the data has them. `dictsort` sorts them.
 
 ### Missing values and escaping
 
@@ -300,9 +311,30 @@ curl -F template=@total.txt -F data=@items.json \
 grep -x 'Lamp, Plug: EUR 20.00' out.txt
 ```
 
+### Methods
+
+Text, lists and objects also have the methods Python's Jinja templates use, so a template written for Jinja usually works as it is:
+
+| On | Methods |
+|---|---|
+| Text | `upper()`, `lower()`, `title()`, `capitalize()`, `strip()`, `lstrip()`, `rstrip()`, `split()`, `splitlines()`, `replace()`, `startswith()`, `endswith()`, `find()`, `rfind()`, `count()`, `join()`, `format()`, `isdigit()`, `isnumeric()`, `isalpha()`, `isalnum()`, `isupper()`, `islower()`, `isascii()` |
+| Objects | `items()`, `keys()`, `values()`, `get(key, default)` |
+| Lists | `count(value)` |
+
+`data.get("vat", 0)` reads a key that may be missing without stopping the render.
+
+```bash test
+cat > methods.txt <<'EOF'
+{{ name.upper() }}|{{ "a,b".split(",") | join("+") }}|{{ rates.get("vat", 0) }}|{{ rates.get("fee", 0) }}
+EOF
+curl -F template=@methods.txt -F 'data={"name":"ada","rates":{"vat":16}}' \
+  http://localhost:9027/v1/render -o out.txt
+test "$(cat out.txt)" = 'ADA|a+b|16|0'
+```
+
 ### Filters that don't exist
 
-`urlencode`, `wordcount`, `striptags`, `center` and `nl2br` aren't in this build, and each one gives `unknown filter`.
+`nl2br`, `random` and `urlize` aren't in this build, and each one gives `unknown filter`. In a DOCX or ODT template a newline in a value is already a line break.
 
 ## Text helpers
 
@@ -630,6 +662,17 @@ That prints `https://example.com/01/09506000134352/10/AB%2F12?17=261231`.
 ## Functions
 
 `range(3)` gives `[0, 1, 2]`, `dict(a=1)` gives an object, and `namespace(x=1)` gives an object a loop can change with `{% set ns.x = ... %}`.
+
+`joiner(", ")` gives a function that prints nothing the first time it's called and `, ` each time after, for joining parts that may or may not be there. `cycler("odd", "even")` gives an object whose `next()` returns each value in turn, starting again after the last; `current` is the one `next()` gives next, and `reset()` starts again from the first.
+
+```bash test
+cat > parts.txt <<'EOF'
+{% set sep = joiner(" · ") %}{% if phone %}{{ sep() }}{{ phone }}{% endif %}{% if email %}{{ sep() }}{{ email }}{% endif %}{% if web %}{{ sep() }}{{ web }}{% endif %}
+EOF
+curl -F template=@parts.txt -F 'data={"phone":null,"email":"a@b.co","web":"b.co"}' \
+  http://localhost:9027/v1/render -o out.txt
+test "$(cat out.txt)" = 'a@b.co · b.co'
+```
 
 `asset("logo.png")` names an image or a stylesheet the service holds, mounted or uploaded. In an Office template it's a picture for `image` or a barcode's `logo`, and in a text template it prints the name. A name that isn't there is an error. See [assets](/docs/guides/assets/).
 

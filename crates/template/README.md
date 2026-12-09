@@ -19,7 +19,14 @@ true }`, which prints them as nothing for that render.
 | Assign | `{% set total = items \| sum(attribute="price") %}` |
 | Settings | `{% settings lang="fr" currency="EUR" timezone="+02:00" t.hello="Bonjour" %}` |
 | Sheet loop | `{% sheet for s in sites %}` in a cell, `{{ s.name }}` as the sheet's name |
+| Partial | `{% import "money.txt" as m %}`, `{% from "address.txt" import block %}`, `{% include "footer.txt" %}` |
 | Comment | `{# removed from the output #}` |
+
+Partials are text templates the caller puts in `RenderOptions::partials`,
+by name; `partials::referenced` lists the names a template's tags give. A
+partial's own text is XML-escaped, newlines as line breaks. `extends`,
+`break` and `continue` are refused at compile: there is no base for a
+document, and leaving a loop early would drop the XML that closes its row.
 
 Settings may also be custom document properties of the same names
 (`docProps/custom.xml`, or `meta:user-defined` in ODF `meta.xml`); the tag
@@ -41,7 +48,10 @@ newline in a value becomes a line break in DOCX and ODT.
   default UTC).
 - `t` looks a key up in the request's translations, the service's
   dictionaries and the settings, for the language and then each shorter tag
-  (`fr-ca`, `fr`), then `key`, and falls back to the key.
+  (`fr-ca`, `fr`), then `key`, and falls back to the key. `t(count=n)` takes
+  the plural form `key.one`, `key.few`, … that CLDR's rules give `n` in the
+  language (`plural.rs`, from ICU), then `key.other`; each named argument
+  fills `{name}` in the text.
 - With a `lang` CLDR has data for (`src/locale_data.rs`, written by
   `scripts/locale-data.mjs`), `number`, `currency` and `date` use its
   separators, symbol placement and month and day names. `RenderOptions`
@@ -52,6 +62,10 @@ newline in a value becomes a line break in DOCX and ODT.
   test; `truncate`, `unaccent`, `pad_left`, `pad_right`; `avg`, `ceil`,
   `floor`, `words`; `date_add`, `date_sub`, `start_of`, `end_of`,
   `date_diff`, `duration`; and `now()`, which `ctx.now` fixes.
+- From `compat` (every template kind too): Python-style methods
+  (`s.upper()`, `d.items()`, `d.get(k, default)`), `joiner()`, `cycler()`,
+  `wordwrap`, `wordcount`, `center`, `striptags`, `filesizeformat` and
+  `xmlattr`. Objects keep the data's key order.
 
 ## Rich content
 

@@ -25,6 +25,7 @@ use crate::webhook;
 const FILE_FIELDS: &[&str] = &["template", "files"];
 
 const SPECIAL_FIELDS: &[&str] = &[
+    "partials",
     "embeds",
     "signatureImage",
     "watermark",
@@ -92,7 +93,12 @@ impl Form {
                         )));
                     }
                     let bytes = field.bytes().await?;
-                    form.add_file(&name, Document::new(sanitize(&file_name), bytes));
+                    let file_name = if name == "partials" {
+                        partial_name(&file_name)
+                    } else {
+                        sanitize(&file_name)
+                    };
+                    form.add_file(&name, Document::new(file_name, bytes));
                 }
                 _ => {
                     texts += 1;
@@ -524,6 +530,23 @@ pub fn sanitize(name: &str) -> String {
     rusticdoc_core::job::safe_file_name(name, "upload")
 }
 
+/// A `partials` part's file name, whole: templates name partials by it, as in
+/// `{% include "parts/footer.txt" %}`, and it is only ever a key to look a
+/// partial up by, never a path. Control characters go, and it is cut at 255
+/// bytes.
+pub fn partial_name(name: &str) -> String {
+    let mut clean: String = name.chars().filter(|c| !c.is_control()).collect();
+    let mut cut = clean.len().min(255);
+    while !clean.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    clean.truncate(cut);
+    if clean.trim().is_empty() {
+        return "upload".to_string();
+    }
+    clean
+}
+
 /// `attachment; filename="..."`, with the RFC 5987 form for a name a quoted
 /// string cannot carry.
 pub fn disposition(name: &str) -> String {
@@ -765,6 +788,10 @@ mod tests {
 
     #[test]
     fn file_names_lose_their_directories() {
+        assert_eq!(partial_name("parts/footer.txt"), "parts/footer.txt");
+        assert_eq!(partial_name("a\u{7}b.txt"), "ab.txt");
+        assert_eq!(partial_name("\u{1b}"), "upload");
+        assert_eq!(partial_name(&"é".repeat(200)).len(), 254);
         assert_eq!(sanitize("../../etc/passwd"), "passwd");
         assert_eq!(sanitize("C:\\Users\\x\\report.docx"), "report.docx");
         assert_eq!(sanitize(".."), "upload");

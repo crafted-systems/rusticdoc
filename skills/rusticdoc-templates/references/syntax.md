@@ -47,7 +47,7 @@ One thing about the form can still catch you out: the template is the first file
 | `{% ... %}` | Runs a statement | `{% if vip %}` |
 | `{# ... #}` | A comment, left out of the output | `{# checked by finance #}` |
 
-Statements include `for`, `if`, `set`, `with` and `macro`. A template is a single file, so `include` and `extends` fail with `template not found`. Office templates also have [`{% settings %}`](translations.md).
+Statements include `for`, `if`, `set`, `with`, `macro`, `call`, `filter`, and `include`, `import` and `extends`, which use [other templates](#use-other-templates). Office templates also have [`{% settings %}`](translations.md).
 
 ## Loops
 
@@ -76,9 +76,80 @@ curl -F template=@items.txt -F data=@items.json \
 grep -x '1/2 Lamp, 2/2 Desk' out.txt
 ```
 
-The names on `loop` include `index` (from 1), `index0` (from 0), `first`, `last` and `length`.
+The names on `loop` include `index` (from 1), `index0` (from 0), `revindex`, `first`, `last`, `length`, `previtem`, `nextitem` and `depth`. `loop.cycle("odd", "even")` takes each value in turn, and `loop.changed(i.group)` is true when the value differs from the last item's, which suits a heading per group.
+
+In a text template, `{% continue %}` skips to the next item and `{% break %}` leaves the loop:
+
+```bash
+cat > first.txt <<'EOF'
+{% for i in items %}{% if not i.qty %}{% continue %}{% endif %}{% if loop.index > 3 %}{% break %}{% endif %}{{ i.name }} {% endfor %}
+EOF
+curl -F template=@first.txt \
+  -F 'data={"items":[{"name":"A","qty":1},{"name":"B","qty":0},{"name":"C","qty":2},{"name":"D","qty":1},{"name":"E","qty":1}]}' \
+  http://localhost:9027/v1/render -o out.txt
+test "$(cat out.txt)" = "A C "
+```
+
+Office templates refuse them: the rest of a loop's body holds the XML that closes its row, paragraph or slide. Skip items with `{% for i in items if i.qty %}` and stop early with `{% for i in items[:10] %}` instead.
+
+A loop over an object, as in `{% for key, value in specs | items %}`, goes through the keys in the order the data has them. `dictsort` sorts them by key.
 
 In an Office template, what repeats (text, a table row, paragraphs, sheet rows or slides) depends on where you put the opening and closing tags. See [Office formats](office.md).
+
+## Use other templates
+
+A header, an address block or a set of money macros can live in a template of its own, called a partial, and any number of templates can use it:
+
+| Tag | What it does |
+|---|---|
+| `{% include "footer.txt" %}` | Prints the partial here, with the same values as the template |
+| `{% include "notes.txt" ignore missing %}` | The same, and nothing when there's no such partial |
+| `{% import "money.txt" as money %}` | Makes the partial's macros `money.eur(…)` and so on |
+| `{% from "address.txt" import block %}` | Takes one macro by name |
+| `{% extends "letter.html" %}` | Fills the `{% block %}`s of a base template. Text templates only |
+
+A partial is a text template, such as a `.txt` or `.html` file, and a partial can use partials of its own, up to 8 deep. One render can use up to 64 partials holding 4 MB in all. The name has to be written as text, a string or a list of strings: `{% include name %}` only finds a partial sent with the request. Tags inside a `{# comment #}` or a `{% raw %}` block don't count, and a name that only appears under `ignore missing` may be missing.
+
+Each name is looked up in this order:
+
+1. A file part called `partials` sent with the request, by its file name. Send as many as you like: the ones no template names are dropped, unless a tag picks its partial from a variable.
+2. A [stored template](https://rusticdoc.com/docs/guides/stored-templates/), by its alias, `alias@version` or id.
+
+A part with the same name as a stored alias wins, and `/v1/templates/validate` warns that it stands in for the stored template.
+
+In [rusticdoc Cloud](https://rusticdoc.com/docs/cloud/differences/), stored partials are found for a stored template rendered by `templateId`; a template sent as a file needs its partials sent with it.
+
+On the command line, `rusticdoc render` and `rusticdoc validate` read each name as a path from the template's folder, so `{% include "parts/footer.txt" %}` reads `parts/footer.txt` beside it. A path that leaves the folder is refused.
+
+```bash
+cat > money.txt <<'EOF'
+{% macro eur(x) %}{{ x | currency("EUR") }}{% endmacro %}
+EOF
+cat > base.html <<'EOF'
+<h1>{% block title %}Invoice{% endblock %}</h1>
+<p>{% block body %}{% endblock %}</p>
+EOF
+cat > invoice.html <<'EOF'
+{% extends "base.html" %}
+{% import "money.txt" as money %}
+{% block body %}Total {{ money.eur(total) }}{% endblock %}
+EOF
+curl -F template=@invoice.html -F partials=@base.html -F partials=@money.txt \
+  -F 'data={"total":120}' http://localhost:9027/v1/render -o out.html
+grep -x '<p>Total EUR 120.00</p>' out.html
+```
+
+A name that is neither sent nor stored gets a `422` naming it. To share a partial between many requests, store it once and point an alias at it:
+
+```bash
+curl -F template=@money.txt http://localhost:9027/v1/templates
+curl -X PUT -H 'Content-Type: application/json' \
+  -d '{"templateId":"<the id>"}' http://localhost:9027/v1/aliases/money
+```
+
+Then `{% import "money" as money %}` finds it in every template.
+
+In an Office template, `include`, `import` and `from` work and `extends` doesn't. A partial's own text is escaped like a value, and each newline in it becomes a line break, so a macro can print a whole address block.
 
 ## Conditions
 

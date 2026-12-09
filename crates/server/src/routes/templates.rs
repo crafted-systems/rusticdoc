@@ -127,6 +127,217 @@ pub async fn resolve(store: &Store, scope: &str, reference: &str) -> ApiResult<(
     }
 }
 
+/// Office templates whose tags `office_tags` keeps at once.
+const OFFICE_TAGS_KEPT: usize = 256;
+
+/// The tags of an Office template, read in a render worker: the file is the
+/// client's, and opening it is what the workers are for.
+async fn office_tags(state: &AppState, template: &Document) -> ApiResult<Arc<Vec<String>>> {
+    use sha2::{Digest, Sha256};
+    let key: [u8; 32] = Sha256::digest(&template.bytes).into();
+    if let Some(tags) = state.office_tags.lock().expect("office tags").get(&key) {
+        return Ok(tags.clone());
+    }
+    let tags = Arc::new(
+        state
+            .pipeline
+            .renderer()
+            .tags(template, state.config.api_timeout)
+            .await?,
+    );
+    let mut kept = state.office_tags.lock().expect("office tags");
+    if kept.len() >= OFFICE_TAGS_KEPT {
+        kept.clear();
+    }
+    kept.insert(key, tags.clone());
+    Ok(tags)
+}
+
+/// A partial found for a name: its text, and where it came from.
+struct Found {
+    text: String,
+    stored: bool,
+}
+
+/// Looks `name` up among the stored templates: an id, an alias or
+/// `alias@version`. `None` when it is none of those.
+async fn stored_partial(state: &AppState, name: &str) -> ApiResult<Option<String>> {
+    let reference = name.trim();
+    if !store::is_template_id(reference)
+        && !store::is_alias_name(reference.split('@').next().unwrap_or(""))
+    {
+        return Ok(None);
+    }
+    let Some(store) = state.store.clone() else {
+        return Ok(None);
+    };
+    let doc = match resolve(&store, SCOPE, reference).await {
+        Ok((_, doc)) => doc,
+        Err(e) if e.status == StatusCode::NOT_FOUND => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    if !template::is_text_template(&doc.extension()) {
+        return Err(ApiError::bad_request(format!(
+            "{name:?} is a stored {} template; a partial is a text template",
+            doc.extension()
+        )));
+    }
+    String::from_utf8(doc.bytes.to_vec())
+        .map(Some)
+        .map_err(|_| ApiError::bad_request(format!("partial {name:?} is not UTF-8 text")))
+}
+
+/// Puts the text of each template `template` includes, imports or extends
+/// into `options.partials`, and of each template those use in turn. A
+/// `partials` file part the request sent answers for its file name; any
+/// other name is a stored template's id or alias, as `templateId` takes.
+/// Parts the templates never name are dropped, unless a tag picks its
+/// partial from a variable. Names at the same depth are looked up together.
+///
+/// With `notes`, says there which sent parts stand in for a stored template
+/// of the same name, for validation to report.
+pub async fn partials_for(
+    form: &mut Form,
+    state: &AppState,
+    template: &Document,
+    options: &mut rusticdoc_template::RenderOptions,
+    notes: Option<&mut Vec<String>>,
+) -> ApiResult<()> {
+    use rusticdoc_template::partials::{self, MAX_DEPTH, MAX_PARTIAL_BYTES, MAX_PARTIALS};
+    let mut sent = std::collections::BTreeMap::new();
+    for doc in form.take_field("partials") {
+        // A name need not end in a text extension: it is what the template
+        // calls it, such as an alias. Office files and PDFs are not partials.
+        let ext = doc.extension();
+        if template::is_office_format(&ext) || ext == "pdf" {
+            return Err(ApiError::bad_request(format!(
+                "partial {:?} is not a text template; send .txt, .html, .xml or another text format",
+                doc.name
+            )));
+        }
+        let text = String::from_utf8(doc.bytes.to_vec()).map_err(|_| {
+            ApiError::bad_request(format!("partial {:?} is not UTF-8 text", doc.name))
+        })?;
+        sent.insert(doc.name.clone(), text);
+    }
+    let ext = template.extension();
+    let source = if template::is_office_format(&ext) {
+        if sent.is_empty() && state.store.is_none() {
+            // Nowhere to find a partial: a template that uses one fails at
+            // its render, naming it, without reading the file twice.
+            String::new()
+        } else {
+            office_tags(state, template).await?.join("\n")
+        }
+    } else if template::is_text_template(&ext) {
+        String::from_utf8_lossy(&template.bytes).into_owned()
+    } else {
+        String::new()
+    };
+    let mut by_variable = partials::picks_by_variable(&source);
+    let mut found: std::collections::BTreeMap<String, Found> = std::collections::BTreeMap::new();
+    let mut level = partials::referenced(&source);
+    let mut depth = 1;
+    while !level.is_empty() {
+        if depth > MAX_DEPTH {
+            return Err(ApiError::bad_request(format!(
+                "partials go more than {MAX_DEPTH} deep, at {:?}",
+                level[0].name
+            )));
+        }
+        let mut new_names = Vec::new();
+        let mut wanted: Vec<partials::Use> = Vec::new();
+        for usage in level {
+            if found.contains_key(&usage.name) || wanted.iter().any(|w| w.name == usage.name) {
+                continue;
+            }
+            match sent.get(&usage.name) {
+                Some(text) => {
+                    let text = text.clone();
+                    new_names.push(usage.name.clone());
+                    found.insert(
+                        usage.name,
+                        Found {
+                            text,
+                            stored: false,
+                        },
+                    );
+                }
+                None => wanted.push(usage),
+            }
+        }
+        let looked_up = futures_util::future::try_join_all(
+            wanted
+                .iter()
+                .map(|usage| stored_partial(state, &usage.name)),
+        )
+        .await?;
+        for (usage, text) in wanted.into_iter().zip(looked_up) {
+            match text {
+                Some(text) => {
+                    new_names.push(usage.name.clone());
+                    found.insert(usage.name, Found { text, stored: true });
+                }
+                // `ignore missing`: the render prints nothing for it.
+                None if usage.optional => {}
+                None => {
+                    return Err(ApiError::new(
+                        StatusCode::UNPROCESSABLE_ENTITY,
+                        "template_error",
+                        format!(
+                            "the template uses {:?}, which is neither a 'partials' part of the request nor a stored template's id or alias",
+                            usage.name
+                        ),
+                    ));
+                }
+            }
+        }
+        level = Vec::new();
+        for name in &new_names {
+            let text = &found[name].text;
+            by_variable |= partials::picks_by_variable(text);
+            level.extend(partials::referenced(text));
+        }
+        depth += 1;
+    }
+    if by_variable {
+        // Which part a variable names is only known at render: keep them all.
+        for (name, text) in sent {
+            found.entry(name).or_insert(Found {
+                text,
+                stored: false,
+            });
+        }
+    }
+    let bytes: usize = found.values().map(|p| p.text.len()).sum();
+    if found.len() > MAX_PARTIALS || bytes > MAX_PARTIAL_BYTES {
+        return Err(ApiError::bad_request(format!(
+            "a template may use at most {MAX_PARTIALS} partials holding {MAX_PARTIAL_BYTES} bytes together; this one uses {} holding {bytes}",
+            found.len()
+        )));
+    }
+    if let Some(notes) = notes {
+        let sent_names: Vec<&String> = found
+            .iter()
+            .filter(|(_, p)| !p.stored)
+            .map(|(name, _)| name)
+            .collect();
+        let stored = futures_util::future::join_all(
+            sent_names.iter().map(|name| stored_partial(state, name)),
+        )
+        .await;
+        for (name, stored) in sent_names.into_iter().zip(stored) {
+            if matches!(stored, Ok(Some(_))) {
+                notes.push(format!(
+                    "the 'partials' part {name:?} stands in for the stored template of the same name"
+                ));
+            }
+        }
+    }
+    options.partials = found.into_iter().map(|(name, p)| (name, p.text)).collect();
+    Ok(())
+}
+
 /// The multipart form `POST /v1/templates` accepts.
 #[derive(ToSchema)]
 #[allow(dead_code)]
@@ -416,6 +627,33 @@ pub async fn remove(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// A template another template's tags name: what `include`, `import`,
+/// `from` and `extends` give, written as text.
+#[derive(Serialize, ToSchema)]
+pub struct PartialUse {
+    /// The name, as the tag writes it.
+    #[schema(example = "money")]
+    pub name: String,
+    /// Every tag naming it says `ignore missing`, so it may be missing.
+    pub optional: bool,
+}
+
+/// The partials a template's tags name, from its tags.
+fn partial_uses(tags: &[String]) -> (Vec<PartialUse>, bool) {
+    let source = tags.join("\n");
+    let uses = rusticdoc_template::partials::referenced(&source)
+        .into_iter()
+        .map(|u| PartialUse {
+            name: u.name,
+            optional: u.optional,
+        })
+        .collect();
+    (
+        uses,
+        rusticdoc_template::partials::picks_by_variable(&source),
+    )
+}
+
 /// What a stored template reads from its data.
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -431,6 +669,11 @@ pub struct TemplateVariables {
     /// Data of the right shape, with empty strings where values go.
     #[schema(value_type = Object)]
     pub example: serde_json::Value,
+    /// The other templates its tags name, which a render looks up as
+    /// `partials` parts or stored templates. Not those they name in turn.
+    pub partials: Vec<PartialUse>,
+    /// A tag picks its partial from a variable, as in `{% include page %}`.
+    pub partials_by_variable: bool,
 }
 
 /// List a template's variables
@@ -457,12 +700,14 @@ pub async fn variables(
 ) -> ApiResult<Json<TemplateVariables>> {
     let store = store_of(&state)?;
     let (id, doc) = resolve(&store, SCOPE, &id).await?;
-    let found = read_variables(&state, &doc).await?;
+    let (found, partials, partials_by_variable) = read_variables(&state, &doc).await?;
     Ok(Json(TemplateVariables {
         template_id: id,
         format: doc.extension(),
         variables: found.variables,
         example: found.example,
+        partials,
+        partials_by_variable,
     }))
 }
 
@@ -477,6 +722,11 @@ pub struct DraftVariables {
     /// Data of the right shape, with empty strings where values go.
     #[schema(value_type = Object)]
     pub example: serde_json::Value,
+    /// The other templates its tags name, as for a stored template.
+    pub partials: Vec<PartialUse>,
+    /// A tag picks its partial from a variable, as in `{% include page %}`.
+    #[serde(rename = "partialsByVariable")]
+    pub partials_by_variable: bool,
 }
 
 /// The form `POST /v1/templates/variables` takes.
@@ -509,20 +759,23 @@ pub async fn draft_variables(
 ) -> ApiResult<Json<DraftVariables>> {
     let mut form = Form::from_request(req, &state).await?;
     let doc = form.require_file("the template as a 'template' file")?;
-    let found = read_variables(&state, &doc).await?;
+    let (found, partials, partials_by_variable) = read_variables(&state, &doc).await?;
     Ok(Json(DraftVariables {
         format: doc.extension(),
         variables: found.variables,
         example: found.example,
+        partials,
+        partials_by_variable,
     }))
 }
 
 /// The paths a template reads: a PDF form's fields and the tags in their
-/// values, or the tags of any other template.
+/// values, or the tags of any other template. Then the partials those tags
+/// name, and whether one is picked from a variable.
 async fn read_variables(
     state: &AppState,
     doc: &Document,
-) -> ApiResult<crate::variables::Variables> {
+) -> ApiResult<(crate::variables::Variables, Vec<PartialUse>, bool)> {
     if doc.extension() == "pdf" {
         rusticdoc_core::pdfops::require_pdf(doc)?;
         let bytes = doc.bytes.clone();
@@ -532,14 +785,17 @@ async fn read_variables(
         .await?;
         let fields: Vec<(String, Option<String>)> =
             fields.into_iter().map(|f| (f.name, f.value)).collect();
-        analysed(move || crate::variables::analyse_form(&fields)).await
+        let found = analysed(move || crate::variables::analyse_form(&fields)).await?;
+        Ok((found, Vec::new(), false))
     } else {
         let tags = state
             .pipeline
             .renderer()
             .tags(doc, state.config.api_timeout)
             .await?;
-        analysed(move || crate::variables::analyse(&tags)).await
+        let (partials, by_variable) = partial_uses(&tags);
+        let found = analysed(move || crate::variables::analyse(&tags)).await?;
+        Ok((found, partials, by_variable))
     }
 }
 
@@ -644,6 +900,12 @@ pub struct DraftPreviewForm {
     /// The template: Office, text, HTML or a PDF form.
     #[schema(value_type = String, format = Binary)]
     pub template: Vec<u8>,
+    /// Text templates this one may `include`, `import` or `extends`, each
+    /// found by its whole file name, folders included (`parts/footer.txt`). A
+    /// name no part answers is looked up as a stored template's alias or id.
+    /// Parts no template names are dropped. At most 64 partials and 4 MiB.
+    #[schema(value_type = Vec<String>, format = Binary, required = false)]
+    pub partials: Option<Vec<String>>,
     /// Sample data the template sees as its root, as JSON text.
     #[schema(example = json!({"customer": {"name": "Ada"}}))]
     pub data: Option<serde_json::Value>,
@@ -853,14 +1115,15 @@ impl PreviewAsk {
             mark,
             mark_opacity,
             max_dpi,
-            form,
+            mut form,
             data,
             ctx,
-            render_choices,
+            mut render_choices,
             page,
             size,
             started,
         } = self;
+        partials_for(&mut form, state, &template, &mut render_choices, None).await?;
         let bin = state.config.pdftoppm_bin.clone();
         let timeout = state.config.api_timeout;
         let pdf = if template.extension() == "pdf" {

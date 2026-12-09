@@ -414,6 +414,32 @@ async fn a_files_variables_need_no_store() {
         body["example"],
         serde_json::json!({"customer": {"name": ""}, "lines": [{"sku": ""}]})
     );
+    assert_eq!(body["partials"], serde_json::json!([]));
+    assert_eq!(body["partialsByVariable"], false);
+
+    // The partials its tags name, for a caller that finds them itself.
+    let res = router
+        .clone()
+        .oneshot(post_form(
+            "/v1/templates/variables",
+            &[(
+                "template",
+                Some("page.txt"),
+                "{% import 'money' as m %}{# {% include 'old' %} #}{% include 'notes.txt' ignore missing %}{% include page %}",
+            )],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let body: serde_json::Value = serde_json::from_str(&text(res).await).unwrap();
+    assert_eq!(
+        body["partials"],
+        serde_json::json!([
+            {"name": "money", "optional": false},
+            {"name": "notes.txt", "optional": true}
+        ])
+    );
+    assert_eq!(body["partialsByVariable"], true);
 
     let res = router
         .clone()

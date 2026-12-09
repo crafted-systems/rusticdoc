@@ -32,6 +32,12 @@ pub struct RenderForm {
     /// then only further inputs, for `merge`.
     #[schema(rename = "templateId")]
     pub template_id: Option<String>,
+    /// Text templates this one may `include`, `import` or `extends`, each
+    /// found by its whole file name, folders included (`parts/footer.txt`). A
+    /// name no part answers is looked up as a stored template's alias or id.
+    /// Parts no template names are dropped. At most 64 partials and 4 MiB.
+    #[schema(value_type = Vec<String>, format = Binary, required = false)]
+    pub partials: Option<Vec<String>>,
     /// JSON object the template sees as its root, sent as text or as a file.
     #[schema(value_type = Option<String>, example = r#"{"customer": {"name": "Ada"}}"#)]
     pub data: Option<serde_json::Value>,
@@ -431,7 +437,7 @@ pub async fn render(
     let data = form.json("data")?;
     let ctx = form.json("ctx")?;
     form.open_library(&state, &principal).await?;
-    let render_choices = render_options(&mut form, &state)?;
+    let mut render_choices = render_options(&mut form, &state)?;
     let stored = templates::named_in(&mut form, &state).await?;
     let from_store = stored.is_some();
     let template = match stored {
@@ -468,6 +474,7 @@ pub async fn render(
     if !from_store {
         template::remember(&principal.0, &template);
     }
+    templates::partials_for(&mut form, &state, &template, &mut render_choices, None).await?;
     let mut req = RenderRequest::new(template);
     req.data = data;
     req.ctx = ctx;
@@ -596,6 +603,8 @@ pub(crate) fn render_options(
             sent: form.library.clone(),
             ..state.assets.clone()
         },
+        // Filled once the template is known.
+        partials: Default::default(),
     })
 }
 
@@ -789,7 +798,7 @@ pub async fn batch(
     let data = form.json("data")?;
     let ctx = form.json("ctx")?;
     form.open_library(&state, &principal).await?;
-    let render_choices = render_options(&mut form, &state)?;
+    let mut render_choices = render_options(&mut form, &state)?;
     let stored = templates::named_in(&mut form, &state).await?;
     let template = match stored {
         Some(template) => template,
@@ -806,6 +815,7 @@ pub async fn batch(
             }
         },
     };
+    templates::partials_for(&mut form, &state, &template, &mut render_choices, None).await?;
     let mut steps = parse_steps(form.field("steps").unwrap_or(""), &form.fields)?;
     sign_appearance(&mut form, &mut steps)?;
     state.engines.check_steps(&steps)?;
@@ -1042,11 +1052,20 @@ pub async fn validate(
     let data = form.json("data")?;
     let ctx = form.json("ctx")?;
     form.open_library(&state, &principal).await?;
-    let render_choices = render_options(&mut form, &state)?;
+    let mut render_choices = render_options(&mut form, &state)?;
     let template = match templates::named_in(&mut form, &state).await? {
         Some(template) => template,
         None => form.require_file("a template file, or a 'templateId',")?,
     };
+    let mut partial_notes = Vec::new();
+    templates::partials_for(
+        &mut form,
+        &state,
+        &template,
+        &mut render_choices,
+        Some(&mut partial_notes),
+    )
+    .await?;
     let format = template.extension();
     let engine = if template::is_office_format(&format) {
         "office"
@@ -1069,6 +1088,15 @@ pub async fn validate(
         )
         .await?;
     let mut diagnostics = diagnostics;
+    diagnostics.extend(
+        partial_notes
+            .into_iter()
+            .map(|message| rusticdoc_template::Diagnostic {
+                severity: rusticdoc_template::Severity::Warning,
+                message,
+                location: None,
+            }),
+    );
     let wanted = rusticdoc_core::fonts::referenced(&template);
     let font_substitutes = if wanted.is_empty() {
         Vec::new()

@@ -46,8 +46,19 @@ A missing value stops the render with a `422`. These let a value be absent:
 | `{% for i in items %}…{% endfor %}` | Repeats once per item | [Loops](/docs/templates/syntax/#loops) |
 | `{% for i in items if i.qty %}` | Skips items that fail the condition | [Loops](/docs/templates/syntax/#loops) |
 | `{% for … %}…{% else %}None{% endfor %}` | Prints the `else` part for an empty list | [Loops](/docs/templates/syntax/#loops) |
+| `{% continue %}`, `{% break %}` | Skips an item or leaves the loop, in text templates | [Loops](/docs/templates/syntax/#loops) |
 | `loop.index`, `loop.index0`, `loop.first`, `loop.last`, `loop.length` | The position in the loop | [Loops](/docs/templates/syntax/#loops) |
 | `loop.previtem`, `loop.nextitem` | The neighbouring items | [Running totals](/docs/templates/calculations/#running-totals) |
+| `loop.changed(i.group)`, `loop.cycle("odd", "even")` | A new group starts; values in turn | [Loops](/docs/templates/syntax/#loops) |
+
+## Other templates
+
+| Write | What it does | More |
+|---|---|---|
+| `{% include "footer.txt" %}` | Prints a partial here | [Use other templates](/docs/templates/syntax/#use-other-templates) |
+| `{% import "money.txt" as money %}`, then `{{ money.eur(total) }}` | Uses a partial's macros | [Use other templates](/docs/templates/syntax/#use-other-templates) |
+| `{% from "address.txt" import block %}` | Takes one macro | [Use other templates](/docs/templates/syntax/#use-other-templates) |
+| `{% extends "base.html" %}` with `{% block body %}` | Fills a base template, in text templates | [Use other templates](/docs/templates/syntax/#use-other-templates) |
 
 ## Conditions
 
@@ -70,6 +81,7 @@ A missing value stops the render with a `422`. These let a value be absent:
 | `{{ "2026-11-06" \| date("%d %B %Y") }}` | `06 November 2026` | [date](/docs/templates/filters/#date) |
 | `{{ 1250.5 \| words(currency="EUR") }}` | `one thousand two hundred fifty euros and fifty cents` | [words](/docs/templates/filters/#words) |
 | `{{ "total" \| t }}` | The label translated into the request's language | [t](/docs/templates/filters/#t) |
+| `{{ "items" \| t(count=n) }}` | The plural form for `n`: `items.one`, `items.few`, `items.other` | [Plurals](/docs/templates/translations/#plurals-and-values-in-a-translation) |
 | `lang=fr`, `timezone`, `currency` | Request fields that set how these print | [Translations and settings](/docs/templates/translations/) |
 
 ## Text
@@ -81,6 +93,8 @@ A missing value stops the render with a `422`. These let a value be absent:
 | `{{ title \| truncate(40, words=true) }}` | At most 40 characters, cut at a space | [truncate](/docs/templates/filters/#truncate) |
 | `{{ name \| unaccent }}` | `creme brulee` for `crème brûlée` | [unaccent](/docs/templates/filters/#unaccent) |
 | `{{ 42 \| pad_left(6, "0") }}` | `000042` | [pad_left](/docs/templates/filters/#pad_left-and-pad_right) |
+| `{{ note \| wordwrap(40) }}` | Lines of at most 40 characters | [Text filters](/docs/templates/filters/#text) |
+| `name.upper()`, `rates.get("vat", 0)` | Python-style methods | [Methods](/docs/templates/filters/#methods) |
 
 ## Lists and totals
 
