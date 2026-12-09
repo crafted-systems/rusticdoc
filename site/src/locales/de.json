@@ -659,7 +659,7 @@
     "custom": {
       "title": "Mehr als Scale nötig?",
       "text": "Für größere Mengen, eigene Grenzen oder Bedingungen, die Ihr Unternehmen braucht, stellen wir mit Ihnen einen Tarif zusammen.",
-      "action": "Schreiben Sie uns"
+      "action": "E-Mail an {email}"
     },
     "policies": "Für Zahlungen gelten die <a href=\"/terms/\">Nutzungsbedingungen</a> und die <a href=\"/refunds/\">Erstattungsrichtlinie</a>."
   },

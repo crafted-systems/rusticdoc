@@ -100,7 +100,7 @@ const rows: { label: string; cell: (p: Plan) => string }[] = [
         <h2>{w.custom.title}</h2>
         <p>{w.custom.text}</p>
       </div>
-      <a class="button secondary" href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('rusticdoc Cloud: a custom plan')}`}>{w.custom.action}</a>
+      <a class="button secondary" href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('rusticdoc Cloud: a custom plan')}`}>{fill(w.custom.action, { email: SUPPORT_EMAIL })}</a>
     </aside>
     <p class="plans-foot cur-kes">{w.kesNote}</p>
     <p class="plans-foot" set:html={w.policies} />

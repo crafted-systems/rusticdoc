@@ -663,7 +663,7 @@
     "custom": {
       "title": "Besoin de plus que Scale ?",
       "text": "Pour de plus gros volumes, des limites sur mesure ou des conditions propres à votre entreprise, nous préparons une offre avec vous.",
-      "action": "Nous écrire"
+      "action": "Écrire à {email}"
     },
     "policies": "Les paiements sont régis par les <a href=\"/terms/\">conditions d’utilisation</a> et la <a href=\"/refunds/\">politique de remboursement</a>."
   },

@@ -666,7 +666,7 @@
     "custom": {
       "title": "¿Necesitas más que Scale?",
       "text": "Para volúmenes mayores, límites propios o condiciones que tu empresa necesite, preparamos un plan contigo.",
-      "action": "Escríbenos"
+      "action": "Escribir a {email}"
     },
     "policies": "Los pagos se rigen por los <a href=\"/terms/\">Términos del servicio</a> y la <a href=\"/refunds/\">Política de reembolsos</a>."
   },

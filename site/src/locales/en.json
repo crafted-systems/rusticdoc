@@ -639,7 +639,7 @@
     "custom": {
       "title": "Need more than Scale?",
       "text": "For larger volumes, limits of your own, or terms your company needs, we set up a plan with you.",
-      "action": "Talk to us"
+      "action": "Email {email}"
     },
     "policies": "Payments are covered by the <a href=\"/terms/\">Terms of Service</a> and the <a href=\"/refunds/\">Refund Policy</a>."
   },
