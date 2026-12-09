@@ -3872,6 +3872,14 @@
             "description": "The page to draw, from 1. Default 1.",
             "minimum": 0
           },
+          "partials": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "binary"
+            },
+            "description": "Text templates this one may `include`, `import` or `extends`, each\nfound by its whole file name, folders included (`parts/footer.txt`). A\nname no part answers is looked up as a stored template's alias or id.\nParts no template names are dropped. At most 64 partials and 4 MiB."
+          },
           "template": {
             "type": "string",
             "format": "binary",
@@ -3894,7 +3902,9 @@
         "required": [
           "format",
           "variables",
-          "example"
+          "example",
+          "partials",
+          "partialsByVariable"
         ],
         "properties": {
           "example": {
@@ -3904,6 +3914,17 @@
           "format": {
             "type": "string",
             "example": "docx"
+          },
+          "partials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartialUse"
+            },
+            "description": "The other templates its tags name, as for a stored template."
+          },
+          "partialsByVariable": {
+            "type": "boolean",
+            "description": "A tag picks its partial from a variable, as in `{% include page %}`."
           },
           "variables": {
             "type": "array",
@@ -4559,6 +4580,25 @@
           }
         }
       },
+      "PartialUse": {
+        "type": "object",
+        "description": "A template another template's tags name: what `include`, `import`,\n`from` and `extends` give, written as text.",
+        "required": [
+          "name",
+          "optional"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name, as the tag writes it.",
+            "example": "money"
+          },
+          "optional": {
+            "type": "boolean",
+            "description": "Every tag naming it says `ignore missing`, so it may be missing."
+          }
+        }
+      },
       "PdfForm": {
         "type": "object",
         "required": [
@@ -4928,6 +4968,14 @@
             "format": "int32",
             "description": "For a visible `sign`: the 1-based page. Default 1.",
             "minimum": 0
+          },
+          "partials": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "binary"
+            },
+            "description": "Text templates this one may `include`, `import` or `extends`, each\nfound by its whole file name, folders included (`parts/footer.txt`). A\nname no part answers is looked up as a stored template's alias or id.\nParts no template names are dropped. At most 64 partials and 4 MiB."
           },
           "pdfa": {
             "type": [
@@ -5684,7 +5732,9 @@
           "templateId",
           "format",
           "variables",
-          "example"
+          "example",
+          "partials",
+          "partialsByVariable"
         ],
         "properties": {
           "example": {
@@ -5694,6 +5744,17 @@
           "format": {
             "type": "string",
             "example": "docx"
+          },
+          "partials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartialUse"
+            },
+            "description": "The other templates its tags name, which a render looks up as\n`partials` parts or stored templates. Not those they name in turn."
+          },
+          "partialsByVariable": {
+            "type": "boolean",
+            "description": "A tag picks its partial from a variable, as in `{% include page %}`."
           },
           "templateId": {
             "type": "string",

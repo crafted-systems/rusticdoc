@@ -4,6 +4,10 @@
 
 Turn on the API key and see which routes stay open.
 
+> **rusticdoc Cloud**
+>
+> This page is about a service you run. In rusticdoc Cloud there's no key to configure: each organisation makes its own API keys, test or live, each with its own scopes. See [API keys, test and live](https://rusticdoc.com/docs/cloud/api-keys/).
+
 With no key configured, anyone who can reach the service can use it, and it warns you at every start. Set the API key to require it.
 
 The service speaks plain HTTP, so terminate TLS in front of it (see [security](https://rusticdoc.com/docs/operate/security/)).

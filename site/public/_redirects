@@ -1,3 +1,12 @@
+# The Kiswahili pages are withdrawn until they have a proper translation, so
+# their addresses go to the English pages for now.
+/sw / 302
+# Fixed targets only: a splat target such as /:splat would send /sw//example.com to //example.com, another site.
+/sw/cloud/ /cloud/ 302
+/sw/open-source/ /open-source/ 302
+/sw/pricing/ /pricing/ 302
+/sw/* / 302
+
 # Security was a page of its own before it joined the docs. Status has left
 # the site for docs/STATUS.md in the repository, so its address goes to the
 # known limits.

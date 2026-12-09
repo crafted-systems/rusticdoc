@@ -7,10 +7,6 @@ sidebar:
 
 Read this list before you depend on rusticdoc. These are the things that don't work or could surprise you. How to set up fonts, signing, stores and sizing is in the guides.
 
-## Requests
-
-- An Office template sent with no data, or with `{}`, comes back unchanged with a `200`. Nothing warns you.
-
 ## Office output
 
 - A placeholder picture in an XLSX sees the data's top level but not loop variables, and a row loop doesn't copy it.
@@ -19,9 +15,13 @@ Read this list before you depend on rusticdoc. These are the things that don't w
 - Shapes that move along a loop are PowerPoint only. `shift` refuses other formats.
 - A [column loop](/docs/templates/office/#repeating-columns) works in XLSX only, can't sit inside another column loop, and moves only its own row. Rows above and below keep their columns, and merged cells, column widths, conditional formats, tables and print areas don't follow it.
 
+## Templates
+
+- An Office template can't `extends` a base, and can't `break` or `continue` a loop. Filter the loop with `{% for i in items if … %}` or slice it with `items[:10]` instead.
+- A partial must be named in text, as in `{% include "footer.txt" %}`, to be fetched from the store. A name held in a variable only finds a partial sent with the request.
+
 ## PDF output
 
-- HTML is laid out by Fagus, not a browser. JavaScript never runs and no URL is rendered. See [HTML to PDF](/docs/guides/html/#limits).
 - Watermark and stamp text is Latin only.
 
 ## PDF signatures
@@ -42,7 +42,3 @@ Read this list before you depend on rusticdoc. These are the things that don't w
 - Nothing is escaped in `.csv` and `.md` templates. A value starting with `=` can run as a formula when a spreadsheet opens the file, and Markdown can hold raw HTML.
 - The disk limit on a conversion is measured every 100 ms and per conversion. A conversion can go past it by a little before it stops, and several together can use `RUSTICDOC_WORKERS` times the limit.
 - LibreOffice workers are confined only where the kernel has Landlock, Linux 5.13 or newer. Elsewhere a compromised LibreOffice can see other requests' temporary files and anything else the service's user can read. See [Security](/docs/operate/security/#libreoffice).
-
-## SDKs
-
-- No SDK is published. You generate the TypeScript, Python and Go clients yourself. Their `render` call sends JSON, so it works with a stored template and not with an uploaded file. See [SDKs](/docs/project/sdks/).

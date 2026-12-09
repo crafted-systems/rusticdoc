@@ -1,0 +1,148 @@
+---
+// The rusticdoc Cloud page, in any of the site's languages: what the hosted
+// service adds around the open-source engine, test and live keys, and what it
+// keeps of your documents.
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import { CLOUD_API, CLOUD_SIGN_UP } from '../site';
+import { graph, organization, software } from '../seo';
+import { localize, words, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const w = words(lang).cloud;
+const icons = {
+  templates: 'file', playground: 'image', assets: 'layers', jobs: 'send',
+  pipelines: 'swap', team: 'key', usage: 'chart', agents: 'code',
+} as const;
+const features = Object.entries(w.features.items) as [keyof typeof icons, { title: string; text: string }][];
+---
+<Base lang={lang} title={w.title} description={w.description} path="/cloud/" jsonLd={graph(organization, software)}>
+  <header class="cloud-head">
+    <div class="cloud-head-text">
+      <p class="cloud-name"><span class="cloud-dot" aria-hidden="true"></span>rusticdoc Cloud</p>
+      <h1>{w.heading}</h1>
+      <p class="lede">{w.lede}</p>
+      <p class="actions">
+        <a class="button" href={CLOUD_SIGN_UP}>{w.start}</a>
+        <a class="button secondary" href={localize(lang, '/pricing/')}>{w.pricing}</a>
+      </p>
+      <p class="cloud-note">{w.note}</p>
+    </div>
+    <ol class="cloud-steps" aria-label={w.steps.title}>
+      {Object.values(w.steps.items).map((step) => (
+        <li><strong>{step.title}</strong><span>{step.text}</span></li>
+      ))}
+    </ol>
+  </header>
+
+  <section class="band">
+    <header class="section-head">
+      <h2>{w.features.title}</h2>
+      <p>{w.features.text}</p>
+    </header>
+    <ul class="stack">
+      {features.map(([key, f]) => (
+        <li><div class="stack-item"><span class="tile"><Icon name={icons[key]} /></span><strong>{f.title}</strong><span>{f.text}</span></div></li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="band">
+    <header class="section-head">
+      <h2>{w.modes.title}</h2>
+      <p>{w.modes.text}</p>
+    </header>
+    <div class="modes">
+      <article class="mode mode-test">
+        <h3><code>rd_test_…</code> {w.modes.test.title}</h3>
+        <ul class="vs-list">{Object.values(w.modes.test.points).map((x) => <li>{x}</li>)}</ul>
+      </article>
+      <article class="mode mode-live">
+        <h3><code>rd_live_…</code> {w.modes.live.title}</h3>
+        <ul class="vs-list">{Object.values(w.modes.live.points).map((x) => <li>{x}</li>)}</ul>
+      </article>
+    </div>
+    <div class="terminal modes-terminal" role="region" aria-label={w.modes.title} tabindex="0">
+      <p class="terminal-bar" aria-hidden="true"><i></i><i></i><i></i></p>
+      <pre><code>curl {CLOUD_API}/v1/render \
+  -H "Authorization: Bearer $RUSTICDOC_API_KEY" \
+  -F templateId=invoice \
+  -F "data=&lt;invoice.json" \
+  -F steps=convert -o invoice.pdf</code></pre>
+    </div>
+  </section>
+
+  <section class="band">
+    <header class="section-head">
+      <h2>{w.privacy.title}</h2>
+      <p>{w.privacy.text}</p>
+    </header>
+    <dl class="keeps">
+      {Object.values(w.privacy.items).map((item) => (
+        <div><dt>{item.title}</dt><dd>{item.text}</dd></div>
+      ))}
+    </dl>
+    <p class="more center"><a href="/privacy/">{w.privacy.policy}</a></p>
+  </section>
+
+  <section class="closing">
+    <div class="closing-text">
+      <h2>{w.closing.title}</h2>
+      <p>{w.closing.text}</p>
+      <p class="actions">
+        <a class="button" href={CLOUD_SIGN_UP}>{w.start}</a>
+        <a class="button secondary" href="/docs/start/quickstart/">{w.closing.docs}</a>
+      </p>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .cloud-head {
+    display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: clamp(2rem, 5vw, 4.5rem); align-items: center;
+    padding: clamp(3.5rem, 8vw, 6rem) var(--gutter) clamp(3rem, 6vw, 4.5rem);
+  }
+  .cloud-name { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; color: var(--blue-deep); margin: 0 0 1rem; }
+  .cloud-dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--green-fill); box-shadow: 0 0 0 4px var(--green-wash); }
+  .cloud-head h1 { font-size: clamp(2.4rem, 5.2vw, 4.2rem); font-weight: 650; letter-spacing: -0.035em; line-height: 1.02; margin: 0 0 0.45em; }
+  .cloud-head .lede { margin: 0; text-align: left; }
+  .cloud-note { color: var(--ink-soft); font-size: 0.95rem; margin: 1rem 0 0; }
+  .cloud-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; counter-reset: step; }
+  .cloud-steps li {
+    counter-increment: step; position: relative; display: grid; gap: 0.15rem; padding: 0.85rem 1rem 0.85rem 3.1rem;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card);
+  }
+  .cloud-steps li::before {
+    content: counter(step); position: absolute; left: 0.9rem; top: 0.85rem; width: 1.5rem; height: 1.5rem; display: grid; place-items: center;
+    font: 600 0.85rem var(--font-mono); color: var(--blue-deep); background: var(--blue-wash); border-radius: var(--r-small);
+  }
+  .cloud-steps li:last-child { border-color: var(--green-edge); }
+  .cloud-steps li:last-child::before { background: var(--green-wash); color: var(--green); }
+  .cloud-steps strong { font-size: 1rem; }
+  .cloud-steps span { color: var(--ink-soft); font-size: 0.92rem; line-height: 1.45; }
+  .stack-item { height: 100%; display: grid; align-content: start; gap: 0.2rem; padding: 1.15rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); }
+  .stack-item strong { margin-top: 0.75rem; font-size: 1.02rem; }
+  .stack-item span:last-child { color: var(--ink-soft); font-size: 0.93rem; line-height: 1.45; }
+  .modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; max-width: 56rem; margin: 0 auto; }
+  .mode { padding: 1.4rem 1.5rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); }
+  .mode h3 { margin: 0 0 1rem; display: flex; align-items: center; gap: 0.6rem; font-size: 1.15rem; }
+  .mode h3 code { font-size: 0.8rem; padding: 0.15rem 0.45rem; border-radius: var(--r-small); }
+  .mode-test h3 code { background: var(--amber-wash); color: var(--amber); }
+  .mode-live h3 code { background: var(--green-wash); color: var(--green); }
+  .modes-terminal { max-width: 56rem; margin: 1rem auto 0; }
+  .modes-terminal pre { font-size: 0.84rem; }
+  .keeps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem; margin: 0; }
+  .keeps div { border-top: 2px solid var(--blue); padding-top: 1rem; }
+  .keeps dt { font-weight: 600; font-size: 1.05rem; margin-bottom: 0.4rem; }
+  .keeps dd { margin: 0; color: var(--ink-soft); line-height: 1.5; }
+  @media (max-width: 960px) {
+    .cloud-head { grid-template-columns: minmax(0, 1fr); }
+    .keeps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 640px) {
+    .modes, .keeps { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

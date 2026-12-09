@@ -593,19 +593,7 @@ impl Renderer {
     /// The tags a template holds, in document order, read where its renders
     /// would run.
     pub async fn tags(&self, doc: &Document, timeout: Duration) -> Result<Vec<String>> {
-        let mut session = self.session(timeout).await?;
-        if session.worker.is_none() {
-            let doc = doc.clone();
-            return blocking(timeout, move |_| template::tags(&doc)).await;
-        }
-        let op = Op::Tags {
-            name: doc.name.clone(),
-        };
-        let (_, payload) = session.call(&op, &[&doc.bytes]).await?;
-        serde_json::from_slice(&payload).map_err(|e| Error::Engine {
-            engine: "template",
-            message: format!("unexpected tags reply: {e}"),
-        })
+        self.session(timeout).await?.tags(doc).await
     }
 
     /// Lays out an HTML page with its assets and writes it as a PDF.
@@ -929,6 +917,22 @@ impl Session {
         let (data, ctx) = encode_pair(data, ctx).await?;
         let (meta, payload) = self.call(&op, &[&doc.bytes, &data, &ctx]).await?;
         Ok(Document::new(meta.name, payload))
+    }
+
+    /// The tags a template holds, in document order.
+    pub async fn tags(&mut self, doc: &Document) -> Result<Vec<String>> {
+        if self.worker.is_none() {
+            let doc = doc.clone();
+            return blocking(self.remaining()?, move |_| template::tags(&doc)).await;
+        }
+        let op = Op::Tags {
+            name: doc.name.clone(),
+        };
+        let (_, payload) = self.call(&op, &[&doc.bytes]).await?;
+        serde_json::from_slice(&payload).map_err(|e| Error::Engine {
+            engine: "template",
+            message: format!("unexpected tags reply: {e}"),
+        })
     }
 
     /// Renders a template string, such as a batch's file names.

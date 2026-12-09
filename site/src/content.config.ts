@@ -16,6 +16,14 @@ export const collections = {
       }),
     }),
   }),
+  // The Terms, the Privacy Policy and the Refund Policy of rusticdoc Cloud,
+  // at /terms/, /privacy/ and /refunds/. Each file opens with its title and
+  // the date it was last updated, and has no front matter. Only the English
+  // is binding, so they are not translated. The dashboard links here.
+  legal: defineCollection({
+    loader: glob({ pattern: '*.md', base: './src/content/legal' }),
+    schema: z.object({}),
+  }),
   // Posts for /blog/. The file name is the address: introducing-rusticdoc.md
   // is /blog/introducing-rusticdoc/.
   blog: defineCollection({

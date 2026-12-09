@@ -172,13 +172,17 @@ See the [CLI reference](https://rusticdoc.com/docs/reference/cli/).
 
 ## 🤖 Agents and SDKs
 
-[`skills/`](skills/) holds two agent skills, `rusticdoc-templates` and `rusticdoc-api`:
+[`skills/`](skills/) holds three agent skills: `rusticdoc-templates`, `rusticdoc-api` and `rusticdoc-cloud`:
 
 ```bash
 npx skills add crafted-systems/rusticdoc
 ```
 
 TypeScript, Python and Go SDKs are generated from `openapi.json` but not published yet. See [agent skills](https://rusticdoc.com/docs/ai/skills/) and [SDKs](https://rusticdoc.com/docs/project/sdks/).
+
+## ☁️ Rather not run it?
+
+[rusticdoc Cloud](https://rusticdoc.com/cloud/) runs this engine for you, with the same `/v1` API, plus accounts, test and live keys, usage, an [MCP server](https://rusticdoc.com/docs/mcp/) and `rusticdoc cloud` in the CLI. It starts free. The engine stays Apache-2.0, and [moving between the two](https://rusticdoc.com/docs/cloud/move/) is a change of URL and key.
 
 ## 🛠️ Develop
 

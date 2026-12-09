@@ -192,7 +192,7 @@ asset: there is no asset "brand/logo.png"; mount it or upload it
 
 Only `asset` reads the library. A name in the data without it, like `{{ logo | image }}` with `{"logo": "logo.png"}`, is refused as before, because it isn't base64.
 
-An Office template sent with no `data`, or an empty one, isn't filled at all, so send some even when the template only uses assets.
+A template that only uses assets needs no `data`.
 
 ## List, download and delete
 

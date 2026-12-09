@@ -3,12 +3,11 @@
 // English and pages/[lang]/index.astro in the others. The code in the examples
 // stays as it is; only its comments are translated.
 import Base from '../layouts/Base.astro';
-import Sheet from '../components/Sheet.astro';
 import Icon from '../components/Icon.astro';
 import Logo from '../components/Logo.astro';
-import { IMAGE, REPO } from '../site';
+import { CLOUD_API, CLOUD_MCP, CLOUD_SIGN_UP, IMAGE, REPO } from '../site';
 import { faqPage, graph, organization, software, website } from '../seo';
-import { fill, words, type Lang } from '../i18n';
+import { fill, localize, words, type Lang } from '../i18n';
 
 interface Props {
   lang: Lang;
@@ -63,13 +62,15 @@ Issued {{ issued | date("%d %B %Y") }}
     icon: 'file',
     ...b.convert,
     code: `# ${b.convert.comments.fill}
-curl http://localhost:9027/v1/render \\
+curl ${CLOUD_API}/v1/render \\
+  -H "Authorization: Bearer $RUSTICDOC_API_KEY" \\
   -F template=@invoice-template.docx \\
   -F "data=<invoice.json" \\
   -F steps=convert -o invoice.pdf
 
 # ${b.convert.comments.existing}
-curl http://localhost:9027/v1/convert \\
+curl ${CLOUD_API}/v1/convert \\
+  -H "Authorization: Bearer $RUSTICDOC_API_KEY" \\
   -F files=@report.docx -F files=@deck.pptx \\
   -F merge=true -o bundle.pdf`,
     href: '/docs/guides/convert/',
@@ -80,7 +81,8 @@ curl http://localhost:9027/v1/convert \\
     ...b.finish,
     points: steps,
     pills: true,
-    code: `curl http://localhost:9027/v1/render \\
+    code: `curl ${CLOUD_API}/v1/render \\
+  -H "Authorization: Bearer $RUSTICDOC_API_KEY" \\
   -F template=@invoice-template.docx \\
   -F "data=<invoice.json" \\
   -F steps=convert,stamp,metadata,encrypt \\
@@ -93,7 +95,8 @@ curl http://localhost:9027/v1/convert \\
     id: 'batch',
     icon: 'copy',
     ...b.batch,
-    code: `curl http://localhost:9027/v1/render/batch \\
+    code: `curl ${CLOUD_API}/v1/render/batch \\
+  -H "Authorization: Bearer $RUSTICDOC_API_KEY" \\
   -F template=@letter.docx \\
   -F "data=<customers.json" -F splitBy=customers \\
   -F 'batchName={{ item.name }}' \\
@@ -104,9 +107,9 @@ curl http://localhost:9027/v1/convert \\
     id: 'deliver',
     icon: 'send',
     ...b.deliver,
-    code: `curl http://localhost:9027/v1/render \\
+    code: `curl ${CLOUD_API}/v1/render \\
+  -H "Authorization: Bearer $RUSTICDOC_API_KEY" \\
   -H "X-Rusticdoc-Webhook-Url: https://receiver.example.com/documents" \\
-  -H "X-Rusticdoc-Webhook-Error-Url: https://receiver.example.com/failures" \\
   -F template=@invoice-template.docx \\
   -F "data=<invoice.json" -F steps=convert`,
     href: '/docs/guides/webhooks/',
@@ -131,55 +134,104 @@ const uses = [
   { ...w.uses.forms, code: '-F template=@application.pdf -F steps=flatten', href: '/docs/use-cases/pdf-forms/' },
 ];
 const before = w.compare.before;
+const d = w.deploy;
+// The hero's request, as you would send it: only the address and the key
+// differ between the cloud and a container of your own, which is the point it
+// makes.
+const cloudCall = `curl ${CLOUD_API}/v1/render \\
+  -H "Authorization: Bearer $RUSTICDOC_API_KEY" \\`;
+const selfCall = `curl http://localhost:9027/v1/render \\`;
+const sharedCall = `  -F template=@invoice-template.docx \\
+  -F "data=<invoice.json" \\
+  -F steps=convert -o invoice.pdf`;
+const samples = { template: '/samples/invoice-template.docx', data: '/samples/invoice.json', pdf: '/samples/invoice.pdf' };
+const invoiceRows = [
+  ['Single-origin beans, 1 kg', '12', 'KES 28,800.00'],
+  ['Paper filters, box of 100', '6', 'KES 5,700.00'],
+  ['Delivery to Mombasa', '1', 'KES 1,800.00'],
+];
+const tw = w.twoWays;
+const ag = w.agents;
 const after = w.compare.after;
 ---
 <Base lang={lang} title={w.title} description={w.description} path="/" jsonLd={graph(website, organization, software, faqPage(faq))}>
-  <section class="hero">
-    <h1 set:html={w.heading} />
-    <p class="lede">{w.lede}</p>
-    <p class="actions">
-      <a class="button" href="/docs/start/quickstart/">{w.readQuickstart}</a>
-      <a class="button secondary" href={REPO}>{w.viewGithub}</a>
-    </p>
-  </section>
-
-  <section class="stage" id="how-it-works" aria-label={w.stageLabel}>
-    <div class="stage-in">
-      <article class="file">
-        <h2 class="file-name"><Icon name="file" />invoice-template.docx</h2>
-        <pre class="file-body" set:html={hl(`{{ seller.name }}      Invoice {{ number }}
-Billed to {{ customer.name }}
-
-{% for item in items %}{{ item.name }}
-  {{ item.qty }} × {{ item.price }}{% endfor %}
-
-Total due {{ total | currency(currency) }}
-{{ payment_url | barcode("qr", size=90) }}`)} />
-      </article>
-      <article class="file">
-        <h2 class="file-name"><Icon name="braces" />invoice.json</h2>
-        <pre class="file-body" set:html={hl(`{
-  "number": "INV-2041",
-  "customer": { "name": "Amani Otieno" },
-  "items": [ 3 items ],
-  "total": 36300
-}`)} />
-      </article>
-    </div>
-    <div class="stage-run">
-      <div class="run">
-        <p class="run-head"><span class="verb">POST</span> /v1/render</p>
-        <ol class="run-steps">
-          <li><strong>{w.run.fill}</strong><span>{w.run.fillText}</span></li>
-          <li><strong>{w.run.convert}</strong><span>{w.run.convertText}</span></li>
-          <li><strong>{w.run.finish}</strong><span>{w.run.finishText}</span></li>
-        </ol>
+  <section class="hero deploy" data-deploy>
+    <div class="hero-top">
+      <div class="hero-head"><h1 set:html={w.heading} /></div>
+      <div class="hero-side">
+        <p class="lede">{w.lede}</p>
+        <p class="actions only-cloud">
+          <a class="button" href={CLOUD_SIGN_UP}>{d.cloudPrimary}</a>
+          <a class="button secondary" href="/docs/start/quickstart/">{d.cloudSecondary}</a>
+        </p>
+        <p class="actions only-self">
+          <a class="button" href="/docs/start/quickstart/">{d.selfPrimary}</a>
+          <a class="button secondary" href={REPO}>{d.selfSecondary}</a>
+        </p>
       </div>
     </div>
-    <div class="stage-out">
-      <h2 class="file-name"><Icon name="file" />invoice.pdf</h2>
-      <Sheet lang={lang} />
-    </div>
+
+    <figure class="pipe" id="how-it-works" aria-label={w.stageLabel}>
+      <div class="pipe-row">
+        <article class="pipe-card pipe-in" aria-label="invoice-template.docx">
+          <p class="pipe-name"><Icon name="file" />invoice-template.docx</p>
+          <div class="pipe-page">
+            <p class="inv-head"><span class="t strong">{'{{ seller.name }}'}</span><span class="strong">Invoice <span class="t">{'{{ number }}'}</span></span></p>
+            <p class="inv-to"><span class="soft">Billed to</span><span class="t">{'{{ customer.name }}'}</span></p>
+            <div class="inv-loop">
+              <span class="t">{'{% for item in items %}'}</span>
+              <p class="inv-tags"><span class="t">{'{{ item.name }}'}</span><span class="t">{'{{ item.qty }}'}</span><span class="t">{'{{ item.price }}'}</span></p>
+              <span class="t">{'{% endfor %}'}</span>
+            </div>
+            <p class="inv-total"><span>Total due</span><span class="t">{'{{ total | currency(currency) }}'}</span></p>
+            <span class="t">{'{{ payment_url | barcode("qr") }}'}</span>
+          </div>
+        </article>
+
+        <span class="pipe-lead" aria-hidden="true"></span>
+
+        <div class="pipe-mid">
+          <div class="req" role="region" aria-label={d.terminalLabel}>
+            <fieldset class="deploy-switch">
+              <legend class="sr">{d.label}</legend>
+              <input type="radio" name="deploy" id="deploy-cloud" value="cloud" checked />
+              <label for="deploy-cloud">{d.cloud}</label>
+              <input type="radio" name="deploy" id="deploy-self" value="self" />
+              <label for="deploy-self">{d.self}</label>
+            </fieldset>
+            <pre class="req-call" tabindex="0"><code><span class="only-cloud" set:html={hl(cloudCall)} /><span class="only-self" set:html={hl(selfCall)} /><span set:html={hl(sharedCall)} /></code></pre>
+          </div>
+          <article class="pipe-card pipe-data" aria-label="invoice.json">
+            <p class="pipe-name"><Icon name="braces" />invoice.json</p>
+            <pre set:html={hl(`{ "number": "INV-2041",
+  "customer": { "name": "Amani Otieno" },
+  "items": [ 3 items ],
+  "total": 36300 }`)} />
+          </article>
+          <p class="deploy-note">{d.note}</p>
+        </div>
+
+        <span class="pipe-lead pipe-lead-out" aria-hidden="true"></span>
+
+        <article class="pipe-card pipe-out" aria-label="invoice.pdf">
+          <p class="pipe-name"><Icon name="file" />invoice.pdf</p>
+          <div class="pipe-page">
+            <div class="inv-head">
+              <p><strong>Mawingu Coffee Co.</strong><span class="soft">12 Example Road, Nairobi</span></p>
+              <p class="end"><strong>Invoice INV-2041</strong><span class="soft">Issued 06 November 2026</span></p>
+            </div>
+            <p class="inv-to"><span class="soft">Billed to</span><strong>Amani Otieno</strong><span class="soft">48 Sample Avenue, Mombasa</span></p>
+            <div class="inv-rows">
+              {invoiceRows.map(([item, qty, amount]) => <><span>{item}</span><span class="num">{qty}</span><span class="num">{amount}</span></>)}
+            </div>
+            <p class="inv-total"><span>Total due</span><span>KES 36,300.00</span></p>
+            <p class="inv-pay"><svg aria-hidden="true" viewBox="0 0 7 7" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h3v3H0zM4 0h3v3H4zM0 4h3v3H0zM4 4h1v1H4zM6 4h1v1H6zM5 5h1v1H5zM4 6h1v1H4zM6 6h1v1H6z"/><path fill="#fff" d="M1 1h1v1H1zM5 1h1v1H5zM1 5h1v1H1z"/></svg><span class="soft">Pay by 06 December 2026.<br />Scan the code or use reference INV-2041.</span></p>
+          </div>
+          <p class="pipe-done" aria-hidden="true">{w.pipe.done}</p>
+        </article>
+      </div>
+      <figcaption set:html={fill(w.pipe.caption, samples)} />
+    </figure>
   </section>
 
   <section class="formats" id="formats" aria-label={w.formats.label}>
@@ -189,7 +241,7 @@ Total due {{ total | currency(currency) }}
     </div>
     <div class="format-row">
       <h2>{w.formats.out}</h2>
-      <ul>{['PDF', 'PDF/A', 'PDF/UA', 'Factur-X', w.formats.office, w.formats.zip].map((f) => <li>{f}</li>)}</ul>
+      <ul>{['PDF', 'PDF/A', 'PDF/UA', 'Factur-X / ZUGFeRD', 'Order-X', 'UBL / Peppol', w.formats.office, 'HTML', w.formats.email, w.formats.text, w.formats.zip].map((f) => <li>{f}</li>)}</ul>
     </div>
   </section>
 
@@ -239,6 +291,38 @@ Total due {{ total | currency(currency) }}
     </div>
   </section>
 
+  <section id="cloud-or-self-hosted" class="band two-ways">
+    <header class="section-head">
+      <h2>{tw.title}</h2>
+      <p>{tw.text}</p>
+    </header>
+    <div class="spine">
+      <article class="spine-side spine-cloud">
+        <p class="spine-who">{tw.cloud.who}</p>
+        <h3>{tw.cloud.title}</h3>
+        <ul class="ticks">{Object.values(tw.cloud.points).map((p) => <li>{p}</li>)}</ul>
+        <p class="spine-actions">
+          <a class="button" href={CLOUD_SIGN_UP}>{tw.cloud.action}</a>
+          <a href={localize(lang, '/cloud/')}>{tw.cloud.more}</a>
+        </p>
+      </article>
+      <div class="spine-core">
+        <h3><Logo size={20} /> {tw.same.title}</h3>
+        <ul>{Object.values(tw.same.points).map((p) => <li>{p}</li>)}</ul>
+      </div>
+      <article class="spine-side spine-self">
+        <p class="spine-who">{tw.self.who}</p>
+        <h3>{tw.self.title}</h3>
+        <ul class="ticks">{Object.values(tw.self.points).map((p) => <li>{p}</li>)}</ul>
+        <p class="spine-actions">
+          <a class="button secondary" href="/docs/operate/docker/">{tw.self.action}</a>
+          <a href={localize(lang, '/open-source/')}>{tw.self.more}</a>
+        </p>
+      </article>
+    </div>
+    <p class="more center"><a href="/docs/start/cloud-or-self-hosted/">{tw.compare}</a></p>
+  </section>
+
   <section id="building-blocks" class="band blocks" data-tabs>
     <header class="section-head">
       <h2>{b.title}</h2>
@@ -273,12 +357,46 @@ Total due {{ total | currency(currency) }}
     ))}
   </section>
 
+  <section id="agents" class="band">
+    <div class="two">
+      <header class="section-head left">
+        <h2>{ag.title}</h2>
+        <p>{ag.text}</p>
+        <div class="terminal agents-terminal" role="region" aria-label={ag.terminalLabel} tabindex="0">
+          <p class="terminal-bar" aria-hidden="true"><i></i><i></i><i></i></p>
+          <pre><code set:html={hl(`# ${ag.comment}
+claude mcp add --transport http rusticdoc \\
+  ${CLOUD_MCP}`)} /></pre>
+        </div>
+      </header>
+      <ul class="agent-list">
+        {[
+          { ...ag.mcp, href: '/docs/mcp/' },
+          { ...ag.skills, href: '/docs/ai/skills/' },
+          { ...ag.cli, href: '/docs/cloud/cli/' },
+        ].map((a) => (
+          <li>
+            <h3>{a.title} <span class="badge">{a.badge}</span></h3>
+            <p>{a.text}</p>
+            <a class="way-link" href={a.href}>{a.link} <Icon name="arrow" /></a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
   <section id="run-it" class="band">
     <header class="section-head">
       <h2>{w.runIt.title}</h2>
       <p>{w.runIt.text}</p>
     </header>
-    <div class="ways">
+    <div class="ways four">
+      <article class="way">
+        <h3>{w.runIt.cloud.title}</h3>
+        <p>{w.runIt.cloud.text}</p>
+        <code>curl {CLOUD_API}/v1/render -H "Authorization: Bearer $RUSTICDOC_API_KEY" …</code>
+        <a class="way-link" href={localize(lang, '/cloud/')}>{w.runIt.cloud.link} <Icon name="arrow" /></a>
+      </article>
       <article class="way">
         <h3>{w.runIt.container.title}</h3>
         <p>{w.runIt.container.text}</p>
@@ -340,17 +458,17 @@ Total due {{ total | currency(currency) }}
       <p>{w.closing.text}</p>
       <p class="actions">
         <a class="button" href="/docs/start/quickstart/">{w.readQuickstart}</a>
-        <a class="button secondary" href="/docs/project/known-limits/">{w.closing.limits}</a>
+        <a class="button secondary" href={CLOUD_SIGN_UP}>{d.cloudPrimary}</a>
       </p>
     </div>
     <div class="terminal" role="region" aria-label={w.closing.terminalLabel} tabindex="0">
       <p class="terminal-bar" aria-hidden="true"><i></i><i></i><i></i></p>
-      <pre><code set:html={hl(`# ${w.closing.comments.start}
-docker run -d -p 127.0.0.1:9027:9027 \\
-  ${IMAGE}
+      <pre><code set:html={hl(`# ${w.closing.comments.key}
+read -rs RUSTICDOC_API_KEY && export RUSTICDOC_API_KEY
 
 # ${w.closing.comments.fill}
-curl http://localhost:9027/v1/render \\
+curl ${CLOUD_API}/v1/render \\
+  -H "Authorization: Bearer $RUSTICDOC_API_KEY" \\
   -F template=@invoice-template.docx \\
   -F "data=<invoice.json" \\
   -F steps=convert -o invoice.pdf`)} /></pre>
@@ -359,6 +477,32 @@ curl http://localhost:9027/v1/render \\
 </Base>
 
 <script>
+  // The hero's switch works with CSS alone. This keeps the choice for the next
+  // visit, and tells the docs, whose Cloud and Self-hosted tabs share the
+  // name Starlight keeps their choice under.
+  const KEY = 'rusticdoc.deploy';
+  const TABS = 'starlight-synced-tabs__deploy';
+  const LABELS: Record<string, string> = { cloud: 'Cloud', self: 'Self-hosted' };
+  try {
+    const kept = localStorage.getItem(KEY);
+    const radio = kept && document.querySelector<HTMLInputElement>(`[data-deploy] input[value="${kept}"]`);
+    if (radio) radio.checked = true;
+  } catch {}
+  for (const radio of document.querySelectorAll<HTMLInputElement>('[data-deploy] input[name="deploy"]')) {
+    radio.addEventListener('change', () => {
+      try {
+        localStorage.setItem(KEY, radio.value);
+        localStorage.setItem(TABS, LABELS[radio.value]);
+      } catch {}
+    });
+  }
+
+  // The hero fills the screen under the bar. The bar is 4rem tall unless its
+  // links wrap, as longer translations do in narrower windows, so the hero
+  // takes its height from the bar as it is.
+  const bar = document.querySelector<HTMLElement>('.masthead');
+  if (bar) new ResizeObserver(() => document.documentElement.style.setProperty('--masthead-height', `${bar.offsetHeight}px`)).observe(bar);
+
   // Questions open and close by sliding: the answer's height and opacity
   // ease between closed and open. Without this script, or with reduced
   // motion asked for, they open and close at once as plain disclosures.

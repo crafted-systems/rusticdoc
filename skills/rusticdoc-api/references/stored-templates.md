@@ -4,6 +4,10 @@
 
 Upload a template once, then render it by id or alias, roll versions forward and back, list the data it reads and preview it as a PNG.
 
+> **rusticdoc Cloud**
+>
+> In rusticdoc Cloud, templates and aliases are kept per organisation and per environment, test or live, with no store to set up. Storing one needs a key with `templates:write`.
+
 Stored templates let you upload a file once and then send only its id or a name. You can give a template an alias and roll its versions forward and back, render it with a form or with JSON, list the data it reads and draw a page of it.
 
 ## Turn it on
@@ -296,7 +300,7 @@ grep -qi "^x-page-count: 1" headers.txt
 curl -X DELETE "http://localhost:9027/v1/templates/$ID"
 ```
 
-The response is `image/png`, with the rendered document's page count in `X-Page-Count`. Office templates are converted with LibreOffice and HTML with its HTML engine, and a PDF form is filled when `data` isn't empty. The page is then drawn by poppler's `pdftoppm`.
+The response is `image/png`, with the rendered document's page count in `X-Page-Count`. Office templates are converted with LibreOffice and HTML with its HTML engine, and a PDF form is filled when `data` isn't empty. An Office template previewed with empty `data` is drawn as written, tags and all, to show its layout. The page is then drawn by poppler's `pdftoppm`.
 
 | Status | When |
 |---|---|

@@ -13,16 +13,18 @@ npm run build
 | Path | Holds |
 |---|---|
 | `src/pages/` | Marketing pages; `[lang]/` builds the translated ones |
-| `src/views/` | The home, About and 404 pages, drawn in any language |
+| `src/views/` | The home, About, Cloud, Pricing, Open source and 404 pages, drawn in any language, and `Legal.astro` for the policies |
 | `src/locales/` | The words of the marketing pages, one file per language |
-| `src/content/docs/docs/` | Documentation, served under `/docs/` |
+| `src/content/docs/docs/` | Documentation, served under `/docs/`. `cloud/` and `mcp.md` cover rusticdoc Cloud |
+| `src/content/legal/` | rusticdoc Cloud's Terms, Privacy Policy and Refund Policy, served at `/terms/`, `/privacy/` and `/refunds/` in English only. The dashboard links here |
 | `src/content/docs/docs/reference/` | `api/` and `cli.md` are generated, so do not edit them |
-| `src/site.ts` | The version and image name the marketing pages use |
+| `src/site.ts` | The version and image name the marketing pages use, and the cloud's addresses. `PUBLIC_CLOUD_APP_URL` points sign-in and sign-up at another dashboard, such as staging |
+| `src/plans.ts` | The cloud's plans, as the cloud defines them. Change both together |
 | `samples/` | The invoice shown across the site, and how to rebuild it |
 
 ## Languages
 
-The home page, About, the 404 page and the menus and footer around them are in English, Kiswahili, French, German and Spanish. English is at the root (`/`, `/about/`), and each other language has the same pages under its code (`/fr/`, `/fr/about/`). The docs and the blog are in English only.
+The home page, About, Cloud, Pricing, Open source, the 404 page and the menus and footer around them are in English, French, German and Spanish. English is at the root (`/`, `/about/`), and each other language has the same pages under its code (`/fr/`, `/fr/about/`). The docs and the blog are in English only.
 
 - Every word on those pages comes from `src/locales/<code>.json`. English is the source; the others have the same keys. `npm run check:words` fails on a missing key, or a `{placeholder}` or tag that differs from the English.
 - New text goes in all five files. Write it in English first, then translate it in the same change. Keep code, names and formats as they are.

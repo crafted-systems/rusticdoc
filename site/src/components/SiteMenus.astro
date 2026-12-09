@@ -21,7 +21,7 @@ const home = (anchor: string) => localize(lang, `/${anchor}`);
 const menus = [
   {
     label: p.label,
-    current: path === '/',
+    current: ['/', '/cloud/', '/open-source/'].includes(path),
     columns: [
       {
         title: p.doesTitle,
@@ -29,14 +29,16 @@ const menus = [
           { href: home('#how-it-works'), ...p.howItWorks },
           { href: home('#formats'), ...p.formats },
           { href: home('#made-for'), ...p.madeFor },
+          { href: home('#building-blocks'), ...p.blocks },
         ],
       },
       {
         title: p.useTitle,
         items: [
-          { href: home('#building-blocks'), ...p.blocks },
-          { href: home('#run-it'), ...p.runIt },
-          { href: home('#questions'), ...p.questions },
+          { href: localize(lang, '/cloud/'), ...p.cloud },
+          { href: localize(lang, '/open-source/'), ...p.openSource },
+          { href: home('#agents'), ...p.agents },
+          { href: '/docs/start/cloud-or-self-hosted/', ...p.compare },
         ],
       },
     ],
@@ -51,12 +53,14 @@ const menus = [
           { href: '/docs/start/quickstart/', ...d.quickstart },
           { href: '/docs/templates/syntax/', ...d.templates },
           { href: '/docs/reference/api/', ...d.api },
+          { href: '/docs/cloud/', ...d.cloud },
           { href: '/docs/operate/docker/', ...d.run },
         ],
       },
       {
         title: d.projectTitle,
         items: [
+          { href: '/docs/mcp/', ...d.mcp },
           { href: '/docs/project/security-overview/', ...d.security },
           { href: '/docs/project/changelog/', ...d.changelog },
           { href: '/docs/project/known-limits/', ...d.limits },
@@ -92,6 +96,7 @@ const menus = [
       </div>
     </details>
   ))}
+  <a class="site-menu-link" href={localize(lang, '/pricing/')} data-pricing aria-current={path === '/pricing/' ? 'page' : undefined}>{m.pricing}</a>
   <a class="site-menu-link" href="/blog/" aria-current={path.startsWith('/blog/') ? 'page' : undefined}>{m.blog}</a>
   <a class="site-menu-link" href={localize(lang, '/about/')} data-about aria-current={path === '/about/' ? 'page' : undefined}>{m.about}</a>
 </div>

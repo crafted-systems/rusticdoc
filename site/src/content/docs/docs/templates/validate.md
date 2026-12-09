@@ -169,9 +169,7 @@ jq -e '.engine == "none" and .ok == false' result.json
 
 To check a PDF form, list its fields with [`/v1/pdf/forms/fields`](/docs/templates/pdf-templates/#list-the-fields).
 
-## Validation and rendering differ on empty data
-
-Validation always reads the tags. A render with `data` absent or `{}` returns an Office template unchanged, so a template with errors can still come back with a `200`, and you need validation to find them.
+## What validation can miss
 
 Validation only renders the template against the data you send, though. A branch your sample doesn't take, or a loop over an empty list, isn't evaluated, so values used only there aren't reported. Give it a sample that reaches everything.
 

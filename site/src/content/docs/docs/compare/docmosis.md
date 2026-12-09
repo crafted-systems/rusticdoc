@@ -9,15 +9,15 @@ sidebar:
 Docmosis and rusticdoc both generate documents from templates made in Word or LibreOffice, filled with data your application sends over a REST API, and both convert with LibreOffice. They differ in licensing, hosting, template syntax and the formats they fill.
 
 - **Docmosis** is commercial document generation software. Templates are Microsoft Word or LibreOffice Writer documents with fields like `<<name>>`. It comes as Docmosis Cloud, a hosted service, Tornado, a self-hosted engine, and Docmosis-Java, a Java library.
-- **rusticdoc** is a self-hosted document service. It fills Office, text, HTML and PDF form templates from JSON with a Jinja-style syntax, converts the result with LibreOffice or Fagus, and finishes it with PDF operations.
+- **rusticdoc** is a document service you run yourself, or use hosted as rusticdoc Cloud. It fills Office, text, HTML and PDF form templates from JSON with a Jinja-style syntax, converts the result with LibreOffice or Fagus, and finishes it with PDF operations.
 
 ## At a glance
 
 | | rusticdoc | Docmosis |
 |---|---|---|
 | What it is | A document service that fills templates from JSON, converts them and runs PDF operations | Commercial document generation from Word and Writer templates, through a REST API or a Java library |
-| Licence | Apache 2.0 | Commercial. Cloud has usage-based monthly plans. Tornado and Docmosis-Java are sold as perpetual licences with 12 months of support and updates |
-| How you run it | A container image or a CLI, on your own infrastructure | Docmosis Cloud, hosted on AWS. Tornado, on Linux, Windows or Docker, which needs Java 11 or later, LibreOffice 7 or later and a licence key. Docmosis-Java, inside a Java application |
+| Licence | Apache 2.0. rusticdoc Cloud has [plans](/pricing/), from free | Commercial. Cloud has usage-based monthly plans. Tornado and Docmosis-Java are sold as perpetual licences with 12 months of support and updates |
+| How you run it | A container image or a CLI, on your own infrastructure, or rusticdoc Cloud | Docmosis Cloud, hosted on AWS. Tornado, on Linux, Windows or Docker, which needs Java 11 or later, LibreOffice 7 or later and a licence key. Docmosis-Java, inside a Java application |
 | Templates it fills | DOCX, ODT, XLSX, ODS, PPTX, ODP, PDF forms, and text formats such as `.html`, `.txt`, `.csv`, `.xml` and `.json` | Microsoft Word and LibreOffice Writer documents |
 | Data | JSON | JSON or XML |
 | Template syntax | Jinja-style, evaluated by minijinja: `{{ customer.name }}`, `{% for %}`, `{% if %}` | Fields in double angle brackets: `<<name>>`, `<<rs_items>>...<<es_items>>`, `<<cs_paid>>...<<es_paid>>`, expressions in `<<{...}>>` |
@@ -25,7 +25,7 @@ Docmosis and rusticdoc both generate documents from templates made in Word or Li
 | Conversion engine | LibreOffice for Office files, Fagus for HTML | LibreOffice |
 | Output formats | The template's own format, or with a `convert` step PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, HTML or TXT | PDF, DOCX, ODT and TXT, among others |
 | PDF features | Merge, split, overlay, rotate, watermark, stamp, flatten, optimize, encrypt, metadata, bookmarks, embedded files, Factur-X, PDF/A, PDF/UA, form filling, image and certificate signatures | Set when rendering: PDF/A, PDF/UA, tagged PDF, watermark, permissions password, and ZUGFeRD and Factur-X e-invoices. PDF forms from Writer templates |
-| Hosting | Self-hosted only | Hosted or self-hosted |
+| Hosting | Hosted or self-hosted | Hosted or self-hosted |
 
 ## Where they differ
 
@@ -33,7 +33,7 @@ Docmosis and rusticdoc both generate documents from templates made in Word or Li
 
 Docmosis is licensed software. Cloud is billed by usage, and Tornado needs a licence key to start, with a 30-day trial. Docmosis offers a hosted service, so you can generate documents without running anything.
 
-rusticdoc is open source under Apache 2.0, with nothing to license. There's no hosted service, so you run the container yourself. See [install](/docs/start/install/).
+rusticdoc is open source under Apache 2.0, with nothing to license, and every feature is in the container you run yourself. See [install](/docs/start/install/). [rusticdoc Cloud](/docs/cloud/) runs the same engine for you, on plans from free.
 
 ### Formats
 
@@ -104,7 +104,7 @@ curl -F template=@invoice.docx -F "data=<invoice.json" \
 
 Docmosis is the better fit when:
 
-- You want a hosted service, or vendor support under a commercial licence.
+- You want vendor support under a commercial licence.
 - Your data is XML, or your application embeds a Java library.
 - Your templates rely on merging other templates with `<<ref:>>`.
 - You need images fetched from URLs, or stock images kept with the templates.

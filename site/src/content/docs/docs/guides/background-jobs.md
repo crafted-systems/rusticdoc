@@ -4,6 +4,10 @@ description: Run a request as a background job, poll it until it finishes, and d
 sidebar: { order: 6 }
 ---
 
+:::note[rusticdoc Cloud]
+In rusticdoc Cloud, background jobs are on the Starter plan and above, and a job's file waits an hour at most to be collected, once. See [jobs, webhooks and buckets](/docs/cloud/delivery/).
+:::
+
 Run a request as a background job and you get a `202` straight away, with the result kept for you to fetch when it's ready. Use one when a request takes longer than your client wants to wait and you can't host a [webhook](/docs/guides/webhooks/) receiver.
 
 ## Turn it on

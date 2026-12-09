@@ -196,6 +196,19 @@ impl Translator {
             .unwrap_or_else(|| key.to_string())
     }
 
+    /// `t(count=n)`: the plural form `key.<category>` in the language, then
+    /// `key.other`, then the template's entries with no language in the same
+    /// order, then what `t` gives for `key` alone.
+    pub(crate) fn translate_plural(&self, key: &str, category: &str) -> String {
+        let forms = [format!("{key}.{category}"), format!("{key}.other")];
+        forms
+            .iter()
+            .find_map(|f| self.in_language(f))
+            .or_else(|| forms.iter().find_map(|f| self.template.get(f)))
+            .cloned()
+            .unwrap_or_else(|| self.translate(key))
+    }
+
     /// True when the key has a text for the language or one it falls back to.
     pub(crate) fn has(&self, key: &str) -> bool {
         self.in_language(key).is_some()
@@ -232,16 +245,135 @@ static LITERAL_T: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')\s*\|\s*t\b"#).unwrap()
 });
 
+/// A literal key a tag passes to `t`, and whether it passes a `count` too.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyUse {
+    pub key: String,
+    /// `"items" | t(count=n)`: the translations are plural forms.
+    pub counted: bool,
+}
+
 /// The literal keys a tag passes to `t`, wherever they sit in it: `{{ "total"
-/// | t }}`, `{{ ("a" | t) ~ ":" }}`, `{% set x = "b" | t %}`. A key from a
-/// variable cannot be known before the data arrives and is not found.
-pub fn literal_keys(tag: &str) -> Vec<String> {
+/// | t }}`, `{{ ("a" | t) ~ ":" }}`, `{% set x = "b" | t(count=n) %}`. A key
+/// from a variable cannot be known before the data arrives and is not found.
+pub fn key_uses(tag: &str) -> Vec<KeyUse> {
     LITERAL_T
         .captures_iter(tag)
-        .filter_map(|c| c.get(1).or_else(|| c.get(2)))
-        .map(|m| unescape(m.as_str()))
-        .filter(|k| !k.is_empty())
+        .filter_map(|c| {
+            let key = unescape(c.get(1).or_else(|| c.get(2))?.as_str());
+            if key.is_empty() {
+                return None;
+            }
+            let after = &tag[c.get(0)?.end()..];
+            let counted = arguments(after).is_some_and(|args| {
+                args.iter().any(|arg| {
+                    arg.strip_prefix("count")
+                        .map(str::trim_start)
+                        .is_some_and(|rest| rest.starts_with('=') && !rest.starts_with("=="))
+                })
+            });
+            Some(KeyUse { key, counted })
+        })
         .collect()
+}
+
+/// The top-level arguments of a call that opens at the start of `text`
+/// (after spaces), each trimmed: `(a, f(b, c), d="x,y")` gives `a`,
+/// `f(b, c)` and `d="x,y"`. None when no call opens there or it never closes.
+fn arguments(text: &str) -> Option<Vec<&str>> {
+    let text = text.trim_start();
+    if !text.starts_with('(') {
+        return None;
+    }
+    let mut args = Vec::new();
+    let mut depth = 0usize;
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    let mut start = 1;
+    for (at, c) in text.char_indices() {
+        if let Some(q) = quote {
+            if escaped {
+                escaped = false;
+            } else if c == '\\' {
+                escaped = true;
+            } else if c == q {
+                quote = None;
+            }
+            continue;
+        }
+        match c {
+            '"' | '\'' => quote = Some(c),
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    args.push(text[start..at].trim());
+                    return Some(args.into_iter().filter(|a| !a.is_empty()).collect());
+                }
+            }
+            ',' if depth == 1 => {
+                args.push(text[start..at].trim());
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The literal keys a tag passes to `t`, with or without a `count`.
+pub fn literal_keys(tag: &str) -> Vec<String> {
+    key_uses(tag).into_iter().map(|u| u.key).collect()
+}
+
+/// The literal keys a tag passes to `t` with a `count`, whose translations
+/// are plural forms such as `items.one` and `items.other`.
+pub fn plural_keys(tag: &str) -> Vec<String> {
+    key_uses(tag)
+        .into_iter()
+        .filter(|u| u.counted)
+        .map(|u| u.key)
+        .collect()
+}
+
+/// The plural forms `key.one`, `key.few` and so on that the render's
+/// language needs and has no translation for, for each counted key. None
+/// when the render has no language.
+pub fn missing_plural_forms<'a>(
+    settings: &Settings,
+    options: &RenderOptions,
+    keys: impl IntoIterator<Item = &'a str>,
+) -> Vec<String> {
+    let t = Translator::new(settings, options);
+    let Some(lang) = t.lang() else {
+        return Vec::new();
+    };
+    let forms = crate::plural::categories(Some(lang));
+    keys.into_iter()
+        .flat_map(|key| forms.iter().map(move |form| format!("{key}.{form}")))
+        .filter(|form| t.in_language(form).is_none())
+        .collect()
+}
+
+/// The translations a tag's literal `t` keys lack in the render's language:
+/// a key used alone, or a plural form of a key used with a `count`.
+pub fn missing_for_tag(settings: &Settings, options: &RenderOptions, tag: &str) -> Vec<String> {
+    let uses = key_uses(tag);
+    let mut missing = missing_translations(
+        settings,
+        options,
+        uses.iter().filter(|u| !u.counted).map(|u| u.key.as_str()),
+    );
+    for form in missing_plural_forms(
+        settings,
+        options,
+        uses.iter().filter(|u| u.counted).map(|u| u.key.as_str()),
+    ) {
+        if !missing.contains(&form) {
+            missing.push(form);
+        }
+    }
+    missing
 }
 
 fn unescape(s: &str) -> String {
@@ -391,6 +523,27 @@ mod tests {
     }
 
     #[test]
+    fn missing_plural_forms_are_named() {
+        let s = settings(
+            Some("pl"),
+            &[
+                ("items.one.pl", "1"),
+                ("items.other.pl", "n"),
+                ("total.pl", "Suma"),
+            ],
+        );
+        let options = RenderOptions::default();
+        let tag = r#"{{ "items" | t(count=n) }} {{ "total" | t }} {{ "items" | t }}"#;
+        // Polish needs `few` and `many` too, and `items` alone has no text.
+        assert_eq!(
+            missing_for_tag(&s, &options, tag),
+            ["items", "items.few", "items.many"]
+        );
+        // No language, nothing to check.
+        assert!(missing_for_tag(&settings(None, &[]), &options, tag).is_empty());
+    }
+
+    #[test]
     fn literal_keys_are_found_anywhere_in_a_tag() {
         assert_eq!(literal_keys(r#"{{ "total" | t }}"#), ["total"]);
         assert_eq!(
@@ -399,6 +552,33 @@ mod tests {
         );
         assert_eq!(literal_keys(r#"{% set x = "due" | t %}"#), ["due"]);
         assert!(literal_keys(r#"{{ "x" | title }} {{ key | t }}"#).is_empty());
+        assert_eq!(
+            plural_keys(
+                r#"{{ "items" | t(count=n) }} {{ 'a' | t(name=x, count = 2) }} {{ "b" | t }} {{ "c" | t(name=n) }}"#
+            ),
+            ["items", "a"]
+        );
+        assert_eq!(literal_keys(r#"{{ "items" | t(count=n) }}"#), ["items"]);
+        // Parentheses, commas and quotes inside the arguments.
+        assert_eq!(
+            plural_keys(
+                r#"{{ "a" | t(name=x | default("b, (c)"), count=n) }} {{ "d" | t(x=f(count=1)) }} {{ "e" | t(n=count == 1) }}"#
+            ),
+            ["a"]
+        );
+        assert_eq!(
+            key_uses(r#"{{ "items" | t }} {{ "items" | t( count = n ) }}"#),
+            [
+                KeyUse {
+                    key: "items".into(),
+                    counted: false
+                },
+                KeyUse {
+                    key: "items".into(),
+                    counted: true
+                },
+            ]
+        );
         let s = settings(
             None,
             &[

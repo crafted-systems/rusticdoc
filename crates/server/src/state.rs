@@ -7,6 +7,9 @@ use rusticdoc_core::{Config, Engines, Pipeline};
 
 use crate::metrics::Metrics;
 
+/// Office templates' tags by the SHA-256 of the file.
+pub type OfficeTags = Arc<std::sync::Mutex<std::collections::HashMap<[u8; 32], Arc<Vec<String>>>>>;
+
 /// Shared by every handler. Cheap to clone.
 #[derive(Clone)]
 pub struct AppState {
@@ -49,6 +52,9 @@ pub struct AppState {
     pub dictionaries: Arc<rusticdoc_core::dictionaries::Dictionaries>,
     /// The EN 16931 validator `RUSTICDOC_EINVOICE_VALIDATOR_URL` names.
     pub xml_validator: Option<crate::validator::XmlValidator>,
+    /// The tags of Office templates seen lately, by the SHA-256 of the file,
+    /// so finding the partials of a stored template reads it once.
+    pub office_tags: OfficeTags,
 }
 
 impl AppState {
@@ -130,6 +136,7 @@ impl AppState {
                     }),
             ),
             xml_validator: crate::validator::XmlValidator::from_config(&config),
+            office_tags: Arc::default(),
             config: Arc::new(config),
             engines,
             pipeline,

@@ -9,7 +9,7 @@ sidebar:
 docxtemplater and rusticdoc both fill Word, PowerPoint and Excel templates with data, using tags typed into the document. One is a library inside your application, the other a service beside it.
 
 - **docxtemplater** is a JavaScript library that generates DOCX and PPTX files from templates, in Node.js or in the browser. Tags like `{name}` and `{#items}...{/items}` hold values, loops and conditions. Paid modules add images, HTML, charts, XLSX templates and more.
-- **rusticdoc** is a self-hosted document service. It fills Office, text, HTML and PDF form templates from JSON with a Jinja-style syntax, converts the result with LibreOffice or Fagus, and finishes it with PDF operations.
+- **rusticdoc** is a document service you run yourself, or use hosted as rusticdoc Cloud. It fills Office, text, HTML and PDF form templates from JSON with a Jinja-style syntax, converts the result with LibreOffice or Fagus, and finishes it with PDF operations.
 
 ## At a glance
 
@@ -24,7 +24,7 @@ docxtemplater and rusticdoc both fill Word, PowerPoint and Excel templates with 
 | Conversion to PDF | LibreOffice for Office files, Fagus for HTML, in the same request | None. Its FAQ suggests converting with LibreOffice or another tool |
 | Images, HTML, charts | Built-in filters in Office templates. Images come as base64 or data URLs | Paid modules. The image module calls a function you write to get each image's bytes |
 | PDF operations | Merge, split, overlay, rotate, watermark, stamp, flatten, optimize, encrypt, metadata, bookmarks, embedded files, Factur-X, PDF/A, PDF/UA, image and certificate signatures | None |
-| Hosting | Self-hosted only | Runs wherever your code runs |
+| Hosting | Self-hosted, or hosted as [rusticdoc Cloud](/docs/cloud/) | Runs wherever your code runs |
 
 ## Where they differ
 

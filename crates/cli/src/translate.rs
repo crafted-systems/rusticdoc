@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
 use clap::Args;
-use rusticdoc_core::template::{is_office_format, is_text_template, translation_keys};
+use rusticdoc_core::template::{is_office_format, is_text_template, translation_key_uses};
 use rusticdoc_core::{Config, Document};
 use rusticdoc_template::locale::{check_timezone, normalize_lang};
 use rusticdoc_template::translate::{parse_table, parse_translations};
@@ -59,8 +59,15 @@ pub fn run(args: &TranslateArgs) -> anyhow::Result<Outcome> {
             .file_name()
             .and_then(|n| n.to_str())
             .unwrap_or("template");
-        let keys = translation_keys(&Document::new(name, bytes))
+        let doc = Document::new(name, bytes);
+        let (mut keys, counted) = translation_key_uses(&doc)
             .with_context(|| format!("read the tags of {}", file.display()))?;
+        // A key counted with `t(count=n)` is translated as one entry per
+        // plural form the language has; used alone too, it keeps its own.
+        let forms = rusticdoc_template::plural::categories(Some(&lang));
+        for key in counted {
+            keys.extend(forms.iter().map(|form| format!("{key}.{form}")));
+        }
         used.extend(keys);
     }
     std::fs::create_dir_all(&args.out).with_context(|| format!("create {}", args.out.display()))?;
@@ -132,6 +139,83 @@ fn collect(path: &Path, out: &mut Vec<PathBuf>) -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+/// The partials a template at `path` includes, imports or extends, and those
+/// they use in turn, read from files beside it: `{% include "parts/footer.txt" %}`
+/// reads `parts/footer.txt` in the template's folder. A name that leaves the
+/// folder, absolute or with `..`, is refused. A file that isn't there is an
+/// error unless every tag naming it says `ignore missing`.
+pub fn local_partials(path: &Path, doc: &Document) -> anyhow::Result<BTreeMap<String, String>> {
+    use rusticdoc_template::partials::{self, MAX_DEPTH, MAX_PARTIAL_BYTES, MAX_PARTIALS};
+    let dir = path.parent().unwrap_or(Path::new("."));
+    let ext = doc.extension();
+    let source = if is_office_format(&ext) {
+        // A template whose tags can't be read fails at its render instead,
+        // with the reason.
+        rusticdoc_core::template::tags(doc)
+            .unwrap_or_default()
+            .join("\n")
+    } else if is_text_template(&ext) {
+        String::from_utf8_lossy(&doc.bytes).into_owned()
+    } else {
+        return Ok(BTreeMap::new());
+    };
+    let mut found: BTreeMap<String, String> = BTreeMap::new();
+    let mut tried = BTreeSet::new();
+    let mut queue: std::collections::VecDeque<(partials::Use, usize)> =
+        partials::referenced(&source)
+            .into_iter()
+            .map(|u| (u, 1))
+            .collect();
+    while let Some((usage, depth)) = queue.pop_front() {
+        let name = usage.name;
+        if found.contains_key(&name) || (usage.optional && tried.contains(&name)) {
+            continue;
+        }
+        if depth > MAX_DEPTH {
+            bail!("partials go more than {MAX_DEPTH} deep, at {name:?}");
+        }
+        let relative = Path::new(&name);
+        if relative.is_absolute()
+            || relative
+                .components()
+                .any(|c| !matches!(c, std::path::Component::Normal(_)))
+        {
+            bail!("partial {name:?} must be a path inside {}", dir.display());
+        }
+        let file = dir.join(relative);
+        tried.insert(name.clone());
+        // A link beside the template may point anywhere: what it names must
+        // be inside the folder too.
+        if let (Ok(real), Ok(folder)) = (file.canonicalize(), dir.canonicalize())
+            && !real.starts_with(&folder)
+        {
+            bail!("partial {name:?} must be a path inside {}", dir.display());
+        }
+        let text = match std::fs::read_to_string(&file) {
+            Ok(text) => text,
+            // `ignore missing`: the render prints nothing for it.
+            Err(e) if usage.optional && e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => {
+                return Err(e)
+                    .with_context(|| format!("read partial {name:?} at {}", file.display()));
+            }
+        };
+        queue.extend(
+            partials::referenced(&text)
+                .into_iter()
+                .map(|u| (u, depth + 1)),
+        );
+        found.insert(name, text);
+        let bytes: usize = found.values().map(String::len).sum();
+        if found.len() > MAX_PARTIALS || bytes > MAX_PARTIAL_BYTES {
+            bail!(
+                "a template may use at most {MAX_PARTIALS} partials holding {MAX_PARTIAL_BYTES} bytes together"
+            );
+        }
+    }
+    Ok(found)
 }
 
 /// Where the command line finds assets: the mounted directory only, since the copy
@@ -234,6 +318,89 @@ mod tests {
             serde_json::from_str(&std::fs::read_to_string(out.join("fr.json")).unwrap()).unwrap();
         assert_eq!(written["total"], "Montant");
         assert!(written.contains_key("title"), "unused keys stay");
+    }
+
+    #[test]
+    fn counted_keys_get_one_entry_per_plural_form() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("list.txt"),
+            "{{ 'items' | t(name=x | default('a, b'), count=n) }} {{ 'items' | t }} {{ 'total' | t }}",
+        )
+        .unwrap();
+        let out = dir.path().join("translations");
+        let mut a = args(dir.path(), &out);
+        a.paths = vec![dir.path().join("list.txt")];
+        // French has `one`, `many` and `other`; `items` is used alone too.
+        let done = run(&a).unwrap();
+        assert_eq!(
+            done.added,
+            ["items", "items.many", "items.one", "items.other", "total"]
+        );
+        a.lang = "ja".into();
+        assert_eq!(run(&a).unwrap().added, ["items", "items.other", "total"]);
+    }
+
+    #[test]
+    fn partials_are_read_from_beside_the_template() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("parts")).unwrap();
+        std::fs::write(
+            dir.path().join("parts/money.txt"),
+            "{% from 'parts/sign.txt' import sign %}{% macro eur(x) %}{{ sign() }}{{ x }}{% endmacro %}",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("parts/sign.txt"),
+            "{% macro sign() %}EUR {% endmacro %}",
+        )
+        .unwrap();
+        let path = dir.path().join("letter.txt");
+        let doc = Document::new(
+            "letter.txt",
+            b"{% import 'parts/money.txt' as m %}{{ m.eur(2) }}".to_vec(),
+        );
+        let found = local_partials(&path, &doc).unwrap();
+        assert_eq!(
+            found.keys().collect::<Vec<_>>(),
+            ["parts/money.txt", "parts/sign.txt"]
+        );
+        // Commented out, in a raw block or under `ignore missing`: not needed.
+        let optional = Document::new(
+            "letter.txt",
+            b"{# {% include 'gone.txt' %} #}{% raw %}{% include 'gone.txt' %}{% endraw %}{% include ['gone.txt', 'parts/sign.txt'] ignore missing %}".to_vec(),
+        );
+        assert_eq!(
+            local_partials(&path, &optional)
+                .unwrap()
+                .keys()
+                .collect::<Vec<_>>(),
+            ["parts/sign.txt"]
+        );
+        let needed = Document::new("letter.txt", b"{% include 'gone.txt' %}".to_vec());
+        assert!(local_partials(&path, &needed).is_err());
+        // A link that leads out of the folder is refused like `..`.
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::write(outside.path().join("secret.txt"), "secret").unwrap();
+        std::os::unix::fs::symlink(
+            outside.path().join("secret.txt"),
+            dir.path().join("link.txt"),
+        )
+        .unwrap();
+        let linked = Document::new("letter.txt", b"{% include 'link.txt' %}".to_vec());
+        assert!(
+            local_partials(&path, &linked)
+                .unwrap_err()
+                .to_string()
+                .contains("must be a path inside")
+        );
+        let escape = Document::new("letter.txt", b"{% include '../secret.txt' %}".to_vec());
+        assert!(
+            local_partials(&path, &escape)
+                .unwrap_err()
+                .to_string()
+                .contains("must be a path inside")
+        );
     }
 
     #[test]

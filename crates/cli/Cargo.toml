@@ -8,14 +8,25 @@ license.workspace = true
 anyhow = "1.0.104"
 libc = "0.2"
 clap = { version = "4.6.7", features = ["derive", "env"] }
-reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json", "multipart"] }
 rusticdoc-core = { version = "0.9.0", path = "../core" }
 rusticdoc-server = { version = "0.9.0", path = "../server" }
 rusticdoc-template = { version = "0.9.0", path = "../template" }
-serde_json = "1.0.154"
+rpassword = "7.5.5"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
 tokio = { version = "1.54.1", features = ["full"] }
 tracing-subscriber = { version = "0.3.23", features = ["json", "env-filter"] }
 utoipa = "6.0.0"
+
+# The cloud subcommand keeps API keys in the system's credential store where
+# there is one with no C library to link: the macOS Keychain and the Windows
+# Credential Manager. Elsewhere it uses a private file.
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3.6.3", default-features = false, features = ["apple-native"] }
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3.6.3", default-features = false, features = ["windows-native"] }
 
 [dev-dependencies]
 tempfile = "3.27.0"

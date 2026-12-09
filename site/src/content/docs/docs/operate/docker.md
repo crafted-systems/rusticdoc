@@ -6,6 +6,10 @@ sidebar:
   order: 1
 ---
 
+:::note[rusticdoc Cloud]
+These pages are for running the engine yourself. [rusticdoc Cloud](/docs/cloud/) runs it for you.
+:::
+
 Before you leave a container running for other people, give it credentials, limits and fonts, and know how to check and upgrade it.
 
 ## The command

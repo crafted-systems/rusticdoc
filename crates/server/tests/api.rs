@@ -320,6 +320,60 @@ async fn errors_are_json_with_a_kind() {
 }
 
 #[tokio::test]
+async fn an_office_template_with_no_data_is_rendered_not_returned() {
+    let router = app(AppState::new(config()));
+    let tagged = docx_in("Arial");
+
+    // Tags and no data, or `{}`: the missing value is named.
+    for extra in [vec![], vec![("data", None, b"{}".to_vec())]] {
+        let mut parts: Parts<'_> = vec![("template", Some("letter.docx"), tagged.clone())];
+        parts.extend(extra);
+        let res = router
+            .clone()
+            .oneshot(post_binary("/v1/render", &parts))
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let body: serde_json::Value = serde_json::from_slice(&bytes_of(res).await).unwrap();
+        assert_eq!(body["error"], "template_error", "{body}");
+        assert!(body["message"].as_str().unwrap().contains("name"), "{body}");
+    }
+
+    // With `undefinedAsEmpty` the value prints as nothing.
+    let res = router
+        .clone()
+        .oneshot(post_binary(
+            "/v1/render",
+            &[
+                ("template", Some("letter.docx"), tagged.clone()),
+                ("undefinedAsEmpty", None, b"true".to_vec()),
+            ],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let out = bytes_of(res).await;
+    assert_ne!(out, tagged, "rendered, not returned");
+
+    // A DOCX with no tags is a plain document: it comes back as it was.
+    let plain = zip_of(&[
+        ("[Content_Types].xml", br#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#),
+        ("_rels/.rels", br#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#),
+        ("word/document.xml", br#"<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Hello</w:t></w:r></w:p></w:body></w:document>"#),
+    ]);
+    let res = router
+        .clone()
+        .oneshot(post_binary(
+            "/v1/render",
+            &[("template", Some("plain.docx"), plain.clone())],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(bytes_of(res).await, plain);
+}
+
+#[tokio::test]
 async fn validate_reports_without_rendering_a_file() {
     let router = app(AppState::new(config()));
     let res = router
@@ -360,6 +414,32 @@ async fn a_files_variables_need_no_store() {
         body["example"],
         serde_json::json!({"customer": {"name": ""}, "lines": [{"sku": ""}]})
     );
+    assert_eq!(body["partials"], serde_json::json!([]));
+    assert_eq!(body["partialsByVariable"], false);
+
+    // The partials its tags name, for a caller that finds them itself.
+    let res = router
+        .clone()
+        .oneshot(post_form(
+            "/v1/templates/variables",
+            &[(
+                "template",
+                Some("page.txt"),
+                "{% import 'money' as m %}{# {% include 'old' %} #}{% include 'notes.txt' ignore missing %}{% include page %}",
+            )],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let body: serde_json::Value = serde_json::from_str(&text(res).await).unwrap();
+    assert_eq!(
+        body["partials"],
+        serde_json::json!([
+            {"name": "money", "optional": false},
+            {"name": "notes.txt", "optional": true}
+        ])
+    );
+    assert_eq!(body["partialsByVariable"], true);
 
     let res = router
         .clone()

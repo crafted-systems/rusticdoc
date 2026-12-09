@@ -3,8 +3,13 @@ title: Install
 seoTitle: "Install rusticdoc with Docker, Compose or from source"
 description: Run rusticdoc from the image, with Compose or from source, and use its CLI.
 sidebar:
-  order: 2
+  order: 3
+  label: Install the engine
 ---
+
+:::note[rusticdoc Cloud]
+This page is for running the engine yourself. To use rusticdoc Cloud there's nothing to install: start with the [quickstart](/docs/start/quickstart/). The [CLI](/docs/cloud/cli/) is the one thing you may want on your machine.
+:::
 
 You can run rusticdoc from the published image, with Compose, or from a source build. The same binary is also the CLI.
 

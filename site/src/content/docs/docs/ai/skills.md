@@ -12,6 +12,7 @@ The rusticdoc skills teach AI assistants to write templates in rusticdoc's synta
 |---|---|
 | `rusticdoc-templates` | Writing, fixing and checking templates: Word, Excel, PowerPoint, OpenDocument, HTML, Markdown, text and PDF forms. It sticks to a workflow (settle the data, write, validate, preview, render), steers to HTML when it writes a document from scratch, and knows the mistakes models make, like Carbone or docxtemplater syntax and images from URLs |
 | `rusticdoc-api` | Calling the service or the CLI from code or a shell: endpoints, steps, stored templates, background jobs, webhooks and their signatures, errors and the SDKs. Its examples include working webhook receivers in Python, TypeScript and Go |
+| `rusticdoc-cloud` | Using [rusticdoc Cloud](/docs/cloud/): keys, test and live, scopes, plans and limits, the [`rusticdoc cloud` CLI](/docs/cloud/cli/), the [MCP server](/docs/mcp/), and what differs from your own engine. It keeps keys out of the chat and makes test documents unless you ask for live ones |
 
 Each skill's reference files are the pages of these docs, copied when the docs change, so the skills describe the release they ship with.
 
@@ -24,6 +25,8 @@ In an assistant with a shell, the skills render by themselves. They run `scripts
 3. **The image**, only if you agree. The skill asks first, because the first run downloads the whole image, LibreOffice included.
 
 With none of these, the skill writes the template and sample data and tells you how to render them.
+
+With rusticdoc Cloud, `rusticdoc-cloud` runs its own `scripts/detect.sh`. It looks for a signed-in `rusticdoc cloud` CLI and a cloud key in `RUSTICDOC_API_KEY`, showing only a key's prefix, and the skill uses the rusticdoc connector first when the assistant has it. If none is there, it asks you to run `rusticdoc cloud login` yourself rather than paste a key into the chat.
 
 Set the variables in the environment the assistant runs in, never in the chat:
 
@@ -40,15 +43,16 @@ export RUSTICDOC_API_KEY=...   # only if the service has credentials
 npx skills add crafted-systems/rusticdoc
 ```
 
-This installs both skills for the assistants it finds on your machine, and `npx skills update` updates them. It needs Node.js, and it installs from the default branch, which can run ahead of the latest release.
+This installs the three skills for the assistants it finds on your machine, and `npx skills update` updates them. It needs Node.js, and it installs from the default branch, which can run ahead of the latest release.
 
 ### From a release
 
-Every [release](https://github.com/crafted-systems/rusticdoc/releases) from 0.1.4 on has `rusticdoc-templates.skill` and `rusticdoc-api.skill` attached, listed in its `SHA256SUMS`. Each is a zip with one folder, so unzipping it gives `<folder>/rusticdoc-templates/SKILL.md`:
+Every [release](https://github.com/crafted-systems/rusticdoc/releases) from 0.1.4 on has `rusticdoc-templates.skill` and `rusticdoc-api.skill` attached, and releases after 0.9.0 have `rusticdoc-cloud.skill` too, each listed in the release's `SHA256SUMS`. Each is a zip with one folder, so unzipping it gives `<folder>/rusticdoc-templates/SKILL.md`:
 
 ```bash
 unzip rusticdoc-templates.skill -d ~/.claude/skills/
 unzip rusticdoc-api.skill -d ~/.claude/skills/
+unzip rusticdoc-cloud.skill -d ~/.claude/skills/
 ```
 
 | Assistant | For you | For one project |
@@ -69,6 +73,8 @@ Upload `rusticdoc-templates.skill`. In Claude, turn on code execution, then add 
 
 These apps run code in their own cloud sandbox, which can't reach a service on your network. There the skill writes templates and sample data for you to download and render yourself, and `rusticdoc-api` has nothing to call, so there's no need to upload it.
 
+With rusticdoc Cloud on Pro or Scale, add the [MCP server](/docs/mcp/) as a connector so these apps can render, and upload `rusticdoc-cloud.skill` alongside `rusticdoc-templates.skill`.
+
 ## Check that it works
 
 Ask your assistant something like:
@@ -86,7 +92,7 @@ The repository has an eval set of 20 template requests in [`test/skills/`](https
 
 ## What they can't do
 
-- **Render in chat apps.** claude.ai, Claude Desktop and ChatGPT can't reach a self-hosted service.
+- **Render in chat apps against your own service.** claude.ai, Claude Desktop and ChatGPT can't reach a service on your network. With rusticdoc Cloud they can render through the [MCP server](/docs/mcp/).
 - **Guarantee the syntax.** A skill makes the right syntax likely, not certain. That's why the skill treats validation as a required step.
 - **Check Word's layout.** Previews come from LibreOffice, and Word can lay a page out slightly differently.
 - **Keep themselves current through a plugin manager.** Update with `npx skills update` or a newer release's zips.

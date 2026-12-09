@@ -1,0 +1,74 @@
+---
+title: Documentation
+seoTitle: "Documentation: fill Office and PDF templates from JSON"
+description: How to write Word, Excel, PowerPoint and PDF templates, fill them from JSON over HTTP, and run rusticdoc yourself or use rusticdoc Cloud.
+template: doc
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+rusticdoc keeps document layout out of your code. Templates are ordinary Office files, HTML and PDF forms, so the layout changes in the editor, not in your codebase. rusticdoc fills them from JSON, converts them with LibreOffice or Fagus and runs PDF operations on the result.
+
+The engine is open source and ships as one hardened container image, at release 0.9.0. rusticdoc Cloud runs the same engine for you. Both answer the same requests, so everything under **Write templates** and **Use the API** applies to either.
+
+<CardGrid>
+  <LinkCard title="rusticdoc Cloud" description="Sign up, make a test key and render in a few minutes. We run the engine, keep your templates and count what you make." href="/docs/start/quickstart/" />
+  <LinkCard title="Self-hosted" description="Run the Apache-2.0 engine in Docker or Kubernetes, on your own servers, with every feature." href="/docs/start/install/" />
+</CardGrid>
+
+Not sure which? [Cloud or self-hosted](/docs/start/cloud-or-self-hosted/) compares them. Read the [known limits](/docs/project/known-limits/) before you depend on either.
+
+## Start here
+
+- [Quickstart](/docs/start/quickstart/) takes you from nothing to a filled invoice PDF, in the cloud or in a container.
+- [Concepts](/docs/start/concepts/) explains how a request moves through templates, steps and engines.
+
+## rusticdoc Cloud
+
+- [Overview](/docs/cloud/): addresses, regions, test and live.
+- [Organisations and people](/docs/cloud/accounts/) and [API keys](/docs/cloud/api-keys/)
+- [Plans, limits and usage](/docs/cloud/limits/)
+- [Jobs, webhooks and buckets](/docs/cloud/delivery/) and [pipelines](/docs/cloud/pipelines/)
+- [Differences from the engine](/docs/cloud/differences/)
+- [The rusticdoc cloud CLI](/docs/cloud/cli/)
+
+## Self-host
+
+- [Install the engine](/docs/start/install/): the image, Compose, building from source and the CLI.
+- [Docker](/docs/operate/docker/), [many containers](/docs/operate/many-containers/) and [Kubernetes](/docs/operate/kubernetes/)
+- [Sizing](/docs/operate/sizing/), [security](/docs/operate/security/) and [observability](/docs/operate/observability/)
+
+## Write templates
+
+- [Syntax](/docs/templates/syntax/)
+- [Filters](/docs/templates/filters/)
+- [Office templates](/docs/templates/office/)
+
+## Use the API
+
+- [The pipeline](/docs/guides/pipeline/)
+- [Convert documents](/docs/guides/convert/)
+- [PDF operations](/docs/guides/pdf-operations/)
+- [Stored templates](/docs/guides/stored-templates/)
+- [Fonts](/docs/guides/fonts/)
+- [Webhooks](/docs/guides/webhooks/)
+- [Authentication](/docs/guides/authentication/)
+
+## Use with AI
+
+- [MCP server](/docs/mcp/), in rusticdoc Cloud
+- [Agent skills](/docs/ai/skills/), for the cloud and the engine
+
+## Reference
+
+- [HTTP API](/docs/reference/api/)
+- [Configuration](/docs/reference/configuration/)
+- [CLI](/docs/reference/cli/)
+- [Errors](/docs/reference/errors/)
+
+## Project
+
+- [Known limits](/docs/project/known-limits/)
+- [Changelog](/docs/project/changelog/)
+- [SDKs](/docs/project/sdks/)
+- [Licence](/docs/project/license/)

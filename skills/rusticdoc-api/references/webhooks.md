@@ -4,6 +4,10 @@
 
 Get results by HTTP callback instead of holding a request open, and verify that a delivery came from your service.
 
+> **rusticdoc Cloud**
+>
+> In rusticdoc Cloud, deliveries are signed with your organisation's signing secret, not `RUSTICDOC_WEBHOOK_SECRET`, and you can save webhook addresses and storage buckets to deliver to. See [jobs, webhooks and buckets](https://rusticdoc.com/docs/cloud/delivery/).
+
 Add a webhook header to a request and the service returns `204` straight away, then posts the result to your URL when it's ready. If you can't host a receiver, run the request as a [background job](background-jobs.md) and fetch the result instead.
 
 ```bash

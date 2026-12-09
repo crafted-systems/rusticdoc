@@ -50,8 +50,15 @@ pre, kbd, samp { font-family: var(--font-mono); }
 .masthead nav a { color: var(--ink); text-decoration: none; font-size: 0.98rem; font-weight: 500; line-height: 1.5; padding: 0.42rem 0.8rem; border-radius: var(--r-small); }
 .masthead nav a:hover { background: var(--blue-wash); color: var(--blue-deep); }
 .masthead nav a[aria-current='page'] { background: var(--blue-wash); color: var(--blue-deep); font-weight: 600; }
-.masthead nav .theme-switch { margin-inline: 0.4rem 0.2rem; }
-.masthead nav a.nav-outline { background: var(--card); border: 1px solid var(--line-strong); }
+.masthead nav .theme-menu { margin-inline-start: -0.1rem; }
+/* Settings on the left of the divider, the open-source link and the account
+   actions on its right. Start free is the bar's only button. */
+.masthead nav .nav-divider { width: 1px; height: 1.5rem; margin-inline: 0.45rem; background: var(--line-strong); }
+.masthead nav a.nav-github { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--ink-soft); }
+.masthead nav a.nav-github .icon { width: 18px; height: 18px; }
+.masthead nav a.nav-github:hover { color: var(--blue-deep); }
+.masthead nav .nav-stars { display: inline-flex; align-items: center; gap: 0.2rem; font-variant-numeric: tabular-nums; }
+.masthead nav a.nav-signin { font-weight: 600; margin-inline-start: 0.15rem; }
 .masthead nav a.nav-action { background: var(--blue); color: #fff; font-weight: 600; }
 .masthead nav a.nav-action:hover { background: var(--blue-press); color: #fff; }
 
@@ -86,106 +93,12 @@ main { padding: 0; }
 .button.secondary:hover { background: var(--blue-wash); color: var(--blue-deep); }
 
 /* Hero */
-.hero { padding: clamp(4rem, 10vw, 7.5rem) var(--gutter) clamp(2.5rem, 5vw, 3.5rem); text-align: center; }
-.hero h1 { font-size: clamp(2.6rem, 6.4vw, 5.1rem); font-weight: 650; letter-spacing: -0.035em; line-height: 1; margin: 0 auto 0.4em; max-width: 14em; }
 .lede { font-size: clamp(1.1rem, 1.6vw, 1.3rem); line-height: 1.5; max-width: 38rem; margin: 0 auto; color: var(--ink-soft); }
-.hero .actions { justify-content: center; }
 
-/* Stage: template and data in, one request, the invoice out. */
-.stage {
-  padding: clamp(2rem, 4vw, 3.5rem) var(--gutter);
-  display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 2.6fr) minmax(0, 5.4fr); gap: 2.75rem; align-items: center;
-  background:
-    radial-gradient(circle at 1px 1px, var(--line-strong) 1px, transparent 1.5px) 0 0 / 18px 18px,
-    var(--glass);
-  border-block: 1px solid var(--line);
-}
-.stage h2 { font-size: inherit; letter-spacing: 0; margin: 0; }
-.stage-in { display: grid; gap: 1rem; position: relative; }
-.file { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow-card); overflow: hidden; }
-.file-name {
-  display: flex; align-items: center; gap: 0.45rem; padding: 0.5rem 0.8rem;
-  font: 500 0.8rem var(--font-mono) !important; color: var(--ink-soft);
-  background: var(--code-bar); border-bottom: 1px solid var(--line);
-}
-.file-name .icon { width: 15px; height: 15px; color: var(--blue-deep); }
-.file-body { margin: 0; padding: 0.8rem 0.9rem; font-size: 0.76rem; line-height: 1.6; overflow-x: auto; color: var(--body); white-space: pre; }
-.file-body .t, .terminal .t, .use code .t { color: var(--blue-deep); background: var(--blue-wash); outline: 1px dashed var(--blue-edge); outline-offset: -1px; }
-.file-body .s, .terminal .s { color: var(--green); }
-.file-body .c, .terminal .c { color: var(--code-comment); }
-
-.stage-run { position: relative; }
-/* Dashed leads from the inputs and to the output */
-.stage-run::before, .stage-run::after {
-  content: ''; position: absolute; top: 50%; width: 2.75rem; border-top: 2px dashed var(--blue-edge);
-}
-.stage-run::before { right: 100%; }
-.stage-run::after { left: 100%; }
-.run { background: var(--card); border: 1px solid var(--blue-edge); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
-.run-head { margin: 0; padding: 0.6rem 0.85rem; font: 500 0.85rem var(--font-mono); border-bottom: 1px solid var(--line); background: var(--blue-wash); color: var(--blue-deep); }
-.run-head .verb { color: #fff; background: var(--blue); padding: 0.05rem 0.35rem; border-radius: var(--r-small); margin-right: 0.35rem; font-weight: 600; }
-.run-steps { list-style: none; margin: 0; padding: 0.5rem; display: grid; gap: 0.35rem; counter-reset: run; }
-.run-steps li {
-  counter-increment: run; position: relative; display: grid; padding: 0.55rem 0.7rem 0.55rem 2.6rem;
-  border: 1px solid var(--blue-edge); border-radius: var(--r-small); background: var(--blue-wash);
-  animation: run-step 500ms ease backwards;
-}
-.run-steps li::before {
-  content: counter(run); position: absolute; left: 0.6rem; top: 0.65rem; width: 1.4rem; height: 1.4rem;
-  display: grid; place-items: center; font: 600 0.78rem var(--font-mono);
-  border-radius: var(--r-small); background: var(--blue); color: #fff;
-}
-.run-steps li:nth-child(1) { animation-delay: 250ms; }
-.run-steps li:nth-child(2) { animation-delay: 650ms; }
-.run-steps li:nth-child(3) { animation-delay: 1050ms; }
-.run-steps strong { font-size: 0.98rem; line-height: 1.3; }
-.run-steps span { font-size: 0.84rem; color: var(--ink-soft); line-height: 1.35; }
-/* Each step starts dimmed and lights up in turn. The keyframes hold no colours:
-   a light-dark() colour inside a keyframe keeps the light value in dark mode. */
-@keyframes run-step { from { opacity: 0.5; filter: saturate(0); } }
-@media (prefers-reduced-motion: reduce) {
-  .run-steps li { animation-duration: 1ms; animation-delay: 0ms !important; }
-}
-.stage-out { min-width: 0; }
-.stage-out > .file-name { background: transparent; border: 0; padding: 0 0 0.5rem; }
-
-/* The sheet: the template turns into the filled invoice, once, on arrival. */
-.sheet { margin: 0; }
-.sheet-switch { display: inline-flex; gap: 0.2rem; margin-bottom: 0.6rem; padding: 0.2rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-small); }
-.sheet-switch button {
-  appearance: none; border: 0; background: transparent; color: var(--ink-soft); border-radius: var(--r-small);
-  font: 500 0.92rem var(--font-body); padding: 0.3rem 0.85rem; cursor: pointer;
-}
-.sheet-switch button:hover { color: var(--blue-deep); }
-.sheet-switch button[aria-pressed='true'] { background: var(--blue-wash); color: var(--blue-deep); font-weight: 600; }
-.sheet figcaption { font-size: 0.86rem; line-height: 1.45; color: var(--ink-soft); margin-bottom: 0.75rem; max-width: 36rem; }
-.sheet-paper {
-  position: relative; background: var(--paper); overflow: hidden;
-  border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow-card);
-}
-.sheet-layer { width: 100%; }
-.sheet-filled {
-  position: absolute; inset: 0; background: var(--paper);
-  clip-path: inset(0 0 100% 0);
-  transition: clip-path 900ms cubic-bezier(0.65, 0, 0.35, 1);
-}
-.sheet[data-view='filled'] .sheet-filled { clip-path: inset(0 0 0 0); }
-.sheet-toast {
-  position: absolute; right: 0.9rem; bottom: 0.9rem; margin: 0;
-  display: inline-flex; align-items: center; gap: 0.5rem;
-  background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-small); box-shadow: var(--shadow-card);
-  padding: 0.45rem 0.85rem 0.45rem 0.55rem; font-size: 0.93rem; font-weight: 600;
-  opacity: 0; transform: translateY(6px); transition: opacity 200ms, transform 200ms;
-}
-.sheet-toast::before {
-  content: ''; width: 1.25rem; height: 1.25rem; border-radius: var(--r-small); background: var(--green-fill) center / 0.8rem no-repeat
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='square'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
-}
-.sheet[data-view='filled'] .sheet-toast { opacity: 1; transform: none; transition-delay: 800ms; }
-@media (prefers-reduced-motion: reduce) {
-  .sheet-filled, .sheet-toast { transition: none; }
-  .sheet[data-view='filled'] .sheet-toast { transition-delay: 0ms; }
-}
+/* Highlighting in snippets: template tags, strings and comments. */
+.pipe .t, .terminal .t, .use code .t { color: var(--blue-deep); background: var(--blue-wash); outline: 1px dashed var(--blue-edge); outline-offset: -1px; }
+.pipe .s, .terminal .s { color: var(--green); }
+.terminal .c { color: var(--code-comment); }
 
 /* Formats */
 .formats { padding: 2.25rem var(--gutter) 2.75rem; display: grid; gap: 0.75rem; }
@@ -341,7 +254,12 @@ main { padding: 0; }
 
 /* Footer */
 .colophon { color: var(--ink-soft); padding: clamp(3rem, 6vw, 4.5rem) var(--gutter) 3rem; font-size: 0.96rem; border-top: 1px solid var(--line); background: var(--glass); }
-.colophon-inner { display: grid; grid-template-columns: minmax(0, 2.2fr) repeat(3, minmax(0, 1fr)); gap: 2rem; }
+.colophon-inner { display: grid; grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)); gap: 2rem; }
+.colophon-base { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem 2rem; margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); font-size: 0.9rem; }
+.colophon-base p { margin: 0; }
+.colophon-base ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 1.25rem; }
+.colophon-base a { color: var(--ink-soft); }
+.colophon-base a:hover { color: var(--blue-deep); }
 .colophon-brand p { margin: 0.9rem 0 0; max-width: 22rem; line-height: 1.5; }
 .colophon-brand a:not(.brand) { color: var(--ink); }
 .colophon h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: 0; color: var(--ink); margin: 0.35rem 0 0.75rem; }
@@ -349,21 +267,226 @@ main { padding: 0; }
 .colophon-col a { color: var(--ink-soft); text-decoration: none; }
 .colophon-col a:hover { color: var(--blue-deep); text-decoration: underline; }
 
+
+/* The hero. The words across the top; under them the whole job in one row: the
+   template, the request that fills it, and the invoice it makes. It fills the
+   screen under the bar, and all of it fits there: the row takes whatever height
+   the words leave, up to a page's worth, and the pages inside it are cut off at
+   the bottom rather than pushing it longer. */
+.hero {
+  display: flex; flex-direction: column; justify-content: center; gap: clamp(1.25rem, 4vh, 2.5rem);
+  height: calc(100svh - var(--masthead-height, 4rem)); min-height: 36rem;
+  padding: clamp(1.25rem, 5vh, 3.25rem) var(--gutter) clamp(1.25rem, 4vh, 2.5rem);
+}
+.hero-top { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(19rem, 1fr); align-items: end; gap: clamp(2rem, 5vw, 4.5rem); }
+.hero h1 {
+  font-size: calc(var(--h1-fit, 1) * min(clamp(2.2rem, min(4.1vw, 6.6vh), 3.75rem), 8.6cqi)); font-weight: 650; letter-spacing: -0.04em; line-height: 0.98;
+  margin: 0; text-wrap: balance;
+}
+/* The heading's column sets a limit too, so its longest line still fits. */
+.hero-head { container-type: inline-size; }
+/* The translations of the heading run about a third longer than the English. */
+.hero h1:not(:lang(en)) { --h1-fit: 0.86; }
+.hero .lede { margin: 0; max-width: none; font-size: clamp(0.9rem, min(1.1vw, 2.1vh), 1.05rem); line-height: 1.55; }
+.hero .actions { margin-top: clamp(0.9rem, 2.6vh, 1.4rem); }
+.hero .actions .button { padding-inline: 1.1rem; }
+
+/* The row. Fixed gutters between the cards hold the dashed leads. */
+.pipe { flex: 1; min-height: 0; max-height: 38rem; display: flex; flex-direction: column; gap: 0.6rem; margin: 0; }
+.pipe-row {
+  flex: 1; min-height: 0; max-height: 36rem; display: grid; align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) clamp(1.25rem, 3vw, 2.5rem) clamp(21rem, 27vw, 23.5rem) clamp(1.25rem, 3vw, 2.5rem) minmax(0, 1.12fr);
+}
+.pipe figcaption { font-size: 0.82rem; line-height: 1.4; color: var(--ink-soft); }
+.pipe-lead { align-self: center; position: relative; border-top: 2px dashed var(--blue-edge); }
+.pipe-lead-out::after {
+  content: ''; position: absolute; right: -2px; top: -6px;
+  border-left: 8px solid var(--blue); border-block: 5px solid transparent;
+}
+
+.pipe-card {
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden; position: relative;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: 0 18px 40px -28px var(--shadow-wide);
+}
+.pipe-name {
+  display: flex; align-items: center; gap: 0.45rem; margin: 0; padding: 0.5rem 0.85rem; flex: none;
+  font: 500 0.78rem var(--font-mono); color: var(--ink-soft); background: var(--code-bar); border-bottom: 1px solid var(--line);
+}
+.pipe-name .icon { width: 15px; height: 15px; color: var(--blue-deep); }
+
+/* A page: paper stays white in dark mode too, so what is printed on it keeps
+   the light colours. */
+.pipe-page {
+  color-scheme: light; flex: 1; min-height: 0; overflow: hidden; background: var(--paper); color: var(--body);
+  display: flex; flex-direction: column; gap: clamp(0.55rem, 1.7vh, 0.95rem);
+  padding: clamp(0.9rem, 2.4vh, 1.3rem) clamp(0.9rem, 1.6vw, 1.5rem);
+  font-size: 0.78rem; line-height: 1.4;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
+}
+.pipe-page p { margin: 0; }
+.pipe-page strong { color: var(--ink); }
+.pipe-page .soft { color: var(--ink-soft); font-size: 0.68rem; }
+.pipe-page > .t { align-self: flex-start; }
+.pipe-page .t { font: 500 0.7rem/1.5 var(--font-mono); padding: 0 0.2rem; border-radius: 2px; white-space: nowrap; }
+.pipe-page .t.strong, .pipe-page .strong { font-weight: 600; color: var(--ink); }
+.inv-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0.4rem 0.75rem; }
+.inv-head p { display: flex; flex-direction: column; gap: 0.1rem; }
+.inv-head .end { align-items: flex-end; text-align: right; }
+.pipe-out .inv-head strong { font-size: 0.9rem; }
+.inv-to { display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; }
+.inv-loop { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; border-top: 1px solid var(--line); padding-top: 0.65rem; }
+.inv-tags { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.35rem 0.4rem; align-self: stretch; }
+.inv-tags .t:first-child { margin-inline-end: auto; }
+.inv-rows {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.4rem 0.9rem;
+  border-top: 1px solid var(--line); padding-top: 0.65rem;
+}
+.inv-rows .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.inv-total { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; border-top: 1px solid var(--line); padding-top: 0.65rem; font-weight: 700; color: var(--ink); font-size: 0.86rem; }
+.inv-total > span:first-child { white-space: nowrap; }
+.inv-pay { display: flex; align-items: center; gap: 0.75rem; }
+.inv-pay svg { width: 3.1rem; height: 3.1rem; flex: none; color: var(--ink); }
+
+/* The middle: the request, with the switch between the cloud and a container
+   of your own in its bar. Radio buttons drive it, so it works without
+   JavaScript: only the lines and buttons that differ change. */
+.pipe-mid { display: flex; flex-direction: column; justify-content: center; gap: clamp(0.6rem, 1.6vh, 0.9rem); min-height: 0; overflow: hidden; }
+.req { background: var(--card); border: 1px solid var(--blue-edge); border-radius: var(--r-card); box-shadow: 0 18px 40px -28px var(--shadow-wide); overflow: hidden; flex: none; }
+.deploy-switch {
+  display: flex; gap: 0.15rem; margin: 0; padding: 0.35rem 0.4rem 0; border: 0; min-width: 0;
+  background: var(--code-bar); border-bottom: 1px solid var(--line);
+}
+.deploy-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.deploy-switch label {
+  cursor: pointer; padding: 0.35rem 0.75rem 0.4rem; font-weight: 600; font-size: 0.84rem; color: var(--ink-soft); white-space: nowrap;
+  border: 1px solid transparent; border-bottom: 0; border-radius: var(--r-small) var(--r-small) 0 0; margin-bottom: -1px;
+}
+.deploy-switch label:hover { color: var(--ink); }
+.deploy-switch input:checked + label { background: var(--card); border-color: var(--line); color: var(--blue-deep); box-shadow: inset 0 2px var(--blue); }
+.deploy-switch #deploy-self:checked + label { color: var(--teal); box-shadow: inset 0 2px var(--teal); }
+.deploy-switch input:focus-visible + label { outline: 2px solid var(--blue); outline-offset: -2px; }
+.req-call {
+  margin: 0; padding: clamp(0.55rem, 1.5vh, 0.8rem) 0.9rem; overflow-x: auto; white-space: pre;
+  font: 450 clamp(0.62rem, 0.74vw, 0.72rem)/1.75 var(--font-mono); color: var(--body); background: var(--card);
+}
+.req-call code { font: inherit; }
+/* The lines that change between the two are marked: blue for the cloud, teal
+   for your servers. */
+.req-call .only-cloud { display: block; }
+.req-call .only-cloud, .req-call .only-self { margin-inline: -0.9rem; padding-inline: 0.9rem; background: var(--blue-wash); box-shadow: inset 3px 0 var(--blue); }
+.deploy:has(#deploy-self:checked) .req-call .only-self { background: var(--teal-wash); box-shadow: inset 3px 0 var(--teal); }
+.deploy .only-self, .deploy:has(#deploy-self:checked) .only-cloud { display: none; }
+.deploy:has(#deploy-self:checked) .only-self { display: block; }
+.deploy:has(#deploy-self:checked) p.actions.only-self { display: flex; }
+.req-call .only-cloud, .req-call .only-self { animation: deploy-in 260ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+@keyframes deploy-in { from { opacity: 0; transform: translateY(-3px); } }
+.pipe-data { flex: none; }
+.pipe-data pre { margin: 0; padding: 0.55rem 0.8rem; font: 400 0.7rem/1.6 var(--font-mono); color: var(--body); overflow: hidden; white-space: pre; }
+.deploy-note { margin: 0; color: var(--ink-soft); font-size: 0.8rem; line-height: 1.45; }
+
+/* What the request made. The page fills in from the top once, when it comes
+   into view, and the note that it is done appears after. */
+.pipe-out { border-color: var(--line-strong); box-shadow: 0 30px 60px -30px var(--shadow-wide); }
+.pipe-out .pipe-page { animation: pipe-fill 900ms 300ms cubic-bezier(0.65, 0, 0.35, 1) both; }
+.pipe-done {
+  position: absolute; right: 0.85rem; bottom: 0.85rem; margin: 0;
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-small); box-shadow: var(--shadow-card);
+  padding: 0.4rem 0.8rem 0.4rem 0.5rem; font-size: 0.86rem; font-weight: 600;
+  animation: pipe-done 240ms 1250ms ease both;
+}
+.pipe-done::before {
+  content: ''; width: 1.15rem; height: 1.15rem; border-radius: var(--r-small); background: var(--green-fill) center / 0.75rem no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='square'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+@keyframes pipe-fill { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes pipe-done { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .req-call .only-cloud, .req-call .only-self, .pipe-out .pipe-page, .pipe-done { animation: none; }
+}
+
+/* A short window drops the data card, which the request already names, and
+   packs the pages tighter. */
+@media (max-height: 820px) and (min-width: 1001px) {
+  .pipe-data { display: none; }
+}
+@media (max-height: 760px) and (min-width: 1001px) {
+  .deploy-note { display: none; }
+  .pipe-page { gap: 0.5rem; padding-block: 0.75rem; }
+  .pipe-out .inv-head .soft, .pipe-out .inv-to .soft { display: none; }
+  .inv-rows { gap: 0.25rem 0.9rem; }
+  .inv-pay svg { width: 2.5rem; height: 2.5rem; }
+}
+
+/* Narrower windows: the words stack, and the request goes on top with the
+   template and the invoice side by side under it. The hero is as long as it
+   needs to be. */
+@media (max-width: 1000px) {
+  .hero { height: auto; min-height: calc(100svh - var(--masthead-height, 4rem)); padding-top: 2.5rem; }
+  .hero-top { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .hero h1 { font-size: clamp(2.2rem, 6.4vw, 3.4rem); }
+  .hero .lede { max-width: 40rem; font-size: 1.05rem; }
+  .pipe, .pipe-row { max-height: none; }
+  .pipe-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
+  .pipe-mid { grid-column: 1 / -1; order: -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; overflow: visible; }
+  .deploy-note { grid-column: 1 / -1; }
+  .pipe-lead { display: none; }
+  .pipe-page { height: 22rem; flex: none; }
+}
+@media (max-width: 640px) {
+  .pipe-row, .pipe-mid { grid-template-columns: minmax(0, 1fr); }
+  .pipe-in { display: none; }
+  .pipe-page { height: auto; mask-image: none; }
+}
+
+/* One engine, two ways to run it: the cloud and your servers on either side
+   of what both share. */
+.spine { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1fr); align-items: stretch; }
+.spine-side { padding: clamp(1.4rem, 3vw, 2rem); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow-card); display: flex; flex-direction: column; }
+.spine-cloud { border-top: 3px solid var(--blue); }
+.spine-self { border-top: 3px solid var(--teal); }
+.spine-who { margin: 0; color: var(--ink-soft); font-size: 0.95rem; }
+.spine-side h3 { margin: 0.1rem 0 1.1rem; font-size: 1.5rem; }
+.spine-side .ticks li { font-weight: 450; color: var(--body); line-height: 1.45; }
+.spine-cloud .ticks li::before { background-color: var(--blue); }
+.spine-self .ticks li::before { background-color: var(--teal); }
+.spine-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.1rem; margin: auto 0 0; padding-top: 1.5rem; font-weight: 600; }
+.spine-core { position: relative; margin: 1.5rem 0; padding: 1.4rem 1.25rem; text-align: center;
+  background: linear-gradient(90deg, var(--blue-wash), var(--tint) 50%, var(--teal-wash));
+  border-block: 1px dashed var(--line-strong); }
+.spine-core h3 { display: flex; justify-content: center; align-items: center; gap: 0.45rem; margin: 0 0 1rem; font-size: 1.05rem; }
+.spine-core ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.spine-core li { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-small); padding: 0.45rem 0.6rem; font-size: 0.93rem; font-weight: 500; line-height: 1.35; }
+.more.center { text-align: center; margin-top: 2rem; }
+
+/* Agents */
+.agents-terminal { margin-top: 1.75rem; }
+.agents-terminal pre { font-size: 0.82rem; }
+.agent-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.agent-list li { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: 1.25rem 1.4rem; }
+.agent-list h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 0 0.4rem; font-size: 1.2rem; }
+.agent-list p { color: var(--ink-soft); line-height: 1.5; margin: 0 0 0.6rem; }
+.badge { display: inline-block; font-size: 0.8rem; font-weight: 600; letter-spacing: 0; padding: 0.12rem 0.5rem; border-radius: var(--r-small); background: var(--blue-wash); color: var(--blue-deep); }
+.badge.teal { background: var(--teal-wash); color: var(--teal); }
+.ways.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
 /* Narrow */
 @media (max-width: 1060px) {
+  /* GitHub stays in the footer and on the open-source page. */
+  .masthead nav a { padding-inline: 0.6rem; }
+  .masthead nav a.nav-github { display: none; }
+  .ways.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .spine { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
+  .spine-core { grid-column: 1 / -1; grid-row: 2; margin: 0; }
   .tablist { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .stack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .colophon-inner { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .colophon-inner { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .colophon-brand { grid-column: 1 / -1; }
 }
 @media (max-width: 960px) {
-  .stage { grid-template-columns: minmax(0, 1fr); gap: 2.25rem; }
-  .stage-in { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .stage-run { max-width: 22rem; width: 100%; margin: 0 auto; }
-  .stage-run::before, .stage-run::after { top: auto; width: 0; height: 2.25rem; border-top: 0; border-left: 2px dashed var(--blue-edge); left: 50%; right: auto; }
-  .stage-run::before { bottom: 100%; }
-  .stage-run::after { top: 100%; }
-  .uses, .ways { grid-template-columns: minmax(0, 1fr); }
+  /* The sign-up page links to sign-in, so a narrow screen keeps one button. */
+  .masthead nav a.nav-signin { display: none; }
+  .uses, .ways, .ways.four { grid-template-columns: minmax(0, 1fr); }
   .uses { gap: 1.75rem; }
   .tabpanel, .closing { grid-template-columns: minmax(0, 1fr); }
 }
@@ -375,13 +498,14 @@ main { padding: 0; }
   :root { --gutter: 1rem; }
   .masthead { position: static; }
   .masthead nav a { padding: 0.35rem 0.6rem; font-size: 0.95rem; }
-  .masthead nav .theme-switch { margin-inline: 0; }
+  .masthead nav .nav-divider { display: none; }
   .band, .closing { padding-block: 2.75rem; }
-  .stage-in { grid-template-columns: minmax(0, 1fr); }
   .format-row { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
   .tablist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tablist button span { display: none; }
   .stack { grid-template-columns: minmax(0, 1fr); }
   .vs-side { padding: 0; }
+  .spine { grid-template-columns: minmax(0, 1fr); }
+  .spine-core { grid-row: auto; }
   .colophon-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

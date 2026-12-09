@@ -9,6 +9,19 @@ sidebar:
 
 rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. A new minor number, like 0.2.0, may change behaviour you rely on, and its entry here says what changed. A new patch number, like 0.1.1, fixes faults and may add features, without changing what works. Pin the exact version, and read the entry before you move to a new minor one.
 
+## Unreleased
+
+Check loops over objects before you upgrade: they now follow the data's key order.
+
+- Objects keep the order of the data. `{% for key, value in specs | items %}`, `items`, `keys()`, `values()` and `tojson` go through the keys as the JSON has them. Before, they came out sorted by key, so a template that relied on that order prints differently. Write `specs | dictsort` to keep sorting by key.
+- Templates can use other templates, called partials: `{% include "footer.txt" %}`, `{% import "money.txt" as money %}`, `{% from "address.txt" import block %}` and, in text templates, `{% extends "base.html" %}`. A name is a `partials` file part of the request, or a stored template's alias or id. `rusticdoc render` and `rusticdoc validate` read partials from the template's folder. Tags in comments and raw blocks don't count, `ignore missing` names may be missing, and validation warns when a sent part stands in for a stored template. Office templates refuse `extends`, and escape a partial's own text as they do a value. See [use other templates](/docs/templates/syntax/#use-other-templates).
+- `t` takes named values, which fill `{name}` in the translation as they print (`{{` and `}}` write a brace), and `count`, which also picks the plural form, such as `items.one` or `items.few`, from CLDR's rules for the language, and is written as a number. `rusticdoc translate` lists one key per plural form, and validation warns about each plural form a language needs and the translations lack. See [plurals and values](/docs/templates/translations/#plurals-and-values-in-a-translation).
+- `{% break %}` and `{% continue %}` work in text template loops. Office templates refuse them with a `422`, because leaving a loop early would drop the XML that closes its row or paragraph.
+- Text, lists and objects have the methods Python's Jinja templates use, such as `name.upper()`, `notes.split(",")`, `rates.items()` and `rates.get("vat", 0)`.
+- New functions `joiner()` and `cycler()`, and new filters `wordwrap`, `wordcount`, `center`, `striptags`, `urlencode`, `filesizeformat` and `xmlattr`.
+
+- `/v1/render` no longer returns an Office template unchanged when `data` is missing or `{}`. A DOCX, ODT, XLSX, ODS, PPTX or ODP with tags in it is rendered as a text template always was, so the first tag with no value gets a `422 template_error` that names it, and `undefinedAsEmpty=true` prints the missing values as nothing. Before, you got a `200` with the tags still in the file. This covers `/v1/render`, with a template you send or a stored one named by `templateId`, and `rusticdoc render`. An Office file with no tags still goes to the steps as you sent it, so `steps=convert` with a plain document works as before, and `/v1/convert` never reads tags. A template preview with empty `data` still draws an Office template as written.
+
 ## 0.9.0
 
 Released on 7 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.9.0`, for amd64 and arm64.

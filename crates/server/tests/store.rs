@@ -2793,3 +2793,284 @@ async fn asset_libraries_stay_within_their_disk() {
 async fn json_or_null(res: axum::response::Response) -> serde_json::Value {
     serde_json::from_slice(&bytes(res).await).unwrap_or_default()
 }
+
+// --- Partials ---
+
+#[tokio::test]
+async fn templates_use_stored_partials_and_partials_sent_with_the_request() {
+    let pair = two_replicas(|_| {});
+    let money = store_text(
+        &pair.a,
+        "money.txt",
+        b"{% from 'sign' import sign %}{% macro eur(x) %}{{ sign() }}{{ x }}{% endmacro %}",
+        None,
+    )
+    .await;
+    assert_eq!(
+        set_alias(&pair.a, "money", &money, None).await.status(),
+        StatusCode::CREATED
+    );
+    let sign = store_text(
+        &pair.a,
+        "sign.txt",
+        b"{% macro sign() %}EUR {% endmacro %}",
+        None,
+    )
+    .await;
+    assert_eq!(
+        set_alias(&pair.a, "sign", &sign, None).await.status(),
+        StatusCode::CREATED
+    );
+    let base = b"<h1>{% block title %}Untitled{% endblock %}</h1>{% include 'footer.txt' %}";
+
+    // A stored alias, one it imports in turn, and a base and footer sent with
+    // the request, on the other replica.
+    let parts: &[Part<'_>] = &[
+        ("template", Some("page.html"), b"{% extends 'base.html' %}{% import 'money' as m %}{% block title %}{{ m.eur(total) }} & {{ who }}{% endblock %}"),
+        ("partials", Some("base.html"), base),
+        ("partials", Some("footer.txt"), b"<p>{{ who }}</p>"),
+        ("data", None, br#"{"total": 5, "who": "<Ada>"}"#),
+    ];
+    let res = pair
+        .b
+        .clone()
+        .oneshot(post("/v1/render", parts))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(
+        String::from_utf8(bytes(res).await).unwrap(),
+        "<h1>EUR 5 & &lt;Ada&gt;</h1><p>&lt;Ada&gt;</p>"
+    );
+
+    // Validation finds the same partials.
+    let parts: &[Part<'_>] = &[
+        (
+            "template",
+            Some("page.txt"),
+            b"{% import 'money' as m %}{{ m.eur(1) }}",
+        ),
+        ("data", None, b"{}"),
+    ];
+    let res = pair
+        .b
+        .clone()
+        .oneshot(post("/v1/templates/validate", parts))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let found = json(res).await;
+    assert_eq!(found["diagnostics"].as_array().unwrap().len(), 0, "{found}");
+
+    // A name that is neither sent nor stored is the template's fault.
+    let parts: &[Part<'_>] = &[
+        ("template", Some("page.txt"), b"{% include 'nowhere' %}"),
+        ("data", None, b"{}"),
+    ];
+    let res = pair
+        .b
+        .clone()
+        .oneshot(post("/v1/render", parts))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let body = json(res).await;
+    assert!(
+        body["message"].as_str().unwrap().contains("\"nowhere\""),
+        "{body}"
+    );
+
+    // A partial must be text: not binary, not an Office file or a PDF.
+    for (name, body) in [
+        ("logo.png", &b"\x89PNG"[..]),
+        ("letter.docx", &b"PK"[..]),
+        ("form.pdf", &b"%PDF-1.7"[..]),
+    ] {
+        let parts: &[Part<'_>] = &[
+            ("template", Some("page.txt"), b"x"),
+            ("partials", Some(name), body),
+            ("data", None, b"{}"),
+        ];
+        let res = pair
+            .b
+            .clone()
+            .oneshot(post("/v1/render", parts))
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST, "{name}");
+    }
+
+    // A text part named as the template names it, such as an alias, is a partial.
+    let parts: &[Part<'_>] = &[
+        (
+            "template",
+            Some("page.txt"),
+            b"{% import 'tax' as t %}{{ t.rate() }}",
+        ),
+        (
+            "partials",
+            Some("tax"),
+            b"{% macro rate() %}16%{% endmacro %}",
+        ),
+        ("data", None, b"{}"),
+    ];
+    let res = pair
+        .b
+        .clone()
+        .oneshot(post("/v1/render", parts))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(String::from_utf8(bytes(res).await).unwrap(), "16%");
+}
+
+#[tokio::test]
+async fn partials_left_in_comments_or_optional_are_not_needed() {
+    let pair = two_replicas(|_| {});
+    let sign = store_text(
+        &pair.a,
+        "sign.txt",
+        b"{% macro sign() %}EUR {% endmacro %}",
+        None,
+    )
+    .await;
+    assert_eq!(
+        set_alias(&pair.a, "sign", &sign, None).await.status(),
+        StatusCode::CREATED
+    );
+    assert_eq!(
+        set_alias(&pair.a, "sign.txt", &sign, None).await.status(),
+        StatusCode::CREATED
+    );
+    let render = |parts: Vec<(&'static str, Option<String>, Vec<u8>)>| {
+        let app = pair.b.clone();
+        async move {
+            let owned: Vec<Part<'_>> = parts
+                .iter()
+                .map(|(field, name, body)| (*field, name.as_deref(), body.as_slice()))
+                .collect();
+            app.oneshot(post("/v1/render", &owned)).await.unwrap()
+        }
+    };
+    let part = |field: &'static str, name: Option<&str>, body: &[u8]| {
+        (field, name.map(str::to_string), body.to_vec())
+    };
+
+    // A commented-out include, one in a raw block and one under `ignore missing`.
+    let res = render(vec![
+        part(
+            "template",
+            Some("page.txt"),
+            b"{# {% include 'gone' %} #}{% raw %}{% include 'gone' %}{% endraw %}|{% include ['gone', 'sign'] ignore missing %}{% import 'sign' as s %}{{ s.sign() }}",
+        ),
+        part("data", None, b"{}"),
+    ])
+    .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(
+        String::from_utf8(bytes(res).await).unwrap(),
+        "{% include 'gone' %}|EUR "
+    );
+
+    // Parts the template never names do not count against the limits.
+    let mut parts = vec![
+        part("template", Some("page.txt"), b"plain"),
+        part("data", None, b"{}"),
+    ];
+    for i in 0..70 {
+        parts.push(part("partials", Some(&format!("p{i}.txt")), b"x"));
+    }
+    assert_eq!(render(parts).await.status(), StatusCode::OK);
+
+    // A template that names more partials than one render may use is refused
+    // before they are looked up, found or not.
+    let many: String = (0..70)
+        .map(|i| format!("{{% include 'p{i}' ignore missing %}}"))
+        .collect();
+    let res = render(vec![
+        part("template", Some("page.txt"), many.as_bytes()),
+        part("data", None, b"{}"),
+    ])
+    .await;
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert!(
+        String::from_utf8(bytes(res).await)
+            .unwrap()
+            .contains("at most 64 partials")
+    );
+
+    // A part's name is kept whole, folders and all.
+    let res = render(vec![
+        part(
+            "template",
+            Some("page.txt"),
+            b"{% include 'parts/footer.txt' %}",
+        ),
+        part("partials", Some("parts/footer.txt"), b"F"),
+        part("data", None, b"{}"),
+    ])
+    .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(String::from_utf8(bytes(res).await).unwrap(), "F");
+
+    // A tag that picks its partial from a variable keeps every part.
+    let res = render(vec![
+        part("template", Some("page.txt"), b"{% include which %}"),
+        part("partials", Some("a.txt"), b"A"),
+        part("data", None, br#"{"which": "a.txt"}"#),
+    ])
+    .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(String::from_utf8(bytes(res).await).unwrap(), "A");
+
+    // Validation says when a part stands in for a stored template.
+    let parts: &[Part<'_>] = &[
+        (
+            "template",
+            Some("page.txt"),
+            b"{% import 'sign.txt' as s %}{{ s.sign() }}",
+        ),
+        (
+            "partials",
+            Some("sign.txt"),
+            b"{% macro sign() %}KES {% endmacro %}",
+        ),
+        ("data", None, b"{}"),
+    ];
+    let res = pair
+        .b
+        .clone()
+        .oneshot(post("/v1/templates/validate", parts))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let found = json(res).await;
+    let diags = found["diagnostics"].as_array().unwrap();
+    assert!(
+        diags.iter().any(|d| d["severity"] == "warning"
+            && d["message"]
+                .as_str()
+                .unwrap()
+                .contains("stands in for the stored template")),
+        "{found}"
+    );
+}
+
+#[tokio::test]
+async fn partials_that_use_each_other_in_a_circle_stop() {
+    let pair = two_replicas(|_| {});
+    let parts: &[Part<'_>] = &[
+        ("template", Some("page.txt"), b"{% include 'a.txt' %}"),
+        ("partials", Some("a.txt"), b"a{% include 'b.txt' %}"),
+        ("partials", Some("b.txt"), b"b{% include 'a.txt' %}"),
+        ("data", None, b"{}"),
+    ];
+    let res = pair
+        .a
+        .clone()
+        .oneshot(post("/v1/render", parts))
+        .await
+        .unwrap();
+    // Each is fetched once; the render itself runs out of fuel or depth.
+    assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}

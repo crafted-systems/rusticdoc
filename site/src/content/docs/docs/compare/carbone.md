@@ -9,22 +9,22 @@ sidebar:
 Carbone and rusticdoc both fill documents made in Word, LibreOffice or other editors with JSON data, and convert the result to PDF. They differ in template syntax, licensing, how they're offered, and what happens when data is missing.
 
 - **Carbone** is a report generator. You write tags like `{d.companyName}` into a template, and Carbone injects JSON data, then converts the result with LibreOffice or another converter. It's offered as a hosted service, Carbone Cloud, as a self-hosted Docker image or binary, Carbone On-Premise, and as a Node.js library.
-- **rusticdoc** is a self-hosted document service. It fills Office, text, HTML and PDF form templates from JSON with a Jinja-style syntax, converts the result with LibreOffice or Fagus, and finishes it with PDF operations.
+- **rusticdoc** is a document service you run yourself, or use hosted as rusticdoc Cloud. It fills Office, text, HTML and PDF form templates from JSON with a Jinja-style syntax, converts the result with LibreOffice or Fagus, and finishes it with PDF operations.
 
 ## At a glance
 
 | | rusticdoc | Carbone |
 |---|---|---|
 | What it is | A document service that fills templates from JSON, converts them and runs PDF operations | A report generator that injects JSON into templates and converts the result |
-| Licence | Apache 2.0, one edition | The Node.js library is source-available under the Carbone Code License. On-Premise runs under the Carbone On-Premise License, and its Enterprise features need a paid licence. Carbone Cloud has paid plans and a free sandbox |
-| How you run it | A container image or a CLI, on your own infrastructure | Carbone Cloud, a hosted API. Carbone On-Premise, a Docker image or binary, which runs Community features without a licence. The Community Edition as a Node.js library, one major version behind |
+| Licence | Apache 2.0, one edition. rusticdoc Cloud has [plans](/pricing/), from free | The Node.js library is source-available under the Carbone Code License. On-Premise runs under the Carbone On-Premise License, and its Enterprise features need a paid licence. Carbone Cloud has paid plans and a free sandbox |
+| How you run it | A container image or a CLI, on your own infrastructure, or rusticdoc Cloud | Carbone Cloud, a hosted API. Carbone On-Premise, a Docker image or binary, which runs Community features without a licence. The Community Edition as a Node.js library, one major version behind |
 | Templates it fills | DOCX, ODT, XLSX, ODS, PPTX, ODP, PDF forms, and text formats such as `.html`, `.md`, `.csv`, `.xml`, `.json` and `.svg` | DOCX, XLSX, PPTX, ODT, ODS, ODP, ODG, PDF forms, HTML, Markdown, CSV, TXT, XML, SVG and IDML |
 | Template syntax | Jinja-style, evaluated by minijinja: `{{ customer.name }}`, `{% for %}`, `{% if %}`, filters with `\|` | Single tags with a data path and formatters chained with `:`, such as `{d.name:upperCase}`. Loops are marked with `[i]` and `[i+1]` |
 | Missing values | Stop the render with an error, unless the template gives a default | Resolve to empty |
 | Conversion engines | LibreOffice for Office files, Fagus for HTML | LibreOffice by default. Carbone ICE for DOCX and ODT to PDF, Chromium for HTML and SVG, and OnlyOffice for Office files |
 | Images, charts, barcodes, HTML | In Office templates, in every deployment. Images come as base64 or data URLs only, and are never fetched | Enterprise features. Images come from a public URL or a base64 data URI |
 | PDF operations | Merge, split, overlay, rotate, watermark, stamp, flatten, optimize, encrypt, metadata, bookmarks, embedded files, Factur-X, PDF/A, PDF/UA, image and certificate signatures | PDF export options for PDF/A, encryption, permissions and watermark. Enterprise features append PDFs, attach files and place signature fields for an e-signature provider |
-| Hosting | Self-hosted only | Hosted or self-hosted |
+| Hosting | Hosted or self-hosted | Hosted or self-hosted |
 
 ## Where they differ
 
@@ -59,7 +59,7 @@ Carbone can download a picture from a URL in your data. rusticdoc never fetches 
 
 Carbone offers several converters, including Chromium for HTML and Carbone ICE, which writes PDFs from DOCX and ODT without an office suite. rusticdoc has LibreOffice and Fagus, and no browser.
 
-Carbone Cloud is a hosted API. rusticdoc has no hosted service: every call goes to your own deployment.
+Carbone Cloud is a hosted API. So is [rusticdoc Cloud](/docs/cloud/), which runs the same engine as the open-source image, with every rendering feature on every plan; plans differ in volume and limits.
 
 ### Spreadsheets and presentations
 
@@ -127,7 +127,7 @@ curl -F template=@invoice.docx -F "data=<invoice.json" \
 
 Carbone is the better fit when:
 
-- You want a hosted API, or a support contract from the vendor.
+- You want a support contract from the vendor.
 - Your templates are in formats rusticdoc doesn't fill, such as ODG or IDML.
 - You need Chromium to convert HTML, or a converter that doesn't need an office suite.
 - Your data holds image URLs that the service should download.

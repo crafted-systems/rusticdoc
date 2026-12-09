@@ -1,0 +1,68 @@
+---
+// One of the cloud's three policies: /terms/, /privacy/ or /refunds/. The text
+// is src/content/legal/<name>.md, drawn as it is written; the page around it
+// adds the other two policies and a way to ask about them.
+import { getEntry, render } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import { SUPPORT_EMAIL } from '../site';
+
+export type Policy = 'terms' | 'privacy' | 'refunds';
+interface Props {
+  policy: Policy;
+}
+const { policy } = Astro.props;
+const entry = await getEntry('legal', policy);
+if (!entry) throw new Error(`no policy ${policy} in src/content/legal`);
+const { Content } = await render(entry);
+const body = entry.body ?? '';
+const title = body.match(/^# (.+)$/m)?.[1] ?? policy;
+const descriptions: Record<Policy, string> = {
+  terms: 'The agreement between you and Crafted Systems Limited for the use of rusticdoc Cloud.',
+  privacy: 'What personal data rusticdoc Cloud handles, why, for how long and who else handles it.',
+  refunds: 'When rusticdoc Cloud refunds a payment, and how to ask for one.',
+};
+const all: { key: Policy; label: string }[] = [
+  { key: 'terms', label: 'Terms of Service' },
+  { key: 'privacy', label: 'Privacy Policy' },
+  { key: 'refunds', label: 'Refund Policy' },
+];
+---
+<Base title={`rusticdoc Cloud ${title}`} description={descriptions[policy]} path={`/${policy}/`} tone="paper">
+  <div class="legal">
+    <aside class="legal-side" aria-label="Policies">
+      <p class="legal-side-title">rusticdoc Cloud policies</p>
+      <ul>
+        {all.map((p) => (
+          <li><a href={`/${p.key}/`} aria-current={p.key === policy ? 'page' : undefined}>{p.label}</a></li>
+        ))}
+      </ul>
+      <p class="legal-side-note">The self-hosted engine is software you run yourself under the <a href="https://github.com/crafted-systems/rusticdoc/blob/main/LICENSE">Apache-2.0 licence</a>. These policies are for the hosted service only.</p>
+      <p class="legal-side-note">Questions: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
+    </aside>
+    <article class="legal-text prose">
+      <Content />
+    </article>
+  </div>
+</Base>
+
+<style>
+  .legal {
+    display: grid; grid-template-columns: 15rem minmax(0, 44rem); gap: clamp(2rem, 6vw, 5rem);
+    padding: clamp(3rem, 7vw, 5rem) var(--gutter) clamp(4rem, 8vw, 6rem);
+  }
+  .legal-side { position: sticky; top: 6rem; align-self: start; font-size: 0.95rem; }
+  .legal-side-title { font-weight: 600; margin: 0 0 0.6rem; }
+  .legal-side ul { list-style: none; margin: 0 0 1.5rem; padding: 0; display: grid; gap: 0.15rem; }
+  .legal-side li a { display: block; padding: 0.35rem 0.7rem; border-left: 2px solid var(--line); color: var(--ink-soft); text-decoration: none; }
+  .legal-side li a:hover { color: var(--ink); border-left-color: var(--line-strong); }
+  .legal-side li a[aria-current='page'] { color: var(--ink); font-weight: 600; border-left-color: var(--blue); }
+  .legal-side-note { color: var(--ink-soft); line-height: 1.5; margin: 0 0 0.9rem; }
+  .legal-text :global(h1) { font-size: clamp(2.2rem, 4.8vw, 3.2rem); font-weight: 650; letter-spacing: -0.03em; line-height: 1.04; margin: 0 0 0.5em; }
+  .legal-text :global(h1 + p) { color: var(--ink-soft); }
+  .legal-text :global(h2) { font-size: 1.35rem; margin: 2.2em 0 0.6em; }
+  .legal-text :global(p), .legal-text :global(li) { color: var(--body); line-height: 1.65; }
+  @media (max-width: 860px) {
+    .legal { grid-template-columns: minmax(0, 1fr); }
+    .legal-side { position: static; order: 2; border-top: 1px solid var(--line); padding-top: 1.5rem; }
+  }
+</style>

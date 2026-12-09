@@ -7,14 +7,12 @@
 // same keys. `npm run check:words` fails on a missing key, placeholder or tag.
 // A new language also goes in TRANSLATIONS in astro.config.mjs.
 import en from './locales/en.json';
-import sw from './locales/sw.json';
 import fr from './locales/fr.json';
 import de from './locales/de.json';
 import es from './locales/es.json';
 
 export const LANGUAGES = [
   { code: 'en', name: 'English' },
-  { code: 'sw', name: 'Kiswahili' },
   { code: 'fr', name: 'Français' },
   { code: 'de', name: 'Deutsch' },
   { code: 'es', name: 'Español' },
@@ -23,7 +21,7 @@ export const LANGUAGES = [
 export type Lang = (typeof LANGUAGES)[number]['code'];
 export type Words = typeof en;
 
-const WORDS: Record<Lang, Words> = { en, sw, fr, de, es };
+const WORDS: Record<Lang, Words> = { en, fr, de, es };
 
 /** The languages other than English, which are built under their own path. */
 export const TRANSLATIONS = LANGUAGES.map((l) => l.code).filter((code) => code !== 'en');
@@ -32,7 +30,7 @@ export const TRANSLATIONS = LANGUAGES.map((l) => l.code).filter((code) => code !
 export const words = (lang: Lang): Words => WORDS[lang];
 
 /** The pages that exist in every language, by their English path. */
-const TRANSLATED = ['/', '/about/'];
+const TRANSLATED = ['/', '/about/', '/cloud/', '/pricing/', '/open-source/'];
 
 /**
  * A link to a site page in a language: '/about/' becomes '/fr/about/' and

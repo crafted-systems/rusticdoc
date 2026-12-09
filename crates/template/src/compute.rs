@@ -6,7 +6,10 @@
 //! - number filters: `avg`, `ceil`, `floor`, `words`;
 //! - date arithmetic: `date_add`, `date_sub`, `start_of`, `end_of`,
 //!   `date_diff`, and the `now()` function;
-//! - `duration`, for an interval in milliseconds or ISO 8601.
+//! - `duration`, for an interval in milliseconds or ISO 8601;
+//! - the Jinja extras in `compat`: Python-style methods, `joiner`, `cycler`,
+//!   `wordwrap`, `wordcount`, `center`, `striptags`, `filesizeformat` and
+//!   `xmlattr`.
 //!
 //! Dates are read the way the `date` filter reads them and are returned as
 //! ISO 8601 strings, so `date` can print the result. All arithmetic is on
@@ -34,6 +37,7 @@ pub const MAX_WORDS: f64 = 1e15;
 /// setting, the default language of `words`.
 pub fn add_filters(env: &mut Environment<'_>, lang: Option<&str>) {
     crate::qrdata::add_filters(env);
+    crate::compat::add(env);
     env.add_test("empty", is_empty);
     env.add_filter("truncate", truncate);
     env.add_filter("unaccent", unaccent);

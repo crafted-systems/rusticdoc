@@ -7,6 +7,7 @@ use std::time::Duration;
 use anyhow::{Context, bail};
 use clap::{Args, Parser, Subcommand};
 
+mod cloud;
 #[cfg(target_os = "linux")]
 mod init;
 mod pdf;
@@ -33,10 +34,14 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Fill a template and run the steps, writing one file.
+    /// Fill a template and run the steps, writing one file. The partials it
+    /// includes, imports or extends are read from files beside it.
     Render(RenderArgs),
     /// Convert one or more documents.
     Convert(ConvertArgs),
+    /// Use rusticdoc Cloud: sign in with an API key, manage templates, render,
+    /// and read jobs and usage.
+    Cloud(cloud::CloudArgs),
     /// Run the HTTP service. Settings come from RUSTICDOC_* variables.
     Serve {
         /// Address to listen on.
@@ -56,13 +61,15 @@ enum Command {
     /// PDF operations: merge, split, rotate, flatten, optimize, encrypt,
     /// metadata, bookmarks, embed, watermark, stamp, sign, factur-x, forms.
     Pdf(pdf::PdfArgs),
-    /// Check a template against sample data and list every problem.
+    /// Check a template against sample data and list every problem. The
+    /// partials it uses are read from files beside it.
     Validate {
         template: PathBuf,
         #[arg(short, long)]
         data: Option<PathBuf>,
         /// The language to render in. Each literal key passed to `t` with no
-        /// translation for it is a warning.
+        /// translation for it is a warning, as is each plural form a key
+        /// passed with a `count` lacks.
         #[arg(long)]
         lang: Option<String>,
         /// JSON file of translations by language, as the service's
@@ -262,6 +269,14 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
                 Err(e) => bail!("health request failed: {e}"),
             }
         }
+        Command::Cloud(args) => {
+            // No logging is set up here, so nothing about a request (its
+            // headers included) is ever written to a log.
+            if let Err(error) = cloud::run(args).await {
+                eprintln!("error: {error}");
+                std::process::exit(1);
+            }
+        }
         Command::Pdf(args) => {
             init_cli_logs(&config);
             pdf::run(&config, args).await?;
@@ -274,8 +289,9 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
         } => {
             let doc = read_doc(&template)?;
             let data = read_json(data.as_deref())?;
-            let options =
+            let mut options =
                 translate::render_options(&config, lang.as_deref(), translations.as_deref(), None)?;
+            options.partials = translate::local_partials(&template, &doc)?;
             let problems = rusticdoc_core::template::validate(
                 &doc,
                 &data,
@@ -323,6 +339,7 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
             init_cli_logs(&config);
             let pipeline = pipeline(&config);
             let template = read_doc(&args.template)?;
+            let partials = translate::local_partials(&args.template, &template)?;
             let mut req = RenderRequest::new(template);
             req.data = read_json(args.data.as_deref())?;
             req.ctx = read_json(args.ctx.as_deref())?;
@@ -332,6 +349,7 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
                 args.translations.as_deref(),
                 args.timezone.as_deref(),
             )?;
+            req.render_options.partials = partials;
             let mut fields = BTreeMap::new();
             fields.insert("to".into(), args.to.clone());
             fields.insert("pdfa".into(), args.pdfa.clone());

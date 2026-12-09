@@ -8,7 +8,7 @@ metadata:
 
 # rusticdoc API
 
-rusticdoc is a self-hosted document service: one container, usually on port 9027, with no hosted version. It fills templates from JSON, converts with LibreOffice or Fagus, and runs PDF steps, all in one multipart request. This skill describes rusticdoc 0.9.0. Folder paths below are relative to this skill's folder. For writing the templates themselves, use the `rusticdoc-templates` skill.
+rusticdoc is a document service you run yourself, one container usually on port 9027, or use hosted as rusticdoc Cloud at `https://api.rusticdoc.com` with the same routes. It fills templates from JSON, converts with LibreOffice or Fagus, and runs PDF steps, all in one multipart request. This skill describes rusticdoc 0.9.0. Folder paths below are relative to this skill's folder. For writing the templates themselves, use the `rusticdoc-templates` skill. For the cloud's keys, plans, limits, CLI and MCP server, use the `rusticdoc-cloud` skill.
 
 ## 1. Before calling it
 
@@ -46,7 +46,7 @@ Requests are multipart forms unless noted. Every response carries `x-request-id`
 |---|---|
 | `template` | The file. The first file part left after `data` and `ctx` takes this role, whatever its name |
 | `templateId` | A stored template's id or alias, instead of a file. Both together are a `400` |
-| `data` | A JSON object, as text (`-F "data=<data.json"`) or as a file (`-F data=@data.json`). **Office templates and PDFs are only filled when `data` is a non-empty object**, otherwise they come back unchanged |
+| `data` | A JSON object, as text (`-F "data=<data.json"`) or as a file (`-F data=@data.json`). A PDF is only filled when `data` is a non-empty object. A template with tags renders even with no `data`, so a missing value gets a `422` naming it. An Office file with no tags comes back as sent |
 | `steps` | Comma-separated and run in order (section 3) |
 | `to` | The format for `convert`: `pdf` (default), `docx`, `xlsx`, `pptx`, `odt`, `ods`, `odp`, `html`, `txt` |
 | `lang`, `timezone`, `currency`, `translations` | Settings that win over the template's |
