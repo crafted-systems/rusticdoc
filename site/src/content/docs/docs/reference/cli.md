@@ -15,7 +15,7 @@ Templates in, documents out. Run `serve` for the HTTP API.
 Usage: rusticdoc [OPTIONS] <COMMAND>
 
 Commands:
-  render          Fill a template and run the steps, writing one file
+  render          Fill a template and run the steps, writing one file. The partials it includes, imports or extends are read from files beside it
   convert         Convert one or more documents
   cloud           Use rusticdoc Cloud: sign in with an API key, manage templates, render, and read jobs and usage
   serve           Run the HTTP service. Settings come from RUSTICDOC_* variables
@@ -23,7 +23,7 @@ Commands:
   health          Check a running service, for container health checks. Exits 0 when up
   engines         Show the engines this machine has
   pdf             PDF operations: merge, split, rotate, flatten, optimize, encrypt, metadata, bookmarks, embed, watermark, stamp, sign, factur-x, forms
-  validate        Check a template against sample data and list every problem
+  validate        Check a template against sample data and list every problem. The partials it uses are read from files beside it
   translate       Create or update `<lang>.json` with the keys templates pass to `t`. Translations already there are kept, new keys get an empty text, and keys no template uses any more are listed, not removed
   webhook-secret  Print the key webhook deliveries are signed with, in hex: the bytes of RUSTICDOC_WEBHOOK_SECRET. A receiver decodes it and verifies with it
   help            Print this message or the help of the given subcommand(s)
@@ -37,7 +37,7 @@ Options:
 ### rusticdoc render
 
 ```text
-Fill a template and run the steps, writing one file
+Fill a template and run the steps, writing one file. The partials it includes, imports or extends are read from files beside it
 
 Usage: rusticdoc render [OPTIONS] <TEMPLATE>
 
@@ -115,7 +115,7 @@ Commands:
   status     Show the profile, the API URL, the key's prefix and where it came from, and this period's use when the key may read it
   templates  List, show, upload, download and delete stored templates
   render     Render a stored template, or a template file, and save the result
-  validate   Check a template file against sample data and list every problem. Exits 1 when it would not render
+  validate   Check a template file against sample data and list every problem. Exits 1 when it would not render. Partials beside it go with it, as for `render --file`
   convert    Convert documents, and save the result
   jobs       Follow background jobs and collect their files
   usage      Show this period's use: the plan, documents made and included
@@ -373,25 +373,26 @@ Arguments:
   [REF]  A stored template's id, or an alias as `name` or `name@version`
 
 Options:
-      --file <TEMPLATE>     Render this template file instead of a stored template
-      --profile <NAME>      The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
-  -v, --verbose...          Log verbosity: -v for debug, -vv for trace
-      --api-url <URL>       The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
-  -d, --data <FILE>         JSON file with the data the template sees
-      --timeout <SECS>      Seconds to wait for an answer [default: 300]
-      --to <FMT>            Output format for `convert`: pdf, docx, xlsx, pptx, odt, ods, odp, html, txt or eml
-  -q, --quiet               Print nothing on stderr but errors: no live-key notice, no "wrote" line
-  -s, --steps <LIST>        Steps in order, comma-separated: convert, pdfa, merge, watermark, …
-  -F, --field <NAME=VALUE>  Another form field: name=value, name=@file (sent as a file) or name=<file (the file's text). Repeat it for each
-  -o, --output <PATH>       Where to write the file, or `-` for stdout. By default the name the service gives it, in the current directory
-      --force               Replace the file if it exists
-  -h, --help                Print help
+      --file <TEMPLATE>        Render this template file instead of a stored template. The partials it includes or imports go with it, read from files beside it
+      --profile <NAME>         The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+  -v, --verbose...             Log verbosity: -v for debug, -vv for trace
+      --api-url <URL>          The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+  -d, --data <FILE>            JSON file with the data the template sees
+      --timeout <SECS>         Seconds to wait for an answer [default: 300]
+      --to <FMT>               Output format for `convert`: pdf, docx, xlsx, pptx, odt, ods, odp, html, txt or eml
+  -q, --quiet                  Print nothing on stderr but errors: no live-key notice, no "wrote" line
+  -s, --steps <LIST>           Steps in order, comma-separated: convert, pdfa, merge, watermark, …
+  -F, --field <NAME=VALUE>     Another form field: name=value, name=@file (sent as a file) or name=<file (the file's text). Repeat it for each
+      --idempotency-key <KEY>  Name this request, such as by an order number, so a repeat is not made twice: sent again with the same key within a day, it is refused instead of counted again. The same key with a different request is refused too. 1 to 255 printable characters, no spaces
+  -o, --output <PATH>          Where to write the file, or `-` for stdout. By default the name the service gives it, in the current directory
+      --force                  Replace the file if it exists
+  -h, --help                   Print help
 ```
 
 #### rusticdoc cloud validate
 
 ```text
-Check a template file against sample data and list every problem. Exits 1 when it would not render
+Check a template file against sample data and list every problem. Exits 1 when it would not render. Partials beside it go with it, as for `render --file`
 
 Usage: rusticdoc cloud validate [OPTIONS] <TEMPLATE>
 
@@ -419,16 +420,17 @@ Arguments:
   <FILES>...  Documents to convert
 
 Options:
-      --profile <NAME>  The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
-      --to <FMT>        Output format: pdf, docx, xlsx, pptx, odt, ods, odp, html or txt
-  -v, --verbose...      Log verbosity: -v for debug, -vv for trace
-      --api-url <URL>   The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
-      --merge           Merge all inputs into one PDF instead of a ZIP of them
-  -o, --output <PATH>   Where to write the file, or `-` for stdout. By default the name the service gives it, in the current directory
-      --timeout <SECS>  Seconds to wait for an answer [default: 300]
-      --force           Replace the file if it exists
-  -q, --quiet           Print nothing on stderr but errors: no live-key notice, no "wrote" line
-  -h, --help            Print help
+      --profile <NAME>         The profile: one stored key and the API URL it is for [env: RUSTICDOC_CLOUD_PROFILE] [default: default]
+      --to <FMT>               Output format: pdf, docx, xlsx, pptx, odt, ods, odp, html or txt
+  -v, --verbose...             Log verbosity: -v for debug, -vv for trace
+      --api-url <URL>          The API URL. By default the profile's, else https://api.rusticdoc.com. https:// only, or http:// to 127.0.0.1, ::1 or localhost [env: RUSTICDOC_CLOUD_URL]
+      --merge                  Merge all inputs into one PDF instead of a ZIP of them
+      --idempotency-key <KEY>  Name this request, such as by an order number, so a repeat is not made twice: sent again with the same key within a day, it is refused instead of counted again. The same key with a different request is refused too. 1 to 255 printable characters, no spaces
+      --timeout <SECS>         Seconds to wait for an answer [default: 300]
+  -o, --output <PATH>          Where to write the file, or `-` for stdout. By default the name the service gives it, in the current directory
+  -q, --quiet                  Print nothing on stderr but errors: no live-key notice, no "wrote" line
+      --force                  Replace the file if it exists
+  -h, --help                   Print help
 ```
 
 #### rusticdoc cloud jobs
@@ -570,11 +572,14 @@ Options:
       --yes
           Send a DELETE without asking
 
-  -o, --output <PATH>
-          Write the answer to this file, whatever it is, or `-` for stdout
+      --idempotency-key <KEY>
+          Send this as the Idempotency-Key header: a render, a background job or a pipeline run sent again with the same key is not made twice. 1 to 255 printable characters, no spaces
 
   -q, --quiet
           Print nothing on stderr but errors: no live-key notice, no "wrote" line
+
+  -o, --output <PATH>
+          Write the answer to this file, whatever it is, or `-` for stdout
 
       --force
           Replace the output file if it exists
@@ -1011,7 +1016,7 @@ Options:
 ### rusticdoc validate
 
 ```text
-Check a template against sample data and list every problem
+Check a template against sample data and list every problem. The partials it uses are read from files beside it
 
 Usage: rusticdoc validate [OPTIONS] <TEMPLATE>
 
@@ -1021,7 +1026,7 @@ Arguments:
 Options:
   -d, --data <DATA>                  
   -v, --verbose...                   Log verbosity: -v for debug, -vv for trace
-      --lang <LANG>                  The language to render in. Each literal key passed to `t` with no translation for it is a warning
+      --lang <LANG>                  The language to render in. Each literal key passed to `t` with no translation for it is a warning, as is each plural form a key passed with a `count` lacks
       --translations <TRANSLATIONS>  JSON file of translations by language, as the service's `translations` field
   -h, --help                         Print help
 ```

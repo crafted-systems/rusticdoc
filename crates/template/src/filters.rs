@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use chrono::format::{Fixed, Item, Numeric, StrftimeItems};
 use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
-use minijinja::value::Value;
+use minijinja::value::{Kwargs, Value, ValueKind};
 use minijinja::{AutoEscape, Environment, Error, ErrorKind, UndefinedBehavior};
 
 use crate::locale::{self, DateNames, Decimals, LocaleData, Zone};
@@ -347,6 +347,85 @@ impl Context {
     fn excel_date(&self, value: &Value) -> Result<Value, Error> {
         excel_date(value, self.timezone.as_deref())
     }
+
+    /// `t`, `t(count=n)` and `t(name=…)`. With `count`, the text is the
+    /// plural form `key.one`, `key.few` and so on that `n` takes in the
+    /// render's language, else `key.other`, else `key`. Each argument then
+    /// fills its `{name}` in the text, in one pass, so a value is never read
+    /// for placeholders itself: `count` as `number` writes it, anything else
+    /// as it prints, numbers without grouping (a year stays `2026`). `{{` and
+    /// `}}` write a brace.
+    fn translate(&self, key: &str, kwargs: &Kwargs, lenient: bool) -> Result<String, Error> {
+        let names: Vec<String> = kwargs.args().map(str::to_string).collect();
+        if names.is_empty() {
+            return Ok(self.translator.translate(key));
+        }
+        let mut values = std::collections::BTreeMap::new();
+        for name in &names {
+            values.insert(name.as_str(), kwargs.get::<Value>(name)?);
+        }
+        let text = match values.get("count") {
+            None => self.translator.translate(key),
+            Some(n) => {
+                let written = match n.kind() {
+                    ValueKind::Number => n.to_string(),
+                    ValueKind::String if crate::plural::is_number(n.as_str().unwrap_or("")) => {
+                        n.as_str().unwrap_or_default().trim().to_string()
+                    }
+                    ValueKind::Undefined | ValueKind::None if lenient => String::new(),
+                    kind => {
+                        return Err(Error::new(
+                            ErrorKind::InvalidOperation,
+                            format!("t: count is a number, got {kind} {n}"),
+                        ));
+                    }
+                };
+                let category = crate::plural::category(self.translator.lang(), &written);
+                self.translator.translate_plural(key, category)
+            }
+        };
+        let mut out = String::with_capacity(text.len());
+        let mut rest = text.as_str();
+        while let Some(at) = rest.find(['{', '}']) {
+            out.push_str(&rest[..at]);
+            let tail = &rest[at..];
+            if tail.starts_with("{{") || tail.starts_with("}}") {
+                out.push_str(&tail[..1]);
+                rest = &tail[2..];
+                continue;
+            }
+            let filled = tail.strip_prefix('{').and_then(|inner| {
+                let end = inner.find('}')?;
+                let value = values.get(&inner[..end])?;
+                Some((value, &inner[..end], end + 2))
+            });
+            match filled {
+                Some((value, name, len)) => {
+                    out.push_str(&self.placeholder(name, value)?);
+                    rest = &tail[len..];
+                }
+                None => {
+                    out.push_str(&tail[..1]);
+                    rest = &tail[1..];
+                }
+            }
+        }
+        out.push_str(rest);
+        Ok(out)
+    }
+
+    /// How `t` writes the value of `{name}`.
+    fn placeholder(&self, name: &str, value: &Value) -> Result<String, Error> {
+        Ok(match value.kind() {
+            ValueKind::Number if name == "count" => {
+                number(f64::try_from(value.clone())?, None, self.locale)?
+            }
+            ValueKind::Undefined | ValueKind::None => String::new(),
+            _ => value
+                .as_str()
+                .map_or_else(|| value.to_string(), str::to_string),
+        })
+    }
 }
 
 /// Adds `currency`, `number`, `date`, `excel_date` and `t` reading `ctx`. When `lenient`,
@@ -393,13 +472,16 @@ pub(crate) fn add_document_filters(
         }
         c.excel_date(&value)
     });
-    env.add_filter("t", move |key: Value| -> Result<Value, Error> {
-        if lenient && key.is_undefined() {
-            return Ok(key);
-        }
-        let key = key.as_str().map_or_else(|| key.to_string(), str::to_string);
-        Ok(Value::from(ctx.translator.translate(&key)))
-    });
+    env.add_filter(
+        "t",
+        move |key: Value, kwargs: Kwargs| -> Result<Value, Error> {
+            if lenient && key.is_undefined() {
+                return Ok(key);
+            }
+            let key = key.as_str().map_or_else(|| key.to_string(), str::to_string);
+            ctx.translate(&key, &kwargs, lenient).map(Value::from)
+        },
+    );
 }
 
 /// Puts a render's settings into an environment made by
@@ -512,5 +594,130 @@ mod tests {
             )
             .unwrap();
         assert_eq!(out, "a&lt;b&amp;c<br/>d|bonjour|bye|2,00\u{a0}€|<r/>");
+    }
+
+    fn translated(lang: &str, source: &str, ctx: minijinja::Value) -> String {
+        let mut settings = Settings::default();
+        for (k, v) in [
+            ("items.one", "{count} item"),
+            ("items.other", "{count} items"),
+            ("items.one.fr", "{count} article"),
+            ("items.many.fr", "{count} d’articles"),
+            ("items.other.fr", "{count} articles"),
+            ("items.one.pl", "{count} pozycja"),
+            ("items.few.pl", "{count} pozycje"),
+            ("items.many.pl", "{count} pozycji"),
+            ("hello", "Hello {name}"),
+            ("hello.fr", "Bonjour {name}"),
+            ("files.other", "{count} files"),
+        ] {
+            settings.translations.insert(k.into(), v.into());
+        }
+        settings.lang = (!lang.is_empty()).then(|| lang.to_string());
+        let env = environment_for(&settings, "");
+        env.render_str(source, ctx).unwrap()
+    }
+
+    #[test]
+    fn t_picks_the_plural_form_of_the_language() {
+        let src = "{% for n in ns %}{{ 'items' | t(count=n) }}|{% endfor %}";
+        let ns = minijinja::context! { ns => vec![0, 1, 2, 5, 22, 1_000_000] };
+        assert_eq!(
+            translated("", src, ns.clone()),
+            "0 items|1 item|2 items|5 items|22 items|1,000,000 items|"
+        );
+        assert_eq!(
+            translated("fr", src, ns.clone()),
+            "0 article|1 article|2 articles|5 articles|22 articles|1\u{202f}000\u{202f}000 d’articles|"
+        );
+        assert_eq!(
+            translated("pl", src, ns),
+            "0 pozycji|1 pozycja|2 pozycje|5 pozycji|22 pozycje|1\u{a0}000\u{a0}000 pozycji|"
+        );
+        // Only `other`, and no key at all, both still work.
+        assert_eq!(
+            translated(
+                "",
+                "{{ 'files' | t(count=1) }}|{{ 'nope' | t(count=2) }}",
+                minijinja::context! {}
+            ),
+            "1 files|nope"
+        );
+        // A decimal keeps its decimals, and takes `other` in English.
+        assert_eq!(
+            translated("", "{{ 'items' | t(count=1.5) }}", minijinja::context! {}),
+            "1.5 items"
+        );
+    }
+
+    #[test]
+    fn t_fills_named_values() {
+        assert_eq!(
+            translated(
+                "fr",
+                "{{ 'hello' | t(name=who) }}",
+                minijinja::context! { who => "Ada" }
+            ),
+            "Bonjour Ada"
+        );
+        assert_eq!(
+            translated(
+                "",
+                "{{ 'hello' | t(name=who) }}",
+                minijinja::context! { who => "<Ada>" }
+            ),
+            "Hello &lt;Ada&gt;",
+            "the result is escaped like any value"
+        );
+        let settings = Settings {
+            lang: Some("en".into()),
+            ..Default::default()
+        };
+        for bad in ["[1]", "'abc'", "'1e3'"] {
+            let err = environment_for(&settings, "")
+                .render_str(
+                    &format!("{{{{ 'items' | t(count={bad}) }}}}"),
+                    minijinja::context! {},
+                )
+                .unwrap_err();
+            assert!(
+                err.to_string().contains("count is a number"),
+                "{bad}: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn t_fills_each_placeholder_once_and_writes_numbers_plainly() {
+        let mut settings = Settings::default();
+        for (k, v) in [
+            ("c", "© {year}, invoice {id}, {count} items"),
+            ("hi", "Hi {name}, {count} new"),
+            ("brace", "{{name}} is {name}; {unknown} stays"),
+        ] {
+            settings.translations.insert(k.into(), v.into());
+        }
+        let env = environment_for(&settings, "");
+        let render = |src: &str, ctx| env.render_str(src, ctx).unwrap();
+        // Only `count` is written as a number; a year or an id stays as it is.
+        assert_eq!(
+            render(
+                "{{ 'c' | t(year=2026, id=100234, count=1200) }}",
+                minijinja::context! {}
+            ),
+            "© 2026, invoice 100234, 1,200 items"
+        );
+        // A value that looks like a placeholder is not filled in turn.
+        assert_eq!(
+            render(
+                "{{ 'hi' | t(name=who, count=3) }}",
+                minijinja::context! { who => "{count}" }
+            ),
+            "Hi {count}, 3 new"
+        );
+        assert_eq!(
+            render("{{ 'brace' | t(name='Ada') }}", minijinja::context! {}),
+            "{name} is Ada; {unknown} stays"
+        );
     }
 }

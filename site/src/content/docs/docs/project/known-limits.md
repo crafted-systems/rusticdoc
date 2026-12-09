@@ -15,6 +15,11 @@ Read this list before you depend on rusticdoc. These are the things that don't w
 - Shapes that move along a loop are PowerPoint only. `shift` refuses other formats.
 - A [column loop](/docs/templates/office/#repeating-columns) works in XLSX only, can't sit inside another column loop, and moves only its own row. Rows above and below keep their columns, and merged cells, column widths, conditional formats, tables and print areas don't follow it.
 
+## Templates
+
+- An Office template can't `extends` a base, and can't `break` or `continue` a loop. Filter the loop with `{% for i in items if … %}` or slice it with `items[:10]` instead.
+- A partial must be named in text, as in `{% include "footer.txt" %}`, to be fetched from the store. A name held in a variable only finds a partial sent with the request.
+
 ## PDF output
 
 - Watermark and stamp text is Latin only.

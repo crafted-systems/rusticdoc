@@ -17,6 +17,7 @@ use minijinja::State;
 use serde::{Deserialize, Serialize};
 
 pub mod assets;
+mod compat;
 pub mod compute;
 pub mod filters;
 mod formats;
@@ -24,6 +25,8 @@ pub mod limit;
 pub mod locale;
 mod locale_data;
 mod package;
+pub mod partials;
+pub mod plural;
 mod program;
 mod properties;
 mod qrdata;
@@ -202,6 +205,10 @@ pub struct RenderOptions {
     /// Where `asset` finds the files a template names.
     #[serde(default, skip_serializing_if = "assets::AssetDirs::is_empty")]
     pub assets: assets::AssetDirs,
+    /// The text of each template this one may `include`, `import` or
+    /// `extends`, by the name its tags give. See [`partials`].
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub partials: BTreeMap<String, String>,
 }
 
 impl RenderOptions {
@@ -215,6 +222,7 @@ impl RenderOptions {
             && self.currency.is_none()
             && self.translations.is_empty()
             && self.dictionary.is_empty()
+            && self.partials.is_empty()
     }
 }
 
@@ -319,6 +327,7 @@ impl Compiled {
             filters::localize(&mut env, ctx);
         }
         assets::add_function(&mut env, &options.assets, true);
+        partials::install(&mut env, &options.partials, Some(self.format.line_break()));
         // `words` follows the request's language too.
         compute::add_filters(
             &mut env,
@@ -335,6 +344,31 @@ impl Compiled {
             keys.extend(translate::literal_keys(&tag.text));
         }
         keys
+    }
+
+    /// What `rusticdoc translate` lists: the keys used alone (with those the
+    /// settings translate), and the keys used with a `count`, whose
+    /// translations are plural forms. A key may be in both.
+    pub fn key_uses(
+        &self,
+    ) -> (
+        std::collections::BTreeSet<String>,
+        std::collections::BTreeSet<String>,
+    ) {
+        let mut plain = translate::settings_keys(&self.settings);
+        let mut counted = std::collections::BTreeSet::new();
+        for usage in self
+            .table
+            .iter()
+            .flat_map(|tag| translate::key_uses(&tag.text))
+        {
+            if usage.counted {
+                counted.insert(usage.key);
+            } else {
+                plain.insert(usage.key);
+            }
+        }
+        (plain, counted)
     }
 
     fn render_text(
@@ -580,6 +614,20 @@ fn build(format: Format, bytes: &[u8]) -> Result<Build> {
     rich::drop::check_tags(
         format, &entries, &parts, &tags, &ctxs, &alt_tags, &mut diags,
     );
+    for tag in &tags {
+        let program::TagKind::Stmt { name, .. } = &tag.kind else {
+            continue;
+        };
+        let refused = match name.as_str() {
+            // An Office document is its own layout: there is no base to extend.
+            "extends" => "extends doesn't work in Office templates; import macros from a text partial instead",
+            // The rest of a loop's body holds the XML that closes its row,
+            // paragraph or slide, so leaving it early would break the file.
+            "break" | "continue" => "break and continue don't work in Office templates; skip items with {% for i in items if i.qty %} or stop early with items[:10]",
+            _ => continue,
+        };
+        diags.push(to_diag(TemplateError::new(refused).at(tag.loc.clone())));
+    }
     let blocks = program::match_blocks(&tags, &mut diags);
     program::place_blocks(format, &mut parts, &tags, &ctxs, &blocks, &mut diags);
     workbook::Compile {
@@ -770,6 +818,7 @@ fn validate_within(
     let mut env = format.environment(&compiled.settings);
     env.set_undefined_behavior(minijinja::UndefinedBehavior::Chainable);
     assets::add_function(&mut env, &options.assets, true);
+    partials::install(&mut env, &options.partials, Some(format.line_break()));
     // A filter that refuses undefined input would end the probe at the first
     // missing value, so these pass it on for `__probe` to record.
     env.add_filter(
@@ -890,12 +939,7 @@ fn validate_within(
     }
     dedup(&mut diags);
     for tag in &compiled.table {
-        let keys = translate::literal_keys(&tag.text);
-        let missing = translate::missing_translations(
-            &compiled.settings,
-            options,
-            keys.iter().map(String::as_str),
-        );
+        let missing = translate::missing_for_tag(&compiled.settings, options, &tag.text);
         if !missing.is_empty() {
             let lang = translate::effective_lang(&compiled.settings, options).unwrap_or_default();
             diags.push(Diagnostic {

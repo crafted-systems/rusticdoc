@@ -1668,6 +1668,8 @@ pub fn standalone_source(tag: &Tag) -> Option<String> {
             "if" | "elif" => format!("{{% if {rest} %}}{{% endif %}}"),
             "else" | "endif" | "endfor" | "endset" | "endwith" | "endmacro" | "endblock"
             | "endfilter" | "endcall" | "endraw" | "endautoescape" => return None,
+            // Only valid inside a loop, which the whole template checks.
+            "break" | "continue" => return None,
             _ => format!("{{% {name} {rest} %}}"),
         }),
         TagKind::SheetLoop(_) => Some(format!("{{% for {} %}}{{% endfor %}}", tag.sheet_loop()?)),

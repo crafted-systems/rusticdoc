@@ -39,6 +39,7 @@ rusticdoc Cloud runs the same engine and answers the same `/v1` requests, so mos
 - **Assets** are held to 500 files and 50 MiB in an environment, and 25 MiB in one upload (`403 quota_exceeded` past the first two). One asset may be 20 MiB, as on the engine.
 - **Aliases** are held to 1,000 an environment and 1,000 versions each, as on the engine. Two rules are stricter: a name shaped like a template id isn't an alias even in capitals, and an alias can't point at a template that isn't there.
 - **A request's own asset library.** `assetLibrary` in a request works in an environment with no stored assets. In one that has some, the engine refuses it, because it takes one library. `assetLibraryHash` and `fontLibraryHash` in a JSON body are dropped.
+- **Partials.** A stored template rendered, validated or previewed by `templateId` finds the stored partials it includes, imports or extends by alias or id, as on the engine. A template sent as a file finds only the partials sent with it as `partials` parts, and a partial picked from a variable, as in `{% include page %}`, is never fetched from the store. See [use other templates](/docs/templates/syntax/#use-other-templates).
 - **The engine's version.** `GET /v1/version` gives the release, and says only whether each of the engine's tools is installed (`true`), not where.
 
 ## Kept per organisation and environment

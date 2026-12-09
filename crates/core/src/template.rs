@@ -164,12 +164,7 @@ pub fn validate(
         let source = String::from_utf8_lossy(&doc.bytes);
         let (_, settings) = rusticdoc_template::translate::split_settings(&source);
         for tag in scan_tags(&source) {
-            let keys = rusticdoc_template::translate::literal_keys(&tag);
-            let missing = rusticdoc_template::translate::missing_translations(
-                &settings,
-                options,
-                keys.iter().map(String::as_str),
-            );
+            let missing = rusticdoc_template::translate::missing_for_tag(&settings, options, &tag);
             if !missing.is_empty() {
                 let lang = rusticdoc_template::translate::effective_lang(&settings, options)
                     .unwrap_or_default();
@@ -203,6 +198,39 @@ pub fn translation_keys(doc: &Document) -> Result<std::collections::BTreeSet<Str
         }
     }
     Ok(keys)
+}
+
+/// What `rusticdoc translate` lists, reading the template once: the keys
+/// passed to `t` alone and those its settings translate, then the keys passed
+/// with a `count`, whose translations are plural forms (`items.one`,
+/// `items.other`). A key may be in both.
+pub fn translation_key_uses(
+    doc: &Document,
+) -> Result<(
+    std::collections::BTreeSet<String>,
+    std::collections::BTreeSet<String>,
+)> {
+    let ext = doc.extension();
+    if let Some(format) = rusticdoc_template::Format::from_extension(&ext) {
+        return Ok(compiled(format, &doc.bytes)?.key_uses());
+    }
+    let mut plain = std::collections::BTreeSet::new();
+    let mut counted = std::collections::BTreeSet::new();
+    if is_text_template(&ext) {
+        let source = String::from_utf8_lossy(&doc.bytes);
+        let (_, settings) = rusticdoc_template::translate::split_settings(&source);
+        plain.extend(rusticdoc_template::translate::settings_keys(&settings));
+        for tag in scan_tags(&source) {
+            for usage in rusticdoc_template::translate::key_uses(&tag) {
+                if usage.counted {
+                    counted.insert(usage.key);
+                } else {
+                    plain.insert(usage.key);
+                }
+            }
+        }
+    }
+    Ok((plain, counted))
 }
 
 /// What is wrong with a template whatever data it later gets. Formats that hold
@@ -423,6 +451,7 @@ pub fn environment_for(
     // A budget of evaluation steps, so a template cannot loop for ever.
     env.set_fuel(Some(TEMPLATE_FUEL));
     rusticdoc_template::add_filters(&mut env, settings, options);
+    rusticdoc_template::partials::install(&mut env, &options.partials, None);
     env
 }
 
@@ -544,6 +573,35 @@ pub(crate) mod tests {
         assert!(matches!(err, Error::Template(_)), "{err}");
         assert!(err.to_string().contains("remove any quotes"), "{err}");
         assert!(err.to_string().contains("{{ name }}"), "{err}");
+    }
+
+    #[test]
+    fn objects_keep_the_order_of_the_data() {
+        // Parsed from text, as a request's data is, so nothing reorders it first.
+        let data: serde_json::Value =
+            serde_json::from_str(r#"{"specs": {"zeta": 1, "alpha": 2, "mid": 3}}"#).unwrap();
+        let out = filled(
+            "a.txt",
+            "{% for k, v in specs | items %}{{ k }} {% endfor %}| {{ specs | tojson }} | {{ specs | dictsort | map('first') | join(' ') }}",
+            data,
+        )
+        .unwrap();
+        assert_eq!(
+            out,
+            r#"zeta alpha mid | {"zeta": 1, "alpha": 2, "mid": 3} | alpha mid zeta"#
+        );
+    }
+
+    #[test]
+    fn loops_can_stop_early_or_skip() {
+        let data = json!({"items": [1, 2, 3, 4]});
+        let out = filled(
+            "a.txt",
+            "{% for i in items %}{% if i == 2 %}{% continue %}{% endif %}{% if i > 3 %}{% break %}{% endif %}{{ i }}{% endfor %}",
+            data,
+        )
+        .unwrap();
+        assert_eq!(out, "13");
     }
 
     #[test]

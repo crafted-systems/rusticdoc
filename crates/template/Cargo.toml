@@ -12,7 +12,11 @@ chrono = { version = "0.4", default-features = false, features = ["alloc"] }
 chrono-tz = "0.10.4"
 hex = "0.4.3"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
-minijinja = { version = "3.0.5", features = ["serde", "json", "fuel"] }
+minijinja = { version = "3.1.0", features = ["serde", "json", "fuel", "preserve_order", "loop_controls", "urlencode"] }
+minijinja-contrib = { version = "3.1.0", features = ["pycompat", "wordcount", "unicode_wordwrap", "html_entities"] }
+icu_plurals = "2.4.0"
+icu_locale_core = "2"
+fixed_decimal = "0.7.3"
 num2words = "1.2.0"
 quick-xml = "0.42.0"
 regex = "1.13.1"
@@ -20,7 +24,7 @@ resvg = { version = "0.50.0", default-features = false, features = ["text", "sys
 roxmltree = "0.21.2"
 rxing = { version = "0.9.4", default-features = false, features = ["encoders", "encoding_rs", "oned", "qrcode", "datamatrix", "pdf417", "aztec"] }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
 sha2 = "0.11.0"
 thiserror = "2.0.21"
 unicode-normalization = "0.1.26"

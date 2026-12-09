@@ -84,7 +84,7 @@ rusticdoc cloud render --file invoice.docx --data invoice.json --steps convert -
 rusticdoc cloud convert a.docx b.xlsx --merge -o both.pdf
 ```
 
-`validate` lists every problem and exits `1` when the template wouldn't render, so it can gate a build. `render` takes a stored template or, with `--file`, a template file. Any other [render field](https://rusticdoc.com/docs/guides/pipeline/) goes in `-F`, as in curl: `-F name=value`, `-F name=@file` for a file, or `-F 'name=<file'` for a file's text. The data file is checked as JSON before anything is sent.
+`validate` lists every problem and exits `1` when the template wouldn't render, so it can gate a build. `render` takes a stored template or, with `--file`, a template file. With `--file`, and in `validate`, the partials the template includes or imports are sent with it, read from files beside it as `rusticdoc render` reads them. Any other [render field](https://rusticdoc.com/docs/guides/pipeline/) goes in `-F`, as in curl: `-F name=value`, `-F name=@file` for a file, or `-F 'name=<file'` for a file's text. The data file is checked as JSON before anything is sent.
 
 ```bash
 rusticdoc cloud render invoice --data invoice.json --steps pdfa,metadata \
