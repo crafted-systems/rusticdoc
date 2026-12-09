@@ -57,7 +57,7 @@ x-request-id: my-id-1
 x-rusticdoc-timestamp: 1793997426
 x-rusticdoc-attempt: 1
 x-rusticdoc-signature: v1=7ced1242...
-user-agent: rusticdoc/0.9.0
+user-agent: rusticdoc/0.10.0
 ```
 
 | Header | Meaning |
@@ -238,7 +238,7 @@ docker run -d --name rd-webhooks -p 127.0.0.1:9028:9027 \
   -e RUSTICDOC_API_KEY=my-key \
   -e RUSTICDOC_WEBHOOK_SECRET=change-me \
   -e RUSTICDOC_WEBHOOK_ALLOW_PRIVATE=true \
-  ghcr.io/crafted-systems/rusticdoc:0.9.0
+  ghcr.io/crafted-systems/rusticdoc:0.10.0
 
 export RUSTICDOC_SIGNING_KEY=$(docker exec rd-webhooks \
   rusticdoc webhook-secret)

@@ -47,7 +47,7 @@ This installs the three skills for the assistants it finds on your machine, and 
 
 ### From a release
 
-Every [release](https://github.com/crafted-systems/rusticdoc/releases) from 0.1.4 on has `rusticdoc-templates.skill` and `rusticdoc-api.skill` attached, and releases after 0.9.0 have `rusticdoc-cloud.skill` too, each listed in the release's `SHA256SUMS`. Each is a zip with one folder, so unzipping it gives `<folder>/rusticdoc-templates/SKILL.md`:
+Every [release](https://github.com/crafted-systems/rusticdoc/releases) from 0.1.4 on has `rusticdoc-templates.skill` and `rusticdoc-api.skill` attached, and releases from 0.10.0 on have `rusticdoc-cloud.skill` too, each listed in the release's `SHA256SUMS`. Each is a zip with one folder, so unzipping it gives `<folder>/rusticdoc-templates/SKILL.md`:
 
 ```bash
 unzip rusticdoc-templates.skill -d ~/.claude/skills/
