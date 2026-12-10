@@ -18,7 +18,7 @@ hyper-util = { version = "0.1", features = ["tokio", "service"] }
 http = "1.5.0"
 http-body-util = "0.1.5"
 libc = "0.2"
-lopdf = "0.47.0"
+lopdf = "0.48.0"
 mime = "0.3.18"
 minijinja = { version = "3.1.0", features = ["serde", "json", "fuel", "preserve_order", "loop_controls", "urlencode"] }
 prometheus-client = "0.26.0"
@@ -43,7 +43,7 @@ zip = { version = "9.4.0", default-features = false, features = ["deflate"] }
 async-trait = "0.1.92"
 
 [dev-dependencies]
-lopdf = "0.47.0"
+lopdf = "0.48.0"
 png = "0.18.1"
 rcgen = { version = "0.14.10", default-features = false, features = ["aws_lc_rs", "pem"] }
 tempfile = "3.27.0"

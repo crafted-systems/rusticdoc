@@ -20,7 +20,7 @@ fixed_decimal = "0.7.3"
 num2words = "1.2.0"
 quick-xml = "0.42.0"
 regex = "1.13.1"
-resvg = { version = "0.50.0", default-features = false, features = ["text", "system-fonts", "raster-images"] }
+resvg = { version = "0.51.0", default-features = false, features = ["text", "system-fonts", "raster-images"] }
 roxmltree = "0.21.2"
 rxing = { version = "0.9.4", default-features = false, features = ["encoders", "encoding_rs", "oned", "qrcode", "datamatrix", "pdf417", "aztec"] }
 serde = { version = "1.0.229", features = ["derive"] }
