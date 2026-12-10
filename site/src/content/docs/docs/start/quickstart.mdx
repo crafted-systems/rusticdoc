@@ -22,7 +22,7 @@ curl -O https://rusticdoc.com/samples/invoice.json
 
 ## Make a test key
 
-1. [Sign up](https://app.rusticdoc.com/sign-up) with your email address and open the link it sends you.
+1. [Sign up](https://staging.rusticdoc.com/sign-up) with your email address and open the link it sends you.
 2. Name your organisation and choose its region, the EU or the US. The region can't be changed later.
 3. Open **API keys**, make a **test** key with the `render` scope, and copy it. It's shown once.
 
@@ -37,7 +37,7 @@ read -rs RUSTICDOC_API_KEY && export RUSTICDOC_API_KEY
 ## Fill it and convert it
 
 ```bash
-curl https://api.rusticdoc.com/v1/render \
+curl https://api.staging.rusticdoc.com/v1/render \
   -H "Authorization: Bearer $RUSTICDOC_API_KEY" \
   -F template=@invoice.docx -F "data=<invoice.json" -F steps=convert \
   -o invoice.pdf
@@ -58,7 +58,7 @@ rusticdoc cloud render --file invoice.docx --data invoice.json --steps convert -
 Upload the template once and render it by name from then on:
 
 ```bash
-curl https://api.rusticdoc.com/v1/templates \
+curl https://api.staging.rusticdoc.com/v1/templates \
   -H "Authorization: Bearer $RUSTICDOC_API_KEY" \
   -F template=@invoice.docx
 ```

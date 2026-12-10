@@ -118,7 +118,7 @@ The [Terms of Service](https://rusticdoc.com/terms/) set out how extra documents
 `GET /v1/usage` says where the current period stands. It needs a person signed in, or a key with the `admin` scope.
 
 ```bash
-curl https://api.rusticdoc.com/v1/usage \
+curl https://api.staging.rusticdoc.com/v1/usage \
   -H "Authorization: Bearer $RUSTICDOC_API_KEY"
 ```
 
@@ -155,7 +155,7 @@ curl https://api.rusticdoc.com/v1/usage \
 `GET /v1/usage/history?days=30` gives the documents counted on each of the last days, from 1 to 365 (30 when you don't say). Days are UTC, oldest first and today last, with a zero for a day when nothing was made.
 
 ```bash
-curl "https://api.rusticdoc.com/v1/usage/history?days=3" \
+curl "https://api.staging.rusticdoc.com/v1/usage/history?days=3" \
   -H "Authorization: Bearer $RUSTICDOC_API_KEY"
 ```
 
