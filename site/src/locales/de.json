@@ -455,7 +455,7 @@
         },
         "render": {
           "title": "Rendern",
-          "text": "Schicken Sie dieselbe Anfrage wie an die Engine, an api.rusticdoc.com mit Ihrem Schlüssel. Oder probieren Sie eine Vorlage zuerst im Playground des Dashboards aus."
+          "text": "Schicken Sie dieselbe Anfrage wie an die Engine, an api.staging.rusticdoc.com mit Ihrem Schlüssel. Oder probieren Sie eine Vorlage zuerst im Playground des Dashboards aus."
         },
         "live": {
           "title": "Live gehen",

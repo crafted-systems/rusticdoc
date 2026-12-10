@@ -8,7 +8,7 @@ Everything in rusticdoc Cloud happens inside an organisation: its templates, key
 
 ## Sign up and sign in
 
-Go to [app.rusticdoc.com](https://app.rusticdoc.com) and enter your email address. You get a link by email, and opening it signs you in. Where the sign-in page offers Google, GitHub or Microsoft, you can use one of those instead.
+Go to [staging.rusticdoc.com](https://staging.rusticdoc.com) and enter your email address. You get a link by email, and opening it signs you in. Where the sign-in page offers Google, GitHub or Microsoft, you can use one of those instead.
 
 The sign-in page runs a Cloudflare Turnstile check. A request without a valid check gets `403 challenge_failed`. Sign-in links are also limited per mailbox and per network address; past a limit you get `429 rate_limited` with a `Retry-After` header.
 

@@ -67,7 +67,7 @@ The cloud sends each organisation's assets and fonts with its own requests only.
 | `/v1/pipelines` and its sub-routes, `POST /in/{token}` | [Pipelines](pipelines.md) and their inbound addresses |
 | `POST /v1/engine/wake` | Wakes the organisation's engine ahead of a render |
 | `/v1/api-keys`, `/v1/members`, `/v1/organisations`, `/v1/me`, `/v1/billing/*` | Keys, people, organisations and billing, for people rather than keys. See [Organisations and people](accounts.md) |
-| `https://mcp.rusticdoc.com/mcp` | The [MCP server](mcp.md), on Pro and Scale |
+| `https://mcp.staging.rusticdoc.com/mcp` | The [MCP server](mcp.md), on Pro and Scale |
 
 A render by `templateId` also takes `facturxTemplateId`, `orderxTemplateId` and `ublTemplateId`: a stored template of the same environment whose name ends in `.xml`, filled with the same `data` as the document. One JSON request then makes the PDF, its XML and the invoice that holds both.
 

@@ -13,7 +13,7 @@ The requests are the engine's, so start with its guides to [background jobs](htt
 Add `Prefer: respond-async` to any request that makes a file: `/v1/render`, `/v1/render/batch`, `/v1/convert` and the `/v1/pdf/*` operations. Background jobs need Starter or above; on Free the request gets `403 plan_required`.
 
 ```bash
-curl -i https://api.rusticdoc.com/v1/render \
+curl -i https://api.staging.rusticdoc.com/v1/render \
   -H "Authorization: Bearer $RUSTICDOC_API_KEY" \
   -H "Prefer: respond-async" \
   -H "Content-Type: application/json" \
@@ -80,7 +80,7 @@ The engine's `runsUntil` isn't there: a job in the cloud isn't lost when a serve
 `GET /v1/jobs/{id}/result` hands the file over once, and the cloud deletes it as soon as the whole file has gone. A download that breaks part way deletes nothing, so you can ask again. `HEAD` on the same address says what the file is without collecting it.
 
 ```bash
-curl -f https://api.rusticdoc.com/v1/jobs/$JOB/result \
+curl -f https://api.staging.rusticdoc.com/v1/jobs/$JOB/result \
   -H "Authorization: Bearer $RUSTICDOC_API_KEY" \
   -o invoice.pdf
 ```
@@ -107,7 +107,7 @@ A job delivers only to an address saved for the organisation, on the Webhooks sc
 - Saving and changing addresses takes an owner, admin or developer, or a live key with the `admin` scope. A test key can read them but not change them, because they're shared with live.
 
 ```bash
-curl https://api.rusticdoc.com/v1/webhooks \
+curl https://api.staging.rusticdoc.com/v1/webhooks \
   -H "Authorization: Bearer $RUSTICDOC_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -124,7 +124,7 @@ curl https://api.rusticdoc.com/v1/webhooks \
 Name the saved address in `X-Rusticdoc-Webhook-Url`, as on the engine:
 
 ```bash
-curl -i https://api.rusticdoc.com/v1/render \
+curl -i https://api.staging.rusticdoc.com/v1/render \
   -H "Authorization: Bearer $RUSTICDOC_API_KEY" \
   -H "X-Rusticdoc-Webhook-Url: https://receiver.example.com/documents" \
   -H "Content-Type: application/json" \
@@ -220,7 +220,7 @@ A delivery whose stored settings can no longer be read isn't sent, unsigned or o
 On Pro and Scale, a [pipeline](pipelines.md) can write its result to an S3-compatible bucket: AWS S3, Cloudflare R2, Backblaze B2, Wasabi, MinIO and others. Save the bucket under Settings, Storage, or with `POST /v1/storage`:
 
 ```bash
-curl https://api.rusticdoc.com/v1/storage \
+curl https://api.staging.rusticdoc.com/v1/storage \
   -H "Authorization: Bearer $RUSTICDOC_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{

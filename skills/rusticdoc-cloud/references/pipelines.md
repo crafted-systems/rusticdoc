@@ -53,7 +53,7 @@ The three e-invoice steps take their XML from one of two places: `xmlFrom`, a da
 Save one on the Pipelines screen, or with `POST /v1/pipelines`:
 
 ```bash
-curl https://api.rusticdoc.com/v1/pipelines \
+curl https://api.staging.rusticdoc.com/v1/pipelines \
   -H "Authorization: Bearer $RUSTICDOC_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -89,7 +89,7 @@ The address or bucket must be saved before the pipeline names it. Results are ne
 Steps that need a file (`merge`, `underlay`, `embed`, and a `watermark` or `stamp` drawn from an image or PDF) use the pipeline's own files. Upload one at a time, as `file` in a form:
 
 ```bash
-curl https://api.rusticdoc.com/v1/pipelines/monthly-invoice/files \
+curl https://api.staging.rusticdoc.com/v1/pipelines/monthly-invoice/files \
   -H "Authorization: Bearer $RUSTICDOC_API_KEY" \
   -F file=@letterhead.pdf
 ```
@@ -101,7 +101,7 @@ The answer gives the file's `id`, which the step names. A pipeline keeps up to 1
 `POST /v1/pipelines/{name}/runs` runs the pipeline with the data you send:
 
 ```bash
-curl -i https://api.rusticdoc.com/v1/pipelines/monthly-invoice/runs \
+curl -i https://api.staging.rusticdoc.com/v1/pipelines/monthly-invoice/runs \
   -H "Authorization: Bearer $RUSTICDOC_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"data": {"customer": {"name": "Ada"}, "total": 1500, "unpaid": true}, "outputFilename": "invoice-1042.pdf"}'

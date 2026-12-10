@@ -10,7 +10,7 @@ The cloud serves the engine's `/v1` paths, fields and error shape unchanged, so 
 
 | | Self-hosted | rusticdoc Cloud |
 |---|---|---|
-| Base URL | Your address, such as `http://localhost:9027` | `https://api.rusticdoc.com` |
+| Base URL | Your address, such as `http://localhost:9027` | `https://api.staging.rusticdoc.com` |
 | Key | The service's `RUSTICDOC_API_KEY`, if one is set | An organisation's [API key](api-keys.md), `rd_test_…` or `rd_live_…` |
 | Header | `X-Api-Key` or `Authorization: Bearer` | The same |
 
@@ -25,7 +25,7 @@ Templates are ordinary files. Download each one from where it is and upload it t
 curl http://localhost:9027/v1/templates/$ID/content -o invoice.docx
 
 # To the cloud
-curl https://api.rusticdoc.com/v1/templates \
+curl https://api.staging.rusticdoc.com/v1/templates \
   -H "Authorization: Bearer $RUSTICDOC_API_KEY" \
   -F template=@invoice.docx
 ```
