@@ -458,7 +458,7 @@
         },
         "render": {
           "title": "Genera",
-          "text": "Envía la misma solicitud que al motor, a api.staging.rusticdoc.com con tu clave. O prueba antes una plantilla en el playground del panel."
+          "text": "Envía la misma solicitud que al motor, a api.rusticdoc.com con tu clave. O prueba antes una plantilla en el playground del panel."
         },
         "live": {
           "title": "Pasa a producción",

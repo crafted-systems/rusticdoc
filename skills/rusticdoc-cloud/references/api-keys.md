@@ -37,12 +37,12 @@ Making a key is done only in the dashboard, so the key isn't left in an app's or
 Send the key as a bearer token, or in `X-Api-Key`, as you would to the engine:
 
 ```bash
-curl https://api.staging.rusticdoc.com/v1/templates \
+curl https://api.rusticdoc.com/v1/templates \
   -H "Authorization: Bearer $RUSTICDOC_API_KEY"
 ```
 
 ```bash
-curl https://api.staging.rusticdoc.com/v1/templates \
+curl https://api.rusticdoc.com/v1/templates \
   -H "X-Api-Key: $RUSTICDOC_API_KEY"
 ```
 
