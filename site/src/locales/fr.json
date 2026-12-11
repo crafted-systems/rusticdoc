@@ -455,7 +455,7 @@
         },
         "render": {
           "title": "Générez",
-          "text": "Envoyez la même requête qu’au moteur, à api.staging.rusticdoc.com avec votre clé. Ou essayez d’abord un modèle dans l’espace d’essai du tableau de bord."
+          "text": "Envoyez la même requête qu’au moteur, à api.rusticdoc.com avec votre clé. Ou essayez d’abord un modèle dans l’espace d’essai du tableau de bord."
         },
         "live": {
           "title": "Passez en production",
