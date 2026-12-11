@@ -16,7 +16,7 @@ Run `bash scripts/detect.sh`. It only looks: whether the `rusticdoc` CLI is inst
 
 | Way in | When | How |
 |---|---|---|
-| **MCP server** | The assistant has the rusticdoc connector (tools such as `render`, `list_templates`, `whoami`) | Call its tools. It acts for the person who connected it, with their role, on Pro and Scale plans. `references/mcp.md` |
+| **MCP server** | The assistant has the rusticdoc connector (tools such as `render`, `list_templates`, `whoami`) | Call its tools. It acts for the person who connected it, with their role, on Pro and Scale plans. The server is at `https://mcp.rusticdoc.com/mcp`; `references/mcp.md` has how to connect one |
 | **`rusticdoc cloud` CLI** | A shell with the CLI and a stored login | `rusticdoc cloud …` (section 3). The key stays in the system's credential store |
 | **HTTP with a key** | Code, CI, or a shell with `RUSTICDOC_API_KEY` set | `Authorization: Bearer $RUSTICDOC_API_KEY` to `https://api.rusticdoc.com/v1/…` |
 
