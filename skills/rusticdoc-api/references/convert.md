@@ -41,6 +41,8 @@ grep -q 'Total due' invoice.txt
 
 LibreOffice decides what can become what. A pair it can't do, like `report.docx` to `xlsx` or a PDF to `docx`, fails with `500 engine_failed`, and you'll find the reason in the log under the request id. See [errors](errors.md).
 
+HTML going to `docx` or `odt` is read by LibreOffice's Writer HTML import. Text, headings, tables, lists, links and colours carry over. Layout CSS such as flex, grid, table widths, text alignment set by class and `@page` rules does not, so the result is plainer than the PDF Fagus lays out. For a Word file that looks exactly as designed, start from a `.docx` template.
+
 Inputs are chosen by extension, from a list of about 130 that includes the Office and OpenDocument families, `rtf`, `csv`, `txt`, `html`, `xml`, `epub`, `pdf` and common image formats. Anything else, like `.json` or `.md`, gets a `400` that says `is not a file type this service converts`.
 
 Fagus isn't a browser, and there's no route that renders a URL. See [HTML to PDF](https://rusticdoc.com/docs/guides/html/).

@@ -143,6 +143,9 @@ class Office:
         pages = req.get("paper") or req.get("margins") or req.get("fit_to_width")
         if pages or req.get("landscape") or req.get("update_indexes") or req["filter"].lower() == "txt":
             load["ReadOnly"] = False  # the document is edited before export
+        target = req["filter"].lower()  # web pages open as Writer/Web (PDF, HTML, text only): read into Writer for DOCX, ODT
+        if req["input"].lower().endswith((".html", ".htm", ".xhtml")) and target in FILTERS["writer"].keys() - FILTERS["web"].keys():
+            load["FilterName"] = "HTML (StarWriter)"
         url = uno.systemPathToFileUrl(os.path.abspath(req["input"]))
         doc = self.desktop.loadComponentFromURL(url, "_blank", 0, props(load))
         if doc is None:

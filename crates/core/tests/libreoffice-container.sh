@@ -52,6 +52,11 @@ pdfinfo_field() {  # file field: one pdfinfo line, e.g. "Pages: 2"
 }
 
 printf 'name,qty,price\nwidget,2,3.5\ngadget,10,1.25\n' > "$WORK/sheet.csv"
+# A web page, which LibreOffice opens as Writer/Web unless told to read it into Writer.
+cat > "$WORK/page.html" <<'EOF'
+<!doctype html><html><head><meta charset="utf-8"><title>Invoice</title></head>
+<body><h1>Invoice INV-7</h1><table><tr><th>Item</th><th>Amount</th></tr><tr><td>Widget</td><td>20.00</td></tr></table></body></html>
+EOF
 cat > "$WORK/deck.fodp" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" office:version="1.2" office:mimetype="application/vnd.oasis.opendocument.presentation">
@@ -71,7 +76,7 @@ doc.close(True); office.shutdown(); print("protected.odt written")
 EOF
 docker run --rm --platform "$PLATFORM" -v "$WORK:/w" --entrypoint python3 "$OFFICE_IMAGE" /w/mkprotected.py
 
-echo "== batch 1: formats (DOCX->PDF/ODT/DOCX, CSV->XLSX, FODP->PPTX, bad input, impossible target)"
+echo "== batch 1: formats (DOCX->PDF/ODT/DOCX, CSV->XLSX, FODP->PPTX, HTML->DOCX/ODT/PDF, bad input, impossible targets)"
 {
   req 1 sample.docx sample.pdf pdf '{}' null false
   req 2 sample.docx sample.odt odt '{}' null false
@@ -80,13 +85,22 @@ echo "== batch 1: formats (DOCX->PDF/ODT/DOCX, CSV->XLSX, FODP->PPTX, bad input,
   req 5 sample.docx sample.copy.docx docx '{}' null false
   req 6 missing.docx x.pdf pdf '{}' null false
   req 7 sample.docx x.xlsx xlsx '{}' null false
+  req 8 page.html page.docx docx '{}' null false
+  req 9 page.html page.odt odt '{}' null false
+  req 10 page.html page.pdf pdf '{}' null false
+  req 11 page.html x.pptx pptx '{}' null false
 } | bridge | tee "$WORK/batch1.jsonl"
-for i in 1 2 3 4 5; do expect $i ok "$WORK/batch1.jsonl"; done
+for i in 1 2 3 4 5 8 9 10; do expect $i ok "$WORK/batch1.jsonl"; done
 expect 6 fail "$WORK/batch1.jsonl"
 expect 7 fail "$WORK/batch1.jsonl"
+expect 11 fail "$WORK/batch1.jsonl"
 check "ODT produced" test -s "$WORK/out/sample.odt"
 check "XLSX produced" test -s "$WORK/out/sheet.xlsx"
 check "PPTX produced" test -s "$WORK/out/deck.pptx"
+check "HTML->DOCX keeps the table and its text" docker run --rm --platform "$PLATFORM" -v "$WORK/out:/o" --entrypoint python3 "$OFFICE_IMAGE" -I -c \
+  "import zipfile; x = zipfile.ZipFile('/o/page.docx').read('word/document.xml').decode(); assert '<w:tbl>' in x and 'INV-7' in x and 'Widget' in x"
+check "HTML->ODT produced" test -s "$WORK/out/page.odt"
+check "HTML->PDF produced" test -s "$WORK/out/page.pdf"
 
 echo "== batch 2: PDF options on one warm soffice, then 10 timed DOCX->PDF conversions"
 PDFA='{"SelectPdfVersion": 2, "ExportFormFields": true, "ExportBookmarks": true, "Quality": 90, "MaxImageResolution": 300, "ReduceImageResolution": false, "UseLosslessCompression": false, "IsSkipEmptyPages": false, "IsAddStream": false, "ExportNotes": false, "PDFUACompliance": false}'
