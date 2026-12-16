@@ -540,7 +540,7 @@ fn import_pages(pdf: &mut Pdf, source: &Document, deadline: Deadline) -> Result<
         let mut form = Stream::new(
             dictionary! {
                 "Type" => "XObject", "Subtype" => "Form",
-                "BBox" => bbox.iter().map(|v| Object::Real(*v)).collect::<Vec<_>>(),
+                "BBox" => bbox.iter().map(|v| Object::from(*v)).collect::<Vec<_>>(),
                 "Resources" => resources,
             },
             page_content_capped(&src, page_id, &mut budget)?,

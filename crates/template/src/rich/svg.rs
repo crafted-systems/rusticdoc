@@ -146,24 +146,32 @@ pub fn inspect(bytes: &[u8]) -> Result<Svg, String> {
 }
 
 fn parse(clean: &str) -> Result<usvg::Tree, String> {
-    let mut opts = usvg::Options {
-        image_href_resolver: usvg::ImageHrefResolver {
-            resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
-            // Never a path or an address: the copy holds none, and nothing is
-            // read from disk or the network even if one slipped through.
-            resolve_string: Box::new(|_, _| None),
-        },
+    let fonts = fonts();
+    let opts = usvg::Options {
+        font_family: fonts.1.clone(),
         ..usvg::Options::default()
     };
-    let fonts = fonts();
-    opts.font_family = fonts.1.clone();
-    opts.fontdb = fonts.0.clone();
-    usvg::Tree::from_str(clean, &opts).map_err(|e| format!("the SVG image cannot be drawn: {e}"))
+    let resolvers = usvg::Resolvers {
+        image_href: own_images_only(),
+        font: &fonts.0,
+    };
+    usvg::Tree::from_str(clean, &opts, &resolvers)
+        .map_err(|e| format!("the SVG image cannot be drawn: {e}"))
+}
+
+/// Pictures inside the SVG as data URLs, and never a path or an address: the
+/// copy holds none, and nothing is read from disk or the network even if one
+/// slipped through.
+fn own_images_only() -> usvg::ImageHrefResolver<'static> {
+    usvg::ImageHrefResolver {
+        resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
+        resolve_string: Box::new(|_, _, _| None),
+    }
 }
 
 /// The system's fonts, read once, for text in the PNG rendering.
-fn fonts() -> &'static (Arc<usvg::fontdb::Database>, String) {
-    static FONTS: OnceLock<(Arc<usvg::fontdb::Database>, String)> = OnceLock::new();
+fn fonts() -> &'static (usvg::FontdbResolver, String) {
+    static FONTS: OnceLock<(usvg::FontdbResolver, String)> = OnceLock::new();
     FONTS.get_or_init(|| {
         let mut db = usvg::fontdb::Database::new();
         db.load_system_fonts();
@@ -195,7 +203,8 @@ fn fonts() -> &'static (Arc<usvg::fontdb::Database>, String) {
             db.set_monospace_family(name.clone());
         }
         let default = sans.or(serif).unwrap_or_else(|| "sans-serif".to_string());
-        (Arc::new(db), default)
+        let db = Arc::new(db);
+        (usvg::FontdbResolver::new(move || db), default)
     })
 }
 
@@ -230,14 +239,12 @@ pub fn draw_own(text: &str, w: u32, h: u32, fonts: bool) -> Result<tiny_skia::Pi
     let tree = if fonts {
         parse(text)?
     } else {
-        let opts = usvg::Options {
-            image_href_resolver: usvg::ImageHrefResolver {
-                resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
-                resolve_string: Box::new(|_, _| None),
-            },
-            ..usvg::Options::default()
+        let resolvers = usvg::Resolvers {
+            image_href: own_images_only(),
+            ..usvg::Resolvers::default()
         };
-        usvg::Tree::from_str(text, &opts).map_err(|e| format!("cannot draw the barcode: {e}"))?
+        usvg::Tree::from_str(text, &usvg::Options::default(), &resolvers)
+            .map_err(|e| format!("cannot draw the barcode: {e}"))?
     };
     let mut pixmap = tiny_skia::Pixmap::new(w, h).ok_or("the barcode is too large to draw")?;
     let size = tree.size();
