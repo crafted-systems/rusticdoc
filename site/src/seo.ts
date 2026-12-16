@@ -11,6 +11,10 @@ const ORG_ID = `${SITE}/#organization`;
 const SITE_ID = `${SITE}/#website`;
 const APP_ID = `${SITE}/#software`;
 
+// The name is one word, but people who hear it say it as two. Naming the other
+// spellings tells search engines that a search for "rustic doc" means this site.
+const OTHER_NAMES = ['rustic doc', 'Rustic Doc', 'RusticDoc'];
+
 export const organization = {
   '@type': 'Organization',
   '@id': ORG_ID,
@@ -23,6 +27,7 @@ export const website = {
   '@type': 'WebSite',
   '@id': SITE_ID,
   name: 'rusticdoc',
+  alternateName: OTHER_NAMES,
   url: `${SITE}/`,
   publisher: { '@id': ORG_ID },
   inLanguage: 'en',
@@ -32,6 +37,7 @@ export const software = {
   '@type': 'SoftwareApplication',
   '@id': APP_ID,
   name: 'rusticdoc',
+  alternateName: OTHER_NAMES,
   description:
     'A self-hosted document service that fills Office (DOCX, XLSX, PPTX, ODT, ODS, ODP), HTML and PDF form templates from JSON, converts them with LibreOffice and finishes them with PDF operations. The layout lives in the template file, not in application code.',
   url: `${SITE}/`,

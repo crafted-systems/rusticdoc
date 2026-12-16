@@ -438,7 +438,7 @@
         },
         "render": {
           "title": "Render",
-          "text": "Send the same request as to the engine, to api.staging.rusticdoc.com with your key. Or try a template in the dashboard’s playground first."
+          "text": "Send the same request as to the engine, to api.rusticdoc.com with your key. Or try a template in the dashboard’s playground first."
         },
         "live": {
           "title": "Go live",

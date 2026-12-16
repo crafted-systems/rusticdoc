@@ -10,9 +10,9 @@ rusticdoc Cloud runs the open-source rusticdoc engine for you. You sign up, make
 
 | Address | What it is |
 |---|---|
-| `https://staging.rusticdoc.com` | The dashboard: sign up, templates, the playground, keys, jobs, usage, people and billing |
-| `https://api.staging.rusticdoc.com` | The API, for your code, the [CLI](cli.md) and SDKs |
-| `https://mcp.staging.rusticdoc.com/mcp` | The [MCP server](mcp.md), for agents and chat apps |
+| `https://app.rusticdoc.com` | The dashboard: sign up, templates, the playground, keys, jobs, usage, people and billing |
+| `https://api.rusticdoc.com` | The API, for your code, the [CLI](cli.md) and SDKs |
+| `https://mcp.rusticdoc.com/mcp` | The [MCP server](mcp.md), for agents and chat apps |
 
 ## Regions
 
@@ -49,6 +49,6 @@ What you choose to store is kept until you delete it: templates, assets, fonts, 
 - [Move between cloud and self-hosted](move.md).
 - [MCP server](mcp.md) and [agent skills](https://rusticdoc.com/docs/ai/skills/).
 
-Everything else in these docs, from [template syntax](https://rusticdoc.com/docs/templates/syntax/) to the [PDF steps](https://rusticdoc.com/docs/guides/pdf-operations/), applies to the cloud as it does to the engine. Where the engine's docs name a local address such as `http://localhost:9027`, use `https://api.staging.rusticdoc.com` and send your key.
+Everything else in these docs, from [template syntax](https://rusticdoc.com/docs/templates/syntax/) to the [PDF steps](https://rusticdoc.com/docs/guides/pdf-operations/), applies to the cloud as it does to the engine. Where the engine's docs name a local address such as `http://localhost:9027`, use `https://api.rusticdoc.com` and send your key.
 
 The terms of the service are in the [Terms of Service](https://rusticdoc.com/terms/), the [Privacy Policy](https://rusticdoc.com/privacy/) and the [Refund Policy](https://rusticdoc.com/refunds/). For help, write to [support@rusticdoc.com](mailto:support@rusticdoc.com).

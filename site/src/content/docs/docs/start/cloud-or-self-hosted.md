@@ -21,7 +21,7 @@ rusticdoc comes two ways. The **engine** is open source under Apache-2.0: one co
 | | rusticdoc Cloud | Self-hosted |
 |---|---|---|
 | Who runs it | We do, on Cloudflare, in the EU or the US | You do, wherever a container runs |
-| Address | `https://api.staging.rusticdoc.com` | Yours, such as `http://localhost:9027` |
+| Address | `https://api.rusticdoc.com` | Yours, such as `http://localhost:9027` |
 | Credentials | [API keys](/docs/cloud/api-keys/) per organisation, test or live, with scopes | One [API key](/docs/guides/authentication/) for the whole service, or none |
 | Templates and assets | Kept per organisation, in its region | One store for the service: a volume or your S3 bucket |
 | Your data and documents | [Zero data retention](/docs/cloud/#zero-data-retention): used for the render, then deleted | Up to you |

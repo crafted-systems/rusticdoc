@@ -10,7 +10,7 @@ rusticdoc Cloud is an MCP server. An agent connected to it can list your templat
 
 | What | Where |
 |---|---|
-| Address | `https://mcp.staging.rusticdoc.com/mcp` (also `/mcp` on `https://api.staging.rusticdoc.com`) |
+| Address | `https://mcp.rusticdoc.com/mcp` (also `/mcp` on `https://api.rusticdoc.com`) |
 | Transport | Streamable HTTP, stateless |
 | Plans | Pro and Scale. Free and Starter get `403 plan_required` |
 | Credentials | OAuth 2.1, signed in as yourself, or an API key |
@@ -24,19 +24,19 @@ The MCP server runs in the cloud only. With a self-hosted engine, give your agen
 Signed in as yourself, with OAuth. Claude Code opens the consent page the first time it connects:
 
 ```bash
-claude mcp add --transport http rusticdoc https://mcp.staging.rusticdoc.com/mcp
+claude mcp add --transport http rusticdoc https://mcp.rusticdoc.com/mcp
 ```
 
 With an API key, for a machine or CI:
 
 ```bash
-claude mcp add --transport http rusticdoc https://mcp.staging.rusticdoc.com/mcp \
+claude mcp add --transport http rusticdoc https://mcp.rusticdoc.com/mcp \
   --header "Authorization: Bearer $RUSTICDOC_API_KEY"
 ```
 
 ### Claude and ChatGPT
 
-Add a custom connector with the address `https://mcp.staging.rusticdoc.com/mcp`. The app finds the sign-in on its own and sends you to rusticdoc to approve it.
+Add a custom connector with the address `https://mcp.rusticdoc.com/mcp`. The app finds the sign-in on its own and sends you to rusticdoc to approve it.
 
 ### Other clients
 
@@ -89,7 +89,7 @@ The MCP server follows the cloud's [zero data retention](/docs/cloud/#zero-data-
 Documents never land in a coding agent's conversation. For an API key, `render` and `convert` start a background job, wait for it (20 seconds by default, 50 at most) and answer with how to collect the file once, within the hour, including the `curl` line:
 
 ```bash
-curl https://api.staging.rusticdoc.com/v1/jobs/$JOB/result \
+curl https://api.rusticdoc.com/v1/jobs/$JOB/result \
   -H "Authorization: Bearer $RUSTICDOC_API_KEY" -o invoice.pdf
 ```
 

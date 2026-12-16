@@ -14,8 +14,6 @@ Make a key on the API keys screen of the dashboard, then:
 rusticdoc cloud login
 ```
 
-rusticdoc Cloud answers on its staging address for now, and the CLI's default is the production one, so sign in with `rusticdoc cloud --api-url https://api.staging.rusticdoc.com login`. The profile keeps that URL for later commands.
-
 It asks for the key with the input hidden. To read it from a file or a secret manager instead, use `--with-key`, which reads standard input:
 
 ```bash
