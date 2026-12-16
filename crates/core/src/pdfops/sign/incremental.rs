@@ -738,7 +738,7 @@ pub(super) fn prepare(
         "T" => Object::string_literal(field_name),
         "V" => sig_id,
         "F" => WIDGET_FLAGS,
-        "Rect" => rect.iter().map(|v| Object::Real(*v)).collect::<Vec<_>>(),
+        "Rect" => rect.iter().map(|v| Object::from(*v)).collect::<Vec<_>>(),
         "P" => page_id,
     };
     if let Some(form_id) = form_id {
