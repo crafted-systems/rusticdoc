@@ -51,6 +51,7 @@ FILTERS = {
     "draw": {"pdf": "draw_pdf_Export", "odg": "draw8", "svg": "draw_svg_Export"},
     "web": {"pdf": "writer_web_pdf_Export", "html": "HTML", "txt": "Text (StarWriter/Web)"},
 }
+WEB_PAGES = (".html", ".htm", ".xhtml")
 SERVICES = [
     ("com.sun.star.text.WebDocument", "web"),
     ("com.sun.star.text.TextDocument", "writer"),
@@ -143,6 +144,13 @@ class Office:
         pages = req.get("paper") or req.get("margins") or req.get("fit_to_width")
         if pages or req.get("landscape") or req.get("update_indexes") or req["filter"].lower() == "txt":
             load["ReadOnly"] = False  # the document is edited before export
+        # A web page opens as a Writer/Web document, which can only become PDF,
+        # HTML or text. Bound for a Writer format (DOCX, ODT, ...) it is read
+        # by Writer's own HTML import instead, as a text document.
+        target = req["filter"].lower()
+        if (os.path.splitext(req["input"])[1].lower() in WEB_PAGES
+                and target in FILTERS["writer"] and target not in FILTERS["web"]):
+            load["FilterName"] = "HTML (StarWriter)"
         url = uno.systemPathToFileUrl(os.path.abspath(req["input"]))
         doc = self.desktop.loadComponentFromURL(url, "_blank", 0, props(load))
         if doc is None:
