@@ -9,6 +9,14 @@ sidebar:
 
 rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. A new minor number, like 0.2.0, may change behaviour you rely on, and its entry here says what changed. A new patch number, like 0.1.1, fixes faults and may add features, without changing what works. Pin the exact version, and read the entry before you move to a new minor one.
 
+## 0.10.1
+
+Released on 16 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.10.1`, for amd64 and arm64.
+
+- HTML converts to DOCX and ODT. A web page sent to `/v1/convert` with `to=docx` or `to=odt`, or an HTML template rendered with `steps=convert` and one of those formats, failed with `500 engine_failed`. LibreOffice opened the page as a Writer/Web document, which can only become PDF, HTML or text. It's now read by Writer's HTML import. Text, headings, tables, lists, links and colours carry over. Layout CSS such as flex, grid, table widths and `@page` rules doesn't, so start from a `.docx` template for a Word file that looks exactly as designed. See [convert](/docs/guides/convert/).
+- pdfcpu is built with Go 1.27.5, which fixes three high-severity advisories in Go's standard library (GO-2026-7038, GO-2026-7051 and GO-2026-7052).
+- lopdf 0.48, resvg 0.51, rcgen 0.14.12, getrandom 0.4.4 and hyper 1.13.1. SVG pictures in templates still read images only from data URLs, never from a path or an address, and use the same fonts.
+
 ## 0.10.0
 
 Released on 9 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.10.0`, for amd64 and arm64.
