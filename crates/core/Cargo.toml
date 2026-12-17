@@ -23,7 +23,7 @@ flate2 = "1.1.10"
 # so pinned to a release tag. Its `parallel` feature stays off: a page is laid
 # out in a render worker whose address space is limited, and rayon's pool of
 # threads would spend it.
-fagus = { git = "https://github.com/nforst/fagus", tag = "v1.4.0", default-features = false }
+fagus = { git = "https://github.com/nforst/fagus", tag = "v1.4.1", default-features = false }
 fontdb = { version = "0.24.0", default-features = false, features = ["fs", "fontconfig"] }
 hex = "0.4.3"
 image = { version = "0.25.6", default-features = false, features = ["jpeg"] }
