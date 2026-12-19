@@ -6,7 +6,18 @@ sidebar:
   order: 4
 ---
 
-Every request goes through the same few stages. Once you know them, you can predict what the service will do with yours and where to look when something goes wrong.
+Use `/v1/render` when you need to fill a template with data. If the document already contains the right text and figures, `/v1/convert` can turn it into a PDF.
+
+## Which endpoint should I use?
+
+| Task | HTTP request | What to send |
+| --- | --- | --- |
+| [Make an invoice PDF](/docs/start/quickstart/) | `POST /v1/render` | A Word file in `template`, JSON in `data` and `steps=convert` |
+| [Convert a finished report to PDF](/docs/guides/convert/) | `POST /v1/convert` | The report in `files` |
+| [Find the field names on a PDF](/docs/templates/pdf-templates/#list-the-fields) | `POST /v1/pdf/forms/fields` | The PDF in `files` |
+| [Fill a PDF form](/docs/templates/pdf-templates/#fill-a-form) | `POST /v1/pdf/forms/fill` | The PDF in `files` and JSON keyed by field name in `data` |
+| [Check a template for errors](/docs/templates/validate/) | `POST /v1/templates/validate` | A template and sample JSON |
+| [Create one letter per customer](/docs/templates/batch/) | `POST /v1/render/batch` | A `template`, a `data` object with a `customers` array and `splitBy=customers` |
 
 ## The flow of a request
 

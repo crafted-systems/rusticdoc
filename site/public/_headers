@@ -7,6 +7,13 @@
   Strict-Transport-Security: max-age=31536000
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 
+/.well-known/api-catalog
+  Content-Type: application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"
+  Link: </.well-known/api-catalog>; rel="api-catalog"
+
+/.well-known/agent-skills/index.json
+  Content-Type: application/json; charset=utf-8
+
 # Astro names every built asset after a hash of its content, so a file at one
 # of these addresses never changes. Caching them for a year spares each page
 # visit a round trip per stylesheet, font and script to check they're current,

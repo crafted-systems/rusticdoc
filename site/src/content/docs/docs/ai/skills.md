@@ -37,6 +37,10 @@ export RUSTICDOC_API_KEY=...   # only if the service has credentials
 
 ## Install
 
+For clients that support skill discovery, the [public index](/.well-known/agent-skills/index.json) lists all three ZIP files. Verify each download against its SHA-256 digest before using it. These archives have `SKILL.md` at the root.
+
+To check which endpoint and fields a task needs, open the [request examples](/agents/tasks.json). A browser assistant with WebMCP support can call `plan_rusticdoc_request` with a topic such as `batch`. The planner uses sample data and makes no API call.
+
 ### With the skills CLI
 
 ```bash

@@ -1,0 +1,47 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://rusticdoc.com/.well-known/api-catalog",
+      "item": [
+        {
+          "href": "https://api.rusticdoc.com",
+          "title": "rusticdoc Cloud HTTP API"
+        },
+        {
+          "href": "https://mcp.rusticdoc.com/mcp",
+          "title": "rusticdoc Cloud MCP server"
+        }
+      ]
+    },
+    {
+      "anchor": "https://api.rusticdoc.com",
+      "service-desc": [
+        {
+          "href": "https://rusticdoc.com/openapi.json",
+          "type": "application/json",
+          "title": "Document engine OpenAPI definition"
+        }
+      ],
+      "service-doc": [
+        {
+          "href": "https://rusticdoc.com/docs/reference/api/"
+        },
+        {
+          "href": "https://rusticdoc.com/docs/cloud/differences/"
+        },
+        {
+          "href": "https://rusticdoc.com/docs/cloud/api-keys/"
+        }
+      ]
+    },
+    {
+      "anchor": "https://mcp.rusticdoc.com/mcp",
+      "service-doc": [
+        {
+          "href": "https://rusticdoc.com/docs/mcp/",
+          "title": "Streamable HTTP, OAuth or API key, Pro and Scale plans"
+        }
+      ]
+    }
+  ]
+}

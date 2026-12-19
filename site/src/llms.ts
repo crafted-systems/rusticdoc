@@ -29,7 +29,9 @@ export const DETAILS = `Things to know before writing templates or calls:
 - \`image\` takes base64 or a data URL and never fetches a URL. HTML is laid out by Fagus with no browser, no JavaScript and no network.
 - Calls go either to the reader's own deployment, usually on port 9027, with an \`X-Api-Key\` header when credentials are configured, or to rusticdoc Cloud at https://api.rusticdoc.com with an organisation's API key (\`rd_test_…\` or \`rd_live_…\`) as \`Authorization: Bearer\`. Both serve the same \`/v1\` paths, fields and errors.
 - rusticdoc Cloud is also an MCP server at https://mcp.rusticdoc.com/mcp, on its Pro and Scale plans: https://rusticdoc.com/docs/mcp/
-- Every docs page is also served as Markdown: add \`index.md\` to its address, e.g. https://rusticdoc.com/docs/start/quickstart/index.md.
+- For a Markdown copy of a guide, append \`index.md\` to its address, e.g. https://rusticdoc.com/docs/start/quickstart/index.md. For the generated HTTP API reference, use https://rusticdoc.com/openapi.json.
+- [Document request examples](https://rusticdoc.com/agents/tasks.json) include the endpoint, multipart fields and guide for six operations. Use the read-only browser tool \`plan_rusticdoc_request\` with a listed topic for a request plan. Keep files and credentials out of planner inputs.
+- [API catalogue](https://rusticdoc.com/.well-known/api-catalog) and [agent skill downloads with checksums](https://rusticdoc.com/.well-known/agent-skills/index.json).
 - Agent skills for writing templates, calling the API and using rusticdoc Cloud are in the repository's \`skills/\` folder: https://github.com/crafted-systems/rusticdoc/tree/main/skills`;
 
 type Page = CollectionEntry<'docs'>;

@@ -8,7 +8,9 @@ sidebar:
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-You'll send a Word template with some JSON and get a filled invoice back as a PDF. Do it in rusticdoc Cloud, where we run the engine, or in a container on your own machine. The request is the same in both: only the address and the key differ. [Cloud or self-hosted](/docs/start/cloud-or-self-hosted/) helps you choose.
+To generate a PDF invoice from a Word template, send a multipart `POST /v1/render` request with the Word file in `template`, the invoice JSON in `data` and `steps=convert`. rusticdoc fills the template and returns the PDF in the same response.
+
+The form fields are the same on [rusticdoc Cloud and a self-hosted container](/docs/start/cloud-or-self-hosted/). The server address and authentication differ.
 
 Both need `curl`. The sample is a Word file with tags like `{{ customer.name }}` typed into it, plus a JSON file with the values to fill them:
 

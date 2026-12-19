@@ -3,6 +3,7 @@ import '../styles/fonts.css';
 import '../styles/tokens.css';
 import '../styles/site.css';
 import ThemeProvider from '../components/ThemeProvider.astro';
+import AgentTools from '../components/AgentTools.astro';
 import ThemeSwitch from '../components/ThemeSwitch.astro';
 import Logo from '../components/Logo.astro';
 import SiteMenus from '../components/SiteMenus.astro';
@@ -110,6 +111,14 @@ const legal = [
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {path !== '/404/' && (
+      <>
+        <link rel="api-catalog" type="application/linkset+json" href="/.well-known/api-catalog" />
+        <link rel="help" type="application/json" href="/.well-known/agent-skills/index.json" title="Agent skills" />
+        <link rel="help" type="application/json" href="/agents/tasks.json" title="Document request examples" />
+        <AgentTools />
+      </>
+    )}
     {alternates.map((a) => <link rel="alternate" hreflang={a.hreflang} href={a.href} />)}
     {remember && (
       <script is:inline define:vars={{ others }}>

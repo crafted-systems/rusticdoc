@@ -1,0 +1,35 @@
+<script>
+  interface ModelContext {
+    registerTool(tool: object): Promise<void> | void;
+    waitForToolsUntil?(ready: Promise<void>): void;
+  }
+  type Host = { modelContext?: ModelContext };
+  const context = (document as Host).modelContext ?? (navigator as Host).modelContext;
+
+  async function register(context: ModelContext) {
+    const resp = await fetch('/agents/tasks.json', { credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (!resp.ok) return;
+    const { tool, instruction, tasks, ...connections } = await resp.json();
+    await context.registerTool({
+      name: tool,
+      description: instruction,
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        type: 'object',
+        properties: { topic: { type: 'string', enum: tasks.map((task: { topic: string }) => task.topic) } },
+        required: ['topic'],
+        additionalProperties: false,
+      },
+      async execute(input: { topic: string }) {
+        const task = tasks.find((item: { topic: string }) => item.topic === input?.topic);
+        if (!task || Object.keys(input).length !== 1 || !Object.hasOwn(input, 'topic'))
+          throw new TypeError('Choose one listed topic. Do not supply credentials or documents.');
+        return { ...task, ...connections, executed: false };
+      },
+    });
+  }
+  if (context?.registerTool) {
+    const ready = register(context).catch(() => console.warn('Unable to register the request planner.'));
+    context.waitForToolsUntil?.(ready);
+  }
+</script>

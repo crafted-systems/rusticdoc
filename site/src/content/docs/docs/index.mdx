@@ -7,7 +7,7 @@ template: doc
 
 import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-rusticdoc keeps document layout out of your code. Templates are ordinary Office files, HTML and PDF forms, so the layout changes in the editor, not in your codebase. rusticdoc fills them from JSON, converts them with LibreOffice or Fagus and runs PDF operations on the result.
+rusticdoc is a document generation API. It fills Office templates, HTML and PDF forms with JSON data. For example, you can design an invoice in Word and send it with an order from your application to get a PDF. When the layout changes, edit the Word file.
 
 The engine is open source and ships as one hardened container image, at release 0.10.1. rusticdoc Cloud runs the same engine for you. Both answer the same requests, so everything under **Write templates** and **Use the API** applies to either.
 
@@ -20,8 +20,9 @@ Not sure which? [Cloud or self-hosted](/docs/start/cloud-or-self-hosted/) compar
 
 ## Start here
 
-- [Quickstart](/docs/start/quickstart/) takes you from nothing to a filled invoice PDF, in the cloud or in a container.
-- [Concepts](/docs/start/concepts/) explains how a request moves through templates, steps and engines.
+- [Generate an invoice PDF from Word and JSON](/docs/start/quickstart/) with `POST /v1/render`.
+- [Convert a finished document to PDF](/docs/guides/convert/) with `POST /v1/convert`.
+- [Choose an endpoint](/docs/start/concepts/#which-endpoint-should-i-use) for a PDF form, a batch of letters or a template check.
 
 ## rusticdoc Cloud
 

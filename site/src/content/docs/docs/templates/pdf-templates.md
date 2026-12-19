@@ -6,7 +6,9 @@ sidebar:
   order: 5
 ---
 
-You can fill an existing PDF through its form fields, through tags written in fields and annotations, or by laying a second PDF over it. That's useful for forms you didn't design and can't rebuild, like a government form or a supplier's order sheet.
+To fill a PDF form from JSON, use `POST /v1/pdf/forms/fields` to find the field names. Use those names as the keys in your JSON and send it with the original PDF to `POST /v1/pdf/forms/fill`.
+
+You can also write tags in fields and annotations or lay a second PDF over the original. An overlay is useful for a supplier’s order sheet with no editable fields.
 
 ## List the fields
 

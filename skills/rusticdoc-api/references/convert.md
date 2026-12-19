@@ -4,7 +4,9 @@
 
 Convert one or more uploaded documents with LibreOffice, or HTML with Fagus, and merge or finish the result with PDF options.
 
-`POST /v1/convert` converts files with LibreOffice, with no templating involved. The exceptions are HTML going to PDF, which [Fagus](https://rusticdoc.com/docs/guides/html/) lays out, and HTML going to `html` or `eml`, which is [packed with its images](https://rusticdoc.com/docs/guides/email/) and not converted.
+To convert a finished Word, Excel or PowerPoint file to PDF, upload it in the `files` field of `POST /v1/convert`. rusticdoc uses LibreOffice for these files. If the document still needs values from JSON, [fill the template and convert it in one request](https://rusticdoc.com/docs/start/quickstart/) with `POST /v1/render` and `steps=convert`.
+
+For HTML to PDF, rusticdoc uses [Fagus](https://rusticdoc.com/docs/guides/html/). For HTML to `html` or `eml`, it [packs the HTML with its images](https://rusticdoc.com/docs/guides/email/).
 
 ```bash
 curl -F files=@report.docx http://localhost:9027/v1/convert -o report.pdf

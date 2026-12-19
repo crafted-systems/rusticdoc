@@ -7,7 +7,7 @@ export const SITE = 'https://rusticdoc.com';
 export const OG_IMAGE = `${SITE}/og.png`;
 export const OG_IMAGE_ALT = 'rusticdoc: keep document layout out of your code, fill templates from JSON';
 
-const ORG_ID = `${SITE}/#organization`;
+const ORG_ID = 'https://www.crafted.co.ke/#organization';
 const SITE_ID = `${SITE}/#website`;
 const APP_ID = `${SITE}/#software`;
 
@@ -19,8 +19,10 @@ export const organization = {
   '@type': 'Organization',
   '@id': ORG_ID,
   name: 'Crafted Systems',
-  url: 'https://crafted.co.ke/',
-  sameAs: ['https://github.com/crafted-systems/', 'https://www.linkedin.com/company/crafted-systems'],
+  legalName: 'Crafted Systems Limited',
+  url: 'https://www.crafted.co.ke/',
+  brand: { '@type': 'Brand', '@id': `${SITE}/#brand`, name: 'RusticDoc', url: `${SITE}/` },
+  sameAs: ['https://www.linkedin.com/company/crafted-systems/', 'https://github.com/crafted-systems'],
 };
 
 export const website = {
