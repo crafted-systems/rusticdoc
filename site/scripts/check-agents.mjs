@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { unzipSync, strFromU8 } from 'fflate';
 
 const load = (path) => readFileSync(new URL('../dist' + path, import.meta.url));
 const json = (path) => JSON.parse(load(path));
@@ -20,8 +19,13 @@ for (const skill of skills) {
   assert.equal(skill.url, '/agents/' + skill.name + '.zip');
   const bytes = load(skill.url);
   assert.equal('sha256:' + createHash('sha256').update(bytes).digest('hex'), skill.digest);
-  const archive = new URL('../dist' + skill.url, import.meta.url);
-  const source = execFileSync('unzip', ['-p', fileURLToPath(archive), 'SKILL.md'], { encoding: 'utf8' });
+  const files = unzipSync(bytes);
+  for (const [name, data] of Object.entries(files)) {
+    assert.match(name, /^(SKILL\.md|(scripts|references|examples)\/[\w-]+\.[\w-]+)$/);
+    const original = readFileSync(new URL('../../skills/' + skill.name + '/' + name, import.meta.url));
+    assert.ok(original.equals(data), skill.name + '/' + name);
+  }
+  const source = strFromU8(files['SKILL.md']);
   assert.ok(source.startsWith(`---\nname: ${skill.name}\ndescription: ${skill.description}\n`));
 }
 
