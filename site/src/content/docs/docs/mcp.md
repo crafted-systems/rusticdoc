@@ -74,7 +74,7 @@ Each tool says what it needs and is offered only when the connection has it. Too
 | Pipelines | `list_pipelines`, `get_pipeline`, `create_pipeline`, `update_pipeline`, `delete_pipeline`, `list_pipeline_versions`, `run_pipeline`, `add_pipeline_file`, `delete_pipeline_file`, `open_inbound_address`, `close_inbound_address` |
 | Delivery | `list_webhooks`, `get_webhook`, `create_webhook`, `update_webhook`, `delete_webhook`, `resume_webhook`, `list_webhook_deliveries`, `test_webhook`, `preview_webhook`, `get_signing_secret`, `rotate_signing_secret`, `list_storage`, `add_storage`, `delete_storage`, `check_storage` |
 | Account | `whoami`, `get_usage`, `usage_history`, `list_plans` |
-| For a person only | `get_subscription`, `quote_plan`, `start_checkout`, `list_invoices`, `get_invoice`, `cancel_plan`, `resume_plan`, `sync_billing`, `set_overage`, `list_api_keys`, `revoke_api_key`, `list_members`, `list_invitations`, `invite_member`, `change_member_role`, `remove_member`, `cancel_invitation` |
+| For a person only | `get_subscription`, `quote_plan`, `start_checkout`, `list_invoices`, `get_invoice`, `cancel_plan`, `resume_plan`, `sync_billing`, `set_overage`, `get_billing_details`, `set_billing_details`, `list_api_keys`, `revoke_api_key`, `list_members`, `list_invitations`, `invite_member`, `change_member_role`, `remove_member`, `cancel_invitation` |
 
 Every tool is a call to the `/v1` API with the connection's own credential, so the API's rules apply unchanged: scopes and roles, the minute's limits, your plan's allowance, the test mark, a suspended organisation and the audit log. A refusal comes back to the agent as the API's own message.
 
