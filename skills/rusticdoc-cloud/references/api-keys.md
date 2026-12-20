@@ -76,7 +76,7 @@ Some routes are for people only. A key sent to one gets `403 forbidden`.
 | Creating, choosing, exporting and deleting organisations | Listing the people in an organisation |
 | Inviting and removing people, and changing roles | Billing: the plan, quotes, checkout, cancelling and invoices |
 | Deleting your own account | Turning extra documents on or off and setting their cap |
-| Opening the payment provider's billing portal | |
+| Opening the payment provider's billing portal | Reading and setting a Kenyan organisation's KRA PIN |
 
 ## Test and live
 

@@ -31,6 +31,14 @@ Each plan has a monthly allowance of documents and limits on how fast and how la
 
 An organisation that pays in Kenya shillings pays KSh 0.80, 0.50 and 0.25 for an extra document on Starter, Pro and Scale.
 
+An organisation billed in Kenya pays 16% VAT on top of these prices. Its owner or a billing member can give its KRA PIN, on the Billing screen or when paying, so the tax invoice carries it. The PIN is optional. The API routes are `GET` and `PUT /v1/billing/details`, for people only:
+
+```json
+{ "taxNumber": "P051234567X" }
+```
+
+Send `null` to take it away. A PIN is kept only while the organisation is billed in Kenya; elsewhere the payment provider asks for a tax number on its own page.
+
 Test keys have their own limits on every plan: 100 test documents a month, 20 renders a minute and one render at a time. See [API keys, test and live](api-keys.md#test-and-live).
 
 If you agreed other limits with us for your organisation, those apply instead of the plan's.
