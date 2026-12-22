@@ -302,7 +302,7 @@ mod tests {
     use super::*;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-    const KEY: &str = "rd_test_eu_SeCrEtSeCrEtSeCrEtSeCrEtSeCrEt0123";
+    const KEY: &str = "rd_test_SeCrEtSeCrEtSeCrEtSeCrEtSeCrEt0123";
 
     #[test]
     fn https_urls_are_taken_and_normalised() {

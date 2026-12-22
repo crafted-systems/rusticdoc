@@ -565,19 +565,17 @@ impl Ctx {
             self.profile.clone(),
             Profile {
                 api_url: url.clone(),
-                key_prefix: key.prefix(),
+                key_prefix: key.prefix().into(),
                 environment: key.environment().as_str().into(),
-                region: key.region().into(),
             },
         );
         profiles.save()?;
 
         println!(
-            "Signed in to profile {} with {}… ({}, region {}).",
+            "Signed in to profile {} with {}… ({}).",
             self.profile,
             key.prefix(),
-            key.environment().as_str(),
-            key.region()
+            key.environment().as_str()
         );
         println!("API URL:  {url}");
         println!("Key in:   {}", store.describe(&self.profile));
@@ -625,7 +623,6 @@ impl Ctx {
         println!("API URL:     {}", client.api_url());
         println!("Key:         {}…", key.prefix());
         println!("Environment: {}", key.environment().as_str());
-        println!("Region:      {}", key.region());
         match &source {
             KeySource::Variable => {
                 println!("Key from:    {KEY_VARIABLE} (it overrides any stored key)")

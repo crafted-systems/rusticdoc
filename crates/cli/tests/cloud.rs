@@ -8,9 +8,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 
-const GOOD: &str = "rd_test_eu_GoOdGoOdGoOdGoOdGoOdGoOdGoOdGoOd12";
-const BAD: &str = "rd_test_eu_BaDbAdBaDbAdBaDbAdBaDbAdBaDbAd34";
-const LIVE: &str = "rd_live_us_LiVeLiVeLiVeLiVeLiVeLiVeLiVeLiVe56";
+const GOOD: &str = "rd_test_GoOdGoOdGoOdGoOdGoOdGoOdGoOdGoOd12";
+const BAD: &str = "rd_test_BaDbAdBaDbAdBaDbAdBaDbAdBaDbAd34";
+/// With `eu_` before the secret, which is accepted too.
+const LIVE: &str = "rd_live_eu_LiVeLiVeLiVeLiVeLiVeLiVeLiVeLiVe56";
 const PDF: &[u8] = b"%PDF-1.7 not really\n%%EOF\n";
 
 /// A request the stand-in saw.
@@ -304,13 +305,13 @@ fn sign_in_render_and_sign_out() {
     // A good one is.
     let run = home.run(&["login", "--with-key"], Some(&format!("{GOOD}\n")), &[]);
     assert!(run.ok, "{}", run.stderr);
-    assert!(run.stdout.contains("rd_test_eu_GoOd…"), "{}", run.stdout);
+    assert!(run.stdout.contains("rd_test_GoOd…"), "{}", run.stdout);
     assert!(run.stdout.contains("credentials.json"), "{}", run.stdout);
     let stored = std::fs::read_to_string(&credentials).unwrap();
     assert!(stored.contains(GOOD));
     let profile = std::fs::read_to_string(home.config().join("cloud.json")).unwrap();
     assert!(!profile.contains(&GOOD[15..]), "{profile}");
-    assert!(profile.contains("rd_test_eu_GoOd"), "{profile}");
+    assert!(profile.contains("rd_test_GoOd"), "{profile}");
     assert!(profile.contains(&service.base), "{profile}");
     #[cfg(unix)]
     {
@@ -335,9 +336,8 @@ fn sign_in_render_and_sign_out() {
     assert!(run.ok, "{}", run.stderr);
     for expected in [
         "Profile:     default",
-        "Key:         rd_test_eu_GoOd…",
+        "Key:         rd_test_GoOd…",
         "Environment: test",
-        "Region:      eu",
         "credentials.json",
         "Plan:        starter",
         "Documents:   12 of 1000",
@@ -354,7 +354,11 @@ fn sign_in_render_and_sign_out() {
         "{}",
         run.stdout
     );
-    assert!(run.stdout.contains("Region:      us"), "{}", run.stdout);
+    assert!(
+        run.stdout.contains("Key:         rd_live_eu_LiVe…"),
+        "{}",
+        run.stdout
+    );
 
     // JSON is printed pretty.
     let run = home.run(&["templates", "list", "--name", "invoice.docx"], None, &[]);
