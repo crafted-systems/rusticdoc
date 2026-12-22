@@ -9,17 +9,16 @@ An API key lets a program act for an organisation in one environment, test or li
 ## What a key looks like
 
 ```text
-rd_live_eu_Xk3c9T0bLq7WmA2sYv5RfN8pZe1JhD4uGo6Kiw2M
+rd_live_Xk3c9T0bLq7WmA2sYv5RfN8pZe1JhD4uGo6Kiw2M
 ```
 
 | Part | Meaning |
 |---|---|
 | `rd_` | A rusticdoc Cloud key |
 | `live` or `test` | The environment it works in |
-| `eu` or `us` | The organisation's [region](accounts.md#the-region-is-fixed) |
 | The rest | 40 random letters and digits |
 
-The whole key is shown once, when you make it. rusticdoc Cloud keeps only its SHA-256 hash and its first characters (`rd_live_eu_Xk3c`), so nobody can show it to you again. If you lose a key, revoke it and make another.
+The whole key is shown once, when you make it. rusticdoc Cloud keeps only its SHA-256 hash and its first characters (`rd_live_Xk3c`), so nobody can show it to you again. If you lose a key, revoke it and make another.
 
 ## Make a key
 
@@ -104,10 +103,6 @@ A test PDF is stamped with the rusticdoc Cloud logo before it reaches you. If th
 Because the mark is drawn on one PDF at a time, a test key makes one file at a time. A batch, a split into several files, and any other answer that's a ZIP of files get `403 forbidden`. So does the `ubl` step, whose result is an XML invoice with the PDF inside it, out of reach of the mark. Use a live key for those.
 
 When the 100 test documents are used, test renders get `429 quota_exceeded` until the next month starts. Live keys aren't affected. See [Plans, limits and usage](limits.md).
-
-## The region in the key
-
-The key's prefix says which region it belongs to. A key sent to the other region's service is refused with `403 region_mismatch` before it's looked up.
 
 ## Revoke a key
 

@@ -26,7 +26,7 @@ rusticdoc Cloud runs the same engine and answers the same `/v1` requests, so mos
 | `downloadFrom` | Switched off. A request that sends it gets `400 invalid_request` saying so |
 | A stored template named in a multipart form | The cloud doesn't read a `templateId` field in a form. Render a stored template by sending JSON |
 | Engine settings | You can't set the engine's `RUSTICDOC_*` variables. Time, size and page limits come from your [plan](limits.md), and the webhook secret is the organisation's |
-| A `RUSTICDOC_STORE` of your own | Templates, assets and fonts are kept by the cloud, per organisation, in its region |
+| A `RUSTICDOC_STORE` of your own | Templates, assets and fonts are kept by the cloud, per organisation |
 
 ## What the cloud refuses or limits
 
@@ -88,7 +88,6 @@ A render by `templateId` also takes `facturxTemplateId`, `orderxTemplateId` and 
 |---|---|---|
 | `unauthorized` | 401 | No key, or one that isn't valid, has expired or was revoked |
 | `forbidden` | 403 | The key lacks a scope, the role may not do it, or a test key tried something only live may do |
-| `region_mismatch` | 403, 409 | A key or organisation of the other region |
 | `plan_required` | 403 | The plan doesn't include the feature |
 | `organisation_held` | 403 | The organisation is held: live rendering waits |
 | `organisation_suspended` | 403 | The organisation is suspended: nothing can be rendered or changed |

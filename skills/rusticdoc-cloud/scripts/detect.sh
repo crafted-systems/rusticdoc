@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Reports which ways into rusticdoc Cloud this machine has. It only looks and
 # changes nothing, and it never prints a key: only the part that says the
-# environment and region (rd_test_eu, rd_live_us).
+# environment (rd_test, rd_live).
 #
 #   bash detect.sh
 set -u
 
 prefix() {
   case "$1" in
-    rd_test_eu_* | rd_test_us_* | rd_live_eu_* | rd_live_us_*) printf '%s' "${1:0:10}" ;;
+    rd_test_* | rd_live_*) printf '%s' "${1:0:7}" ;;
     *) printf 'not a rusticdoc Cloud key' ;;
   esac
 }

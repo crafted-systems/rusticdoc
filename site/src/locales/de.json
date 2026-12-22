@@ -28,7 +28,7 @@
         "quickstart": { "title": "Schnellstart", "text": "Ihr erstes Dokument, in der Cloud oder auf Ihrem Rechner" },
         "templates": { "title": "Vorlagen schreiben", "text": "Platzhalter, Schleifen, Bedingungen und Filter" },
         "api": { "title": "HTTP-API", "text": "Jede Route, jedes Feld, jede Antwort" },
-        "cloud": { "title": "rusticdoc Cloud nutzen", "text": "Schlüssel, Regionen, Tarife und das Dashboard" },
+        "cloud": { "title": "rusticdoc Cloud nutzen", "text": "Schlüssel, Tarife, Nutzung und das Dashboard" },
         "run": { "title": "Selbst betreiben", "text": "Docker, Kubernetes, Dimensionierung und Logs" },
         "mcp": { "title": "MCP-Server", "text": "Werkzeuge für Agenten, mit OAuth oder Schlüssel" },
         "security": { "title": "Sicherheit", "text": "Wie es mit Dokumenten von Fremden umgeht" },
@@ -246,7 +246,7 @@
       },
       "cloud": {
         "title": "rusticdoc Cloud",
-        "text": "Registrieren Sie sich, erstellen Sie einen Schlüssel und schicken Sie die Anfrage. Wir betreiben die Engines und halten Ihre Vorlagen in Ihrer Region, ohne zu speichern, was Sie rendern.",
+        "text": "Registrieren Sie sich, erstellen Sie einen Schlüssel und schicken Sie die Anfrage. Wir betreiben die Engines und bewahren Ihre Vorlagen auf, ohne zu speichern, was Sie rendern.",
         "link": "Mit der Cloud starten"
       }
     },
@@ -284,7 +284,7 @@
         },
         "data": {
           "q": "Was behält die Cloud von meinen Dokumenten?",
-          "a": "Nichts: rusticdoc Cloud speichert keine Daten. Ein Dokument geht in der Antwort zurück, an Ihre Webhook-Adresse oder in Ihren Storage-Bucket, und die Kopie der Cloud wird gelöscht. Die Daten, die Sie schicken, werden für das Rendering genutzt und nicht aufbewahrt. Vorlagen, Assets und Schriften, die Sie speichern, bleiben in der Region Ihrer Organisation, bis Sie sie löschen."
+          "a": "Nichts: rusticdoc Cloud speichert keine Daten. Ein Dokument geht in der Antwort zurück, an Ihre Webhook-Adresse oder in Ihren Storage-Bucket, und die Kopie der Cloud wird gelöscht. Die Daten, die Sie schicken, werden für das Rendering genutzt und nicht aufbewahrt. Vorlagen, Assets und Schriften, die Sie speichern, bleiben gespeichert, bis Sie sie löschen."
         },
         "webPages": {
           "q": "Kann es Webseiten in PDFs konvertieren?",
@@ -335,7 +335,6 @@
         "points": {
           "dashboard": "Ein Dashboard für Vorlagen, Schlüssel, Jobs und Verbrauch",
           "test": "Kostenlose Testschlüssel, deren PDFs eine Markierung tragen",
-          "region": "Ihre Vorlagen bleiben in der EU oder den USA, wie Sie wählen",
           "team": "Personen mit Rollen: Inhaber, Admin, Entwickler, Abrechnung, Betrachter",
           "pipelines": "Gespeicherte Pipelines, die nach Zeitplan laufen oder wenn ein anderes System Daten schickt",
           "mcp": "Ein MCP-Server, damit Agenten für Sie rendern können"
@@ -433,9 +432,9 @@
   },
   "cloud": {
     "title": "rusticdoc Cloud: die Dokument-Engine, für Sie betrieben",
-    "description": "rusticdoc Cloud betreibt die Open-Source-Engine von rusticdoc für Sie, ohne Ihre Daten zu speichern: ein Dashboard, API-Schlüssel, gespeicherte Vorlagen, Hintergrundjobs, Webhooks, Pipelines und ein MCP-Server, in der EU oder den USA.",
+    "description": "rusticdoc Cloud betreibt die Open-Source-Engine von rusticdoc für Sie, ohne Ihre Daten zu speichern: ein Dashboard, API-Schlüssel, gespeicherte Vorlagen, Hintergrundjobs, Webhooks, Pipelines und ein MCP-Server.",
     "heading": "Dieselbe Engine, für Sie betrieben",
-    "lede": "Registrieren Sie sich, erstellen Sie einen Schlüssel und schicken Sie die Anfrage, die Sie auch an Ihren eigenen Container schicken würden. Wir betreiben die Engines und halten Ihre Vorlagen in Ihrer Region. Die Daten, die Sie schicken, und die erzeugten Dokumente speichern wir nicht.",
+    "lede": "Registrieren Sie sich, erstellen Sie einen Schlüssel und schicken Sie die Anfrage, die Sie auch an Ihren eigenen Container schicken würden. Wir betreiben die Engines und bewahren Ihre Vorlagen auf. Die Daten, die Sie schicken, und die erzeugten Dokumente speichern wir nicht.",
     "start": "Kostenlos starten",
     "pricing": "Preise ansehen",
     "note": "Kostenlos: 50 Dokumente im Monat, dazu 100 Testdokumente in jedem Tarif. Zum Start keine Karte nötig.",
@@ -448,7 +447,7 @@
         },
         "org": {
           "title": "Organisation anlegen",
-          "text": "Geben Sie ihr einen Namen und wählen Sie ihre Region, EU oder USA. Die Region lässt sich später nicht ändern, und Ihre gespeicherten Dateien bleiben darin."
+          "text": "Geben Sie ihr einen Namen und wählen Sie Ihr Rechnungsland. Sie startet mit dem Free-Tarif."
         },
         "key": {
           "title": "Testschlüssel erstellen",
@@ -536,9 +535,9 @@
           "title": "Ihre Daten laufen nur durch",
           "text": "Das JSON, das Sie schicken, wird für das Rendering genutzt und nicht aufbewahrt. Die Anfrage eines Hintergrundjobs wartet nur, bis der Job läuft. Einzige Ausnahme sind Daten, die Sie in einer geplanten Pipeline speichern."
         },
-        "region": {
-          "title": "Ihre Region",
-          "text": "Vorlagen, Assets und Schriften bleiben in der Region Ihrer Organisation. Der EU-Bucket nutzt die EU-Jurisdiktion von Cloudflare R2."
+        "stored": {
+          "title": "Was Sie speichern, gehört Ihnen",
+          "text": "Vorlagen, Assets und Schriften werden für Ihre Organisation aufbewahrt, bis Sie sie löschen, und ein Inhaber kann sie jederzeit exportieren."
         },
         "keys": {
           "title": "Schlüssel als Hashes",
