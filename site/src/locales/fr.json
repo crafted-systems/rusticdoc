@@ -27,7 +27,7 @@
         "quickstart": { "title": "Démarrage rapide", "text": "Votre premier document, dans le cloud ou sur votre machine" },
         "templates": { "title": "Écrire des modèles", "text": "Balises, boucles, conditions et filtres" },
         "api": { "title": "API HTTP", "text": "Chaque route, chaque champ et chaque réponse" },
-        "cloud": { "title": "Utiliser rusticdoc Cloud", "text": "Clés, régions, offres et tableau de bord" },
+        "cloud": { "title": "Utiliser rusticdoc Cloud", "text": "Clés, offres, utilisation et tableau de bord" },
         "run": { "title": "L’exécuter vous-même", "text": "Docker, Kubernetes, dimensionnement et logs" },
         "mcp": { "title": "Serveur MCP", "text": "Des outils pour les agents, avec OAuth ou une clé" },
         "security": { "title": "Sécurité", "text": "Comment il traite les documents venus d’inconnus" },
@@ -245,7 +245,7 @@
       },
       "cloud": {
         "title": "rusticdoc Cloud",
-        "text": "Inscrivez-vous, créez une clé et envoyez la requête. Nous faisons tourner les moteurs et gardons vos modèles dans votre région, sans conserver ce que vous générez.",
+        "text": "Inscrivez-vous, créez une clé et envoyez la requête. Nous faisons tourner les moteurs et gardons vos modèles, sans conserver ce que vous générez.",
         "link": "Commencer avec le cloud"
       }
     },
@@ -283,7 +283,7 @@
         },
         "data": {
           "q": "Que garde le cloud de mes documents ?",
-          "a": "Rien : rusticdoc Cloud ne conserve aucune donnée. Un document repart dans la réponse, vers votre adresse de webhook ou dans votre bucket de stockage, et la copie du cloud est supprimée. Les données que vous envoyez servent à la génération et ne sont pas conservées. Les modèles, ressources et polices que vous stockez restent dans la région de votre organisation jusqu’à ce que vous les supprimiez."
+          "a": "Rien : rusticdoc Cloud ne conserve aucune donnée. Un document repart dans la réponse, vers votre adresse de webhook ou dans votre bucket de stockage, et la copie du cloud est supprimée. Les données que vous envoyez servent à la génération et ne sont pas conservées. Les modèles, ressources et polices que vous stockez sont conservés jusqu’à ce que vous les supprimiez."
         },
         "webPages": {
           "q": "Peut-il transformer des pages web en PDF ?",
@@ -334,7 +334,6 @@
         "points": {
           "dashboard": "Un tableau de bord pour les modèles, les clés, les jobs et la consommation",
           "test": "Des clés de test gratuites : leurs PDF portent une marque",
-          "region": "Vos modèles restent dans l’UE ou aux États-Unis, à votre choix",
           "team": "Des personnes avec des rôles : propriétaire, admin, développeur, facturation, lecteur",
           "pipelines": "Des pipelines enregistrés qui s’exécutent selon un planning ou quand un autre système envoie des données",
           "mcp": "Un serveur MCP, pour que des agents génèrent des documents pour vous"
@@ -432,9 +431,9 @@
   },
   "cloud": {
     "title": "rusticdoc Cloud : le moteur de documents, exécuté pour vous",
-    "description": "rusticdoc Cloud exécute pour vous le moteur open source rusticdoc, sans conserver vos données : un tableau de bord, des clés API, des modèles stockés, des jobs en arrière-plan, des webhooks, des pipelines et un serveur MCP, dans l’UE ou aux États-Unis.",
+    "description": "rusticdoc Cloud exécute pour vous le moteur open source rusticdoc, sans conserver vos données : un tableau de bord, des clés API, des modèles stockés, des jobs en arrière-plan, des webhooks, des pipelines et un serveur MCP.",
     "heading": "Le même moteur, exécuté pour vous",
-    "lede": "Inscrivez-vous, créez une clé et envoyez la requête que vous enverriez à votre propre conteneur. Nous faisons tourner les moteurs et gardons vos modèles dans votre région, sans conserver ni les données que vous envoyez ni les documents produits.",
+    "lede": "Inscrivez-vous, créez une clé et envoyez la requête que vous enverriez à votre propre conteneur. Nous faisons tourner les moteurs et gardons vos modèles, sans conserver ni les données que vous envoyez ni les documents produits.",
     "start": "Commencer gratuitement",
     "pricing": "Voir les tarifs",
     "note": "Gratuit : 50 documents par mois, et 100 documents de test avec chaque offre. Pas de carte pour commencer.",
@@ -447,7 +446,7 @@
         },
         "org": {
           "title": "Créez une organisation",
-          "text": "Donnez-lui un nom et choisissez sa région, l’UE ou les États-Unis. La région ne peut pas être changée ensuite, et vos fichiers stockés y restent."
+          "text": "Donnez-lui un nom et choisissez votre pays de facturation. Elle démarre avec l’offre Free."
         },
         "key": {
           "title": "Créez une clé de test",
@@ -535,9 +534,9 @@
           "title": "Vos données ne font que passer",
           "text": "Le JSON que vous envoyez sert à la génération et n’est pas conservé. La requête d’un job en arrière-plan n’attend que le temps que le job s’exécute. Seule exception : les données que vous enregistrez dans un pipeline planifié."
         },
-        "region": {
-          "title": "Votre région",
-          "text": "Les modèles, ressources et polices restent dans la région de votre organisation. Le bucket de l’UE utilise la juridiction UE de Cloudflare R2."
+        "stored": {
+          "title": "Ce que vous stockez est à vous",
+          "text": "Les modèles, ressources et polices sont conservés pour votre organisation jusqu’à ce que vous les supprimiez, et un propriétaire peut les exporter à tout moment."
         },
         "keys": {
           "title": "Des clés sous forme de hachage",

@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated 7 December 2026.
+Last updated 22 December 2026.
 
 This policy says what personal data rusticdoc Cloud handles, why, for how long and who else handles it. The service is run by Crafted Systems Limited, of P.O. Box 750-00520, Nairobi, Kenya, with its office at Astrol Building, 4th Floor, Thika Road, Nairobi ("we", "us").
 
@@ -13,7 +13,7 @@ This policy says what personal data rusticdoc Cloud handles, why, for how long a
 
 - **Your account:** your name and email address. If you sign in with a provider, also which one, the profile picture it gives and the tokens it issues to us for that sign-in.
 - **Your sessions:** when you signed in, the network address and the browser you signed in from, so that you can be kept signed in and so that misuse can be traced.
-- **Your organisation:** its name, country and region, its members and their roles and the email addresses of people it has invited.
+- **Your organisation:** its name and country, its members and their roles and the email addresses of people it has invited.
 - **Usage:** how many documents were made each day, kept for about 13 months (400 days; older days are removed the next time the history is opened) and the totals for each billing period.
 - **Billing:** the plan, payments and invoices. We do not receive or keep card numbers or M-PESA PINs: those go to the payment provider.
 - **The audit log:** who did what in the organisation (for example created a key, changed a role, cancelled a plan), kept for one year.
@@ -22,7 +22,7 @@ This policy says what personal data rusticdoc Cloud handles, why, for how long a
 
 ## 3. What we keep of what you render
 
-- **Templates, assets, fonts and pipelines** you store are kept until you delete them or the organisation is deleted. They are stored in the organisation's region. There are two regions, the European Union and the United States, and an organisation chooses one when it is created.
+- **Templates, assets, fonts and pipelines** you store are kept until you delete them or the organisation is deleted.
 - **The data you send with a render** is used to make the document and is not kept. For a background job, the request waits in temporary storage until the job has run, which is normally seconds and at most 24 hours when the organisation is at its limits. The one exception is data you save in a pipeline that runs on a schedule: it is kept with the pipeline until you change or delete it.
 - **The document made** is not kept. A direct render is sent straight back. A background job's file is deleted as soon as it has been delivered in full to your webhook address or storage bucket. One that you collect yourself, including when your webhook is only told that the job is ready, waits for up to an hour and is then deleted. While a delivery to your address is failing and being tried again, the file is kept until the tries end, which can be a little over a day.
 - **A record of each background job** (when it ran, whether it worked, where it was delivered, not its contents) is kept for 30 days.
@@ -54,7 +54,7 @@ We do not sell personal data, and we show no advertising.
 
 ## 6. Where it is kept
 
-An organisation's stored files stay in its region: the European Union or the United States. Our providers may handle data in other countries, including the United States. Where the law requires safeguards for such transfers, they rely on the standard contractual terms those providers offer.
+What we keep is held by the providers named in section 5. They may handle data in other countries, including the United States. Where the law requires safeguards for such transfers, they rely on the standard contractual terms those providers offer.
 
 ## 7. Cookies
 

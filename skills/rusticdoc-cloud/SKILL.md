@@ -1,6 +1,6 @@
 ---
 name: rusticdoc-cloud
-description: Use rusticdoc Cloud, the hosted rusticdoc service at api.rusticdoc.com, safely from a shell, code or an assistant. Covers API keys (test and live, scopes, regions), the `rusticdoc cloud` CLI and its stored login, the MCP server, plans and their limits, usage, background jobs, webhooks, pipelines, fonts and assets per environment, the cloud's error codes, its zero data retention (what it keeps and for how long), and how the cloud differs from a self-hosted engine. Use when someone has a rusticdoc Cloud account or an `rd_test_…` / `rd_live_…` key, asks to render or manage templates in the cloud, wires an app or CI to it, hits a cloud limit or error, or is choosing between the cloud and running the engine.
+description: Use rusticdoc Cloud, the hosted rusticdoc service at api.rusticdoc.com, safely from a shell, code or an assistant. Covers API keys (test and live, scopes), the `rusticdoc cloud` CLI and its stored login, the MCP server, plans and their limits, usage, background jobs, webhooks, pipelines, fonts and assets per environment, the cloud's error codes, its zero data retention (what it keeps and for how long), and how the cloud differs from a self-hosted engine. Use when someone has a rusticdoc Cloud account or an `rd_test_…` / `rd_live_…` key, asks to render or manage templates in the cloud, wires an app or CI to it, hits a cloud limit or error, or is choosing between the cloud and running the engine.
 license: Apache-2.0
 metadata:
   version: "0.10.1"
@@ -12,7 +12,7 @@ rusticdoc Cloud runs the open-source rusticdoc engine for an organisation: the s
 
 ## 1. Before anything: which way in
 
-Run `bash scripts/detect.sh`. It only looks: whether the `rusticdoc` CLI is installed and has a stored cloud login, which environment and region that key is for (from its prefix, never the key), and whether `RUSTICDOC_API_KEY` holds a cloud key. Then use the first that fits:
+Run `bash scripts/detect.sh`. It only looks: whether the `rusticdoc` CLI is installed and has a stored cloud login, which environment that key is for (from its prefix, never the key), and whether `RUSTICDOC_API_KEY` holds a cloud key. Then use the first that fits:
 
 | Way in | When | How |
 |---|---|---|
@@ -24,7 +24,7 @@ With none of these, say what's missing and how the person gets it (section 2). D
 
 ## 2. Keys, and keeping them safe
 
-A key looks like `rd_<test|live>_<eu|us>_<40 letters and digits>`. The parts say the environment and the organisation's region. Only a person signed in to the dashboard (`https://app.rusticdoc.com`) can make one: owners, admins and developers, on the API keys screen. No API, CLI or MCP tool makes keys.
+A key looks like `rd_<test|live>_<40 letters and digits>`. The second part says the environment. Only a person signed in to the dashboard (`https://app.rusticdoc.com`) can make one: owners, admins and developers, on the API keys screen. No API, CLI or MCP tool makes keys.
 
 - **Never ask for a key in the chat, and never print, log, echo or write one to a file you create.** If a key is needed, ask the person to run `rusticdoc cloud login` themselves (it asks with the input hidden), or to set `RUSTICDOC_API_KEY` in the environment the assistant runs in.
 - If a key appears in the conversation anyway, don't repeat it. Tell the person to revoke it in the dashboard and make a new one.
@@ -144,7 +144,7 @@ For a `quota_exceeded` on documents, tell the person; turning on extra documents
 | File | When |
 |---|---|
 | `references/cloud.md` | What the cloud is, environments, zero data retention: what is kept and for how long |
-| `references/accounts.md` | Organisations, regions, people and roles |
+| `references/accounts.md` | Organisations, people and roles |
 | `references/api-keys.md` | Key format, scopes, test and live, the test mark |
 | `references/limits.md` | Every plan limit, what counts as a document, extra documents, usage |
 | `references/delivery.md` | Background jobs, webhooks and their signatures, buckets |

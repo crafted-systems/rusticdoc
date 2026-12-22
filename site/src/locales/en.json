@@ -27,7 +27,7 @@
         "quickstart": { "title": "Quickstart", "text": "Your first document, in the cloud or on your machine" },
         "templates": { "title": "Write templates", "text": "Tags, loops, conditions and filters" },
         "api": { "title": "HTTP API", "text": "Every route, field and response" },
-        "cloud": { "title": "Use rusticdoc Cloud", "text": "Keys, regions, plans and the dashboard" },
+        "cloud": { "title": "Use rusticdoc Cloud", "text": "Keys, plans, usage and the dashboard" },
         "run": { "title": "Run it yourself", "text": "Docker, Kubernetes, sizing and logs" },
         "mcp": { "title": "MCP server", "text": "Tools for agents, with OAuth or a key" },
         "security": { "title": "Security", "text": "How it handles documents from strangers" },
@@ -234,7 +234,7 @@
       },
       "cloud": {
         "title": "rusticdoc Cloud",
-        "text": "Sign up, make a key and send the request. We run the engines and keep your templates in your region, with zero data retention for what you render.",
+        "text": "Sign up, make a key and send the request. We run the engines and keep your templates, with zero data retention for what you render.",
         "link": "Start with the cloud"
       }
     },
@@ -266,7 +266,7 @@
         },
         "data": {
           "q": "What does the cloud keep of my documents?",
-          "a": "Nothing: rusticdoc Cloud has zero data retention. A document goes back in the answer, to your webhook address or to your storage bucket, and the cloud’s copy is deleted. The data you send is used for the render and not kept. Templates, assets and fonts you store stay in your organisation’s region until you delete them."
+          "a": "Nothing: rusticdoc Cloud has zero data retention. A document goes back in the answer, to your webhook address or to your storage bucket, and the cloud’s copy is deleted. The data you send is used for the render and not kept. Templates, assets and fonts you store stay until you delete them."
         },
         "webPages": {
           "q": "Can it turn web pages into PDFs?",
@@ -317,7 +317,6 @@
         "points": {
           "dashboard": "A dashboard for templates, keys, jobs and usage",
           "test": "Test keys that cost nothing: their PDFs carry a mark",
-          "region": "Your templates stay in the EU or the US, as you choose",
           "team": "People with roles: owner, admin, developer, billing, viewer",
           "pipelines": "Saved pipelines that run on a schedule or when another system posts data",
           "mcp": "An MCP server, so agents can render for you"
@@ -415,9 +414,9 @@
   },
   "cloud": {
     "title": "rusticdoc Cloud: the document engine, run for you",
-    "description": "rusticdoc Cloud runs the open-source rusticdoc engine for you, with zero data retention: a dashboard, API keys, stored templates, background jobs, webhooks, pipelines and an MCP server, in the EU or the US.",
+    "description": "rusticdoc Cloud runs the open-source rusticdoc engine for you, with zero data retention: a dashboard, API keys, stored templates, background jobs, webhooks, pipelines and an MCP server.",
     "heading": "The same engine, run for you",
-    "lede": "Sign up, make a key and send the request you would send to your own container. We run the engines and keep your templates in your region, with zero data retention for the data you send and the documents we make.",
+    "lede": "Sign up, make a key and send the request you would send to your own container. We run the engines and keep your templates, with zero data retention for the data you send and the documents we make.",
     "start": "Start free",
     "pricing": "See pricing",
     "note": "Free: 50 documents a month, and 100 test documents on every plan. No card to start.",
@@ -430,7 +429,7 @@
         },
         "org": {
           "title": "Make an organisation",
-          "text": "Name it and choose its region, the EU or the US. The region can’t be changed later, and your stored files stay in it."
+          "text": "Name it and choose the country you bill from. It starts on the Free plan."
         },
         "key": {
           "title": "Make a test key",
@@ -518,9 +517,9 @@
           "title": "Your data passes through",
           "text": "The JSON you send is used for the render and not kept. A background job’s request waits only until the job runs. The one exception is data you save in a scheduled pipeline."
         },
-        "region": {
-          "title": "Your region",
-          "text": "Templates, assets and fonts stay in your organisation’s region. The EU bucket uses Cloudflare R2’s EU jurisdiction."
+        "stored": {
+          "title": "What you store is yours",
+          "text": "Templates, assets and fonts are kept for your organisation until you delete them, and an owner can export them at any time."
         },
         "keys": {
           "title": "Keys as hashes",

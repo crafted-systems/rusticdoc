@@ -20,7 +20,7 @@ It asks for the key with the input hidden. To read it from a file or a secret ma
 rusticdoc cloud login --with-key < key.txt
 ```
 
-The CLI never takes a key as an argument, so a key can't end up in your shell history or in the process list. Before storing the key it checks it with the service, and a key the service refuses isn't stored. Signing in prints the key's prefix, its environment (test or live), its region, the API URL and where the key is kept.
+The CLI never takes a key as an argument, so a key can't end up in your shell history or in the process list. Before storing the key it checks it with the service, and a key the service refuses isn't stored. Signing in prints the key's prefix, its environment (test or live), the API URL and where the key is kept.
 
 ```bash
 rusticdoc cloud status    # the profile, the key's prefix and where it came from, and this period's use
@@ -39,7 +39,7 @@ rusticdoc cloud logout    # remove the key and the profile
 
 The credentials file is written with permissions `0600`, in a folder with permissions `0700`. The CLI refuses to read it if it's a link, belongs to someone else, or anyone but you can read or write it. The error then gives the `chmod` that fixes it. `RUSTICDOC_CREDENTIAL_STORE=file` uses the file on any system, for example a machine with no desktop session.
 
-The rest of a profile (the API URL, the key's prefix, environment and region, but never the key) is in `cloud.json` in the same folder.
+The rest of a profile (the API URL, the key's prefix and environment, but never the key) is in `cloud.json` in the same folder.
 
 ### Profiles
 

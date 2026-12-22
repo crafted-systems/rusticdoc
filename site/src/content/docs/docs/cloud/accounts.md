@@ -1,7 +1,7 @@
 ---
 title: Organisations and people
 seoTitle: "rusticdoc Cloud organisations, roles and invitations"
-description: Sign up, choose a region, give people roles, invite and remove them, and export or delete an organisation or your own account.
+description: Sign up, create an organisation, give people roles, invite and remove them, and export or delete an organisation or your own account.
 sidebar: { order: 2 }
 ---
 
@@ -21,16 +21,11 @@ After you sign in for the first time, the dashboard asks for an organisation:
 
 - **Name**, from 2 to 80 characters.
 - **Country**, the one you bill from. It decides how you pay: see [Plans, limits and usage](/docs/cloud/limits/).
-- **Region**, the EU or the US. The dashboard suggests the one nearest your country: the US for the Americas, the EU for everywhere else.
 - **KRA PIN**, optional, asked only when the country is Kenya. It's a letter `A` or `P`, nine digits and a letter, such as `P051234567X`, and the tax invoice carries it. You can leave it out and give it later, on the Billing screen or when paying: see [Plans, limits and usage](/docs/cloud/limits/).
 
 The new organisation starts on the Free plan, with a test and a live environment, and you're its owner.
 
 `POST /v1/organisations` takes the PIN as an optional `taxNumber`, for a signed-in person. A PIN sent with another country gets `400 invalid_request`, and nothing is created.
-
-### The region is fixed
-
-An organisation's region can't be changed later. Its templates, assets, fonts and pipelines are kept in that region, and its API keys carry it in their prefix (`rd_live_eu_…`). To move to the other region, create a new organisation there and upload your templates again.
 
 ### How many you can own
 

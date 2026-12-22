@@ -146,8 +146,8 @@ An inbound address lets another system start a run by posting its data, without 
 
 ```json
 {
-  "url": "https://…/in/in_eu_…",
-  "prefix": "in_eu_k2Rw...",
+  "url": "https://…/in/in_…",
+  "prefix": "in_k2Rw...",
   "createdAt": "2026-12-08T10:00:00.000Z"
 }
 ```

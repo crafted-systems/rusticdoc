@@ -2,7 +2,7 @@
 
 <!-- Generated from site/src/content/docs/docs/cloud/index.md by site/scripts/generate-skills.mjs. Do not edit. -->
 
-What rusticdoc Cloud is, its addresses and regions, and where to find each part of it in these docs.
+What rusticdoc Cloud is, its addresses, and where to find each part of it in these docs.
 
 rusticdoc Cloud runs the open-source rusticdoc engine for you. You sign up, make an organisation and an API key, and send the same `/v1` requests you would send to your own container. The cloud keeps your templates, assets and fonts, counts what you make against your plan, and has [zero data retention](#zero-data-retention) for what you render: the data you send and the documents made from it aren't kept.
 
@@ -13,10 +13,6 @@ rusticdoc Cloud runs the open-source rusticdoc engine for you. You sign up, make
 | `https://app.rusticdoc.com` | The dashboard: sign up, templates, the playground, keys, jobs, usage, people and billing |
 | `https://api.rusticdoc.com` | The API, for your code, the [CLI](cli.md) and SDKs |
 | `https://mcp.rusticdoc.com/mcp` | The [MCP server](mcp.md), for agents and chat apps |
-
-## Regions
-
-An organisation is in the EU or the US, chosen when it's made and never changed. Its stored templates, assets and fonts stay in that region, and its API keys carry the region in their prefix: `rd_live_eu_…` or `rd_live_us_…`. The [Privacy Policy](https://rusticdoc.com/privacy/) says where the providers that run the service may handle data.
 
 ## Test and live
 
@@ -33,13 +29,13 @@ rusticdoc Cloud doesn't keep what you render. The data you send and the document
 | A background job's document | Until it's delivered in full to your webhook address or storage bucket. One you collect yourself waits an hour at most. While a delivery is failing and being tried again, it's held until the tries end, a little over a day at most |
 | A record of each job | 30 days: when it ran, whether it worked and where it was delivered, never its contents |
 
-What you choose to store is kept until you delete it: templates, assets, fonts, pipelines, and the data you save with a pipeline that runs on a schedule. These stay in your organisation's region. The [Privacy Policy](https://rusticdoc.com/privacy/) lists every retention period.
+What you choose to store is kept until you delete it: templates, assets, fonts, pipelines, and the data you save with a pipeline that runs on a schedule. The [Privacy Policy](https://rusticdoc.com/privacy/) lists every retention period.
 
 ## In these docs
 
 - [Quickstart](https://rusticdoc.com/docs/start/quickstart/): your first document with a test key.
 - [Cloud or self-hosted](https://rusticdoc.com/docs/start/cloud-or-self-hosted/): what's the same and what differs.
-- [Organisations and people](accounts.md): signing up, regions, roles and invitations.
+- [Organisations and people](accounts.md): signing up, roles and invitations.
 - [API keys, test and live](api-keys.md): scopes, the test mark and revoking.
 - [Plans, limits and usage](limits.md): what counts as a document and what each plan allows.
 - [Jobs, webhooks and buckets](delivery.md): getting results back without keeping them.

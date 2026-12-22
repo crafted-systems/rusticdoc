@@ -27,7 +27,7 @@
         "quickstart": { "title": "Guía rápida", "text": "Tu primer documento, en la nube o en tu máquina" },
         "templates": { "title": "Escribe plantillas", "text": "Etiquetas, bucles, condiciones y filtros" },
         "api": { "title": "API HTTP", "text": "Cada ruta, campo y respuesta" },
-        "cloud": { "title": "Usa rusticdoc Cloud", "text": "Claves, regiones, planes y el panel" },
+        "cloud": { "title": "Usa rusticdoc Cloud", "text": "Claves, planes, uso y el panel" },
         "run": { "title": "Ejecútalo tú mismo", "text": "Docker, Kubernetes, dimensionamiento y logs" },
         "mcp": { "title": "Servidor MCP", "text": "Herramientas para agentes, con OAuth o una clave" },
         "security": { "title": "Seguridad", "text": "Cómo trata los documentos de desconocidos" },
@@ -245,7 +245,7 @@
       },
       "cloud": {
         "title": "rusticdoc Cloud",
-        "text": "Regístrate, crea una clave y envía la solicitud. Nosotros ejecutamos los motores y guardamos tus plantillas en tu región, sin retener nada de lo que generas.",
+        "text": "Regístrate, crea una clave y envía la solicitud. Nosotros ejecutamos los motores y guardamos tus plantillas, sin retener nada de lo que generas.",
         "link": "Empieza con la nube"
       }
     },
@@ -286,7 +286,7 @@
         },
         "data": {
           "q": "¿Qué guarda la nube de mis documentos?",
-          "a": "Nada: rusticdoc Cloud tiene cero retención de datos. Un documento vuelve en la respuesta, a tu dirección de webhook o a tu bucket de almacenamiento, y la copia de la nube se borra. Los datos que envías se usan para generar el documento y no se guardan. Las plantillas, recursos y fuentes que almacenas se quedan en la región de tu organización hasta que los borres."
+          "a": "Nada: rusticdoc Cloud tiene cero retención de datos. Un documento vuelve en la respuesta, a tu dirección de webhook o a tu bucket de almacenamiento, y la copia de la nube se borra. Los datos que envías se usan para generar el documento y no se guardan. Las plantillas, recursos y fuentes que almacenas se conservan hasta que los borres."
         },
         "webPages": {
           "q": "¿Puede convertir páginas web en PDF?",
@@ -337,7 +337,6 @@
         "points": {
           "dashboard": "Un panel para plantillas, claves, trabajos y consumo",
           "test": "Claves de prueba que no cuestan nada: sus PDF llevan una marca",
-          "region": "Tus plantillas se quedan en la UE o en EE. UU., como elijas",
           "team": "Personas con roles: propietario, administrador, desarrollador, facturación, lector",
           "pipelines": "Pipelines guardados que se ejecutan según un calendario o cuando otro sistema envía datos",
           "mcp": "Un servidor MCP, para que los agentes generen documentos por ti"
@@ -435,9 +434,9 @@
   },
   "cloud": {
     "title": "rusticdoc Cloud: el motor de documentos, ejecutado para ti",
-    "description": "rusticdoc Cloud ejecuta por ti el motor de código abierto rusticdoc, con cero retención de datos: un panel, claves de API, plantillas guardadas, trabajos en segundo plano, webhooks, pipelines y un servidor MCP, en la UE o en EE. UU.",
+    "description": "rusticdoc Cloud ejecuta por ti el motor de código abierto rusticdoc, con cero retención de datos: un panel, claves de API, plantillas guardadas, trabajos en segundo plano, webhooks, pipelines y un servidor MCP.",
     "heading": "El mismo motor, ejecutado para ti",
-    "lede": "Regístrate, crea una clave y envía la misma solicitud que enviarías a tu propio contenedor. Nosotros ejecutamos los motores y guardamos tus plantillas en tu región, con cero retención de los datos que envías y de los documentos que generamos.",
+    "lede": "Regístrate, crea una clave y envía la misma solicitud que enviarías a tu propio contenedor. Nosotros ejecutamos los motores y guardamos tus plantillas, con cero retención de los datos que envías y de los documentos que generamos.",
     "start": "Empieza gratis",
     "pricing": "Ver precios",
     "note": "Gratis: 50 documentos al mes, y 100 documentos de prueba en todos los planes. Sin tarjeta para empezar.",
@@ -450,7 +449,7 @@
         },
         "org": {
           "title": "Crea una organización",
-          "text": "Ponle nombre y elige su región, la UE o EE. UU. La región no se puede cambiar después, y tus archivos guardados se quedan en ella."
+          "text": "Ponle nombre y elige tu país de facturación. Empieza con el plan Free."
         },
         "key": {
           "title": "Crea una clave de prueba",
@@ -538,9 +537,9 @@
           "title": "Tus datos solo pasan",
           "text": "El JSON que envías se usa para generar el documento y no se guarda. La solicitud de un trabajo en segundo plano solo espera hasta que el trabajo se ejecuta. La única excepción son los datos que guardes en un pipeline programado."
         },
-        "region": {
-          "title": "Tu región",
-          "text": "Las plantillas, recursos y fuentes se quedan en la región de tu organización. El bucket de la UE usa la jurisdicción UE de Cloudflare R2."
+        "stored": {
+          "title": "Lo que guardas es tuyo",
+          "text": "Las plantillas, recursos y fuentes se conservan para tu organización hasta que los borres, y un propietario puede exportarlos en cualquier momento."
         },
         "keys": {
           "title": "Claves como hashes",
