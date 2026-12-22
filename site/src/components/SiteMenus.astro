@@ -176,33 +176,52 @@ const menus = [
   .site-menu-text { color: var(--ink-soft); font-size: 0.85rem; line-height: 1.4; }
   .site-menu-panel a:hover .site-menu-title, .site-menu-panel a[aria-current='page'] .site-menu-title { color: var(--blue-deep); }
 
-  @media (max-width: 640px) {
-    summary, .site-menu-link { padding: 0.35rem 0.6rem; font-size: 0.95rem; }
-    /* On a phone the panel is one column, hanging from the start of the menus. */
-    .site-menu-panel { left: 0; right: auto; grid-template-columns: minmax(0, 1fr); }
-    .site-menu-column + .site-menu-column { border-inline-start: 0; padding-inline-start: 0; border-top: 1px solid var(--line); padding-top: 0.5rem; }
+  /* Folded into the marketing pages' menu on a narrow screen (see .nav-fold in
+     site.css), the menus and links are full-width rows, and a menu opens in
+     place and pushes the rows below it down. The docs bar never folds. */
+  @media (max-width: 860px) {
+    :global(.nav-fold) .site-menus { display: grid; gap: 0; }
+    :global(.nav-fold) summary, :global(.nav-fold) .site-menu-link {
+      display: flex; justify-content: space-between; padding: 0.7rem 0.5rem; font-size: 1rem;
+    }
+    :global(.nav-fold) .site-menu-panel {
+      position: static; width: auto; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding: 0.25rem 0 0.75rem 0.5rem;
+      background: none; border: 0; border-radius: 0; box-shadow: none;
+    }
+    :global(.nav-fold) .site-menu-panel::before { display: none; }
+    :global(.nav-fold) .site-menu-column + .site-menu-column { border-inline-start: 0; padding-inline-start: 0; border-top: 1px solid var(--line); padding-top: 0.5rem; }
+  }
+  @media (min-width: 560px) and (max-width: 860px) {
+    :global(.nav-fold) .site-menu-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    :global(.nav-fold) .site-menu-column + .site-menu-column { border-top: 0; padding-top: 0; }
   }
 </style>
 
 <script>
   const menus = () => [...document.querySelectorAll<HTMLDetailsElement>('[data-site-menu]')];
+  // In the folded menu of a narrow screen the menus are rows of one list. They
+  // open and close only by their own button: closing one from elsewhere would
+  // move the rows under the reader's finger.
+  const narrow = matchMedia('(max-width: 860px)');
+  const folded = (menu: HTMLElement) => narrow.matches && menu.closest('.nav-fold') !== null;
   const closeOthers = (menu: HTMLDetailsElement) => {
     for (const other of menus()) if (other !== menu) other.open = false;
   };
   // Hover opens a menu only where a mouse can hover; touch keeps tap to open.
-  const hovers = matchMedia('(hover: hover) and (pointer: fine)');
+  const mouse = matchMedia('(hover: hover) and (pointer: fine)');
+  const hovers = (menu: HTMLElement) => mouse.matches && !folded(menu);
   for (const menu of menus()) {
     let closing: number | undefined;
     menu.addEventListener('toggle', () => {
-      if (menu.open) closeOthers(menu);
+      if (menu.open && !folded(menu)) closeOthers(menu);
     });
     menu.addEventListener('pointerenter', (event) => {
-      if (event.pointerType !== 'mouse' || !hovers.matches) return;
+      if (event.pointerType !== 'mouse' || !hovers(menu)) return;
       window.clearTimeout(closing);
       menu.open = true;
     });
     menu.addEventListener('pointerleave', (event) => {
-      if (event.pointerType !== 'mouse' || !hovers.matches) return;
+      if (event.pointerType !== 'mouse' || !hovers(menu)) return;
       // A short grace period, so a mouse that slips off the edge on its way
       // to a link does not close the menu.
       closing = window.setTimeout(() => {
@@ -211,17 +230,17 @@ const menus = [
     });
     // A click on the button of a menu hover just opened would close it again.
     menu.querySelector('summary')?.addEventListener('click', (event) => {
-      if (hovers.matches && menu.open && menu.matches(':hover')) event.preventDefault();
+      if (hovers(menu) && menu.open && menu.matches(':hover')) event.preventDefault();
     });
   }
   document.addEventListener('click', (event) => {
     const inside = (event.target as Element).closest?.('[data-site-menu]');
-    for (const menu of menus()) if (menu !== inside) menu.open = false;
+    for (const menu of menus()) if (menu !== inside && !folded(menu)) menu.open = false;
   });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     for (const menu of menus()) {
-      if (!menu.open) continue;
+      if (!menu.open || folded(menu)) continue;
       menu.open = false;
       menu.querySelector('summary')?.focus();
     }

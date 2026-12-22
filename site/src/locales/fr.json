@@ -6,6 +6,7 @@
     "quickstart": "Démarrage rapide",
     "theme": { "group": "Thème de couleurs", "light": "Clair", "dark": "Sombre", "auto": "Comme l’appareil" },
     "language": { "group": "Langue", "docsNote": "La documentation et le blog sont en anglais uniquement." },
+    "menu": "Menu",
     "menus": {
       "product": {
         "label": "Produit",
