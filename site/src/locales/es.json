@@ -6,6 +6,7 @@
     "quickstart": "Guía rápida",
     "theme": { "group": "Tema de color", "light": "Claro", "dark": "Oscuro", "auto": "Igual que el dispositivo" },
     "language": { "group": "Idioma", "docsNote": "La documentación y el blog están solo en inglés." },
+    "menu": "Menú",
     "menus": {
       "product": {
         "label": "Producto",

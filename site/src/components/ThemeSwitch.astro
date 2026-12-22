@@ -84,13 +84,26 @@ const options = [
     }
     .theme-menu[open]::details-content { opacity: 1; }
   }
-  /* On a phone the bar wraps, so the panel hangs from the button's left edge. */
-  @media (max-width: 640px) {
-    .theme-panel { left: 0; right: auto; }
-  }
   .sr-only {
     position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
     overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+
+  /* A row of the folded menu on a narrow screen, as in SiteMenus: the row
+     spells out the setting, and the panel opens in place. The docs bar shares
+     this button and never folds. */
+  @media (max-width: 860px) {
+    :global(.nav-fold) .theme-menu { margin: 0; align-self: stretch; }
+    :global(.nav-fold) summary { display: flex; padding: 0.7rem 0.5rem; color: var(--ink); font-size: 1rem; font-weight: 500; line-height: 1.5; }
+    :global(.nav-fold) .theme-current { align-items: center; gap: 0.6rem; }
+    :global(.nav-fold) .theme-current svg { flex: none; color: var(--ink-soft); }
+    :global(.nav-fold) summary .sr-only { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; white-space: normal; }
+    :global(.nav-fold) .chevron { width: 12px; height: 12px; margin-inline-start: auto; }
+    :global(.nav-fold) .theme-panel {
+      position: static; width: auto; padding: 0 0 0.75rem 0.5rem;
+      background: none; border: 0; border-radius: 0; box-shadow: none;
+    }
+    :global(.nav-fold) .theme-panel::before { display: none; }
   }
 </style>
 

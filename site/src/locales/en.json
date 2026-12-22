@@ -6,6 +6,7 @@
     "quickstart": "Quickstart",
     "theme": { "group": "Colour theme", "light": "Light", "dark": "Dark", "auto": "Match device" },
     "language": { "group": "Language", "docsNote": "The docs and the blog are in English." },
+    "menu": "Menu",
     "menus": {
       "product": {
         "label": "Product",

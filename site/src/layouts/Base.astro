@@ -157,17 +157,26 @@ const legal = [
         <span>rustic<span class="wordmark-doc">doc</span></span>
       </a>
       <nav aria-label="Main">
-        <SiteMenus path={path} lang={lang} />
-        <LanguageMenu path={path} lang={lang} />
-        <ThemeSwitch lang={lang} />
-        <span class="nav-divider" aria-hidden="true"></span>
-        <a class="nav-github" href={REPO} aria-label={stars ? fill(w.githubStars, { count: stars.toLocaleString(lang) }) : undefined}>
-          <Icon name="github" />
-          {stars
-            ? <span class="nav-stars" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill="currentColor" /></svg>{shortCount(stars)}</span>
-            : <span>{w.github}</span>}
-        </a>
-        <a class="nav-signin" href={CLOUD_SIGN_IN}>{w.signIn}</a>
+        {/* On a narrow screen this button opens and closes everything in
+            nav-fold; on a wide one it is hidden and nav-fold is just the bar. */}
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-fold" aria-label={w.menu}>
+          <Icon name="menu" />
+          <Icon name="close" />
+        </button>
+        <noscript><style is:inline>.nav-toggle { display: none !important; } @media (max-width: 860px) { .masthead .nav-fold { display: grid !important; } }</style></noscript>
+        <div class="nav-fold" id="nav-fold">
+          <SiteMenus path={path} lang={lang} />
+          <LanguageMenu path={path} lang={lang} />
+          <ThemeSwitch lang={lang} />
+          <span class="nav-divider" aria-hidden="true"></span>
+          <a class="nav-github" href={REPO} aria-label={stars ? fill(w.githubStars, { count: stars.toLocaleString(lang) }) : undefined}>
+            <Icon name="github" />
+            {stars
+              ? <span class="nav-stars" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill="currentColor" /></svg>{shortCount(stars)}</span>
+              : <span>{w.github}</span>}
+          </a>
+          <a class="nav-signin" href={CLOUD_SIGN_IN}>{w.signIn}</a>
+        </div>
         <a class="nav-action" href={CLOUD_SIGN_UP}>{w.startFree}</a>
       </nav>
     </header>
@@ -192,5 +201,25 @@ const legal = [
         </nav>
       </div>
     </footer>
+    <script>
+      const bar = document.querySelector<HTMLElement>('.masthead')!;
+      const toggle = bar.querySelector<HTMLButtonElement>('.nav-toggle')!;
+      const isOpen = () => toggle.getAttribute('aria-expanded') === 'true';
+      const setOpen = (open: boolean) => {
+        toggle.setAttribute('aria-expanded', String(open));
+        bar.toggleAttribute('data-open', open);
+      };
+      toggle.addEventListener('click', () => setOpen(!isOpen()));
+      // A link to a section of this page leaves the page in place, so the menu
+      // has to get out of the way itself.
+      bar.addEventListener('click', (event) => {
+        if ((event.target as Element).closest('a')) setOpen(false);
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !isOpen() || !toggle.checkVisibility()) return;
+        setOpen(false);
+        toggle.focus();
+      });
+    </script>
   </body>
 </html>
