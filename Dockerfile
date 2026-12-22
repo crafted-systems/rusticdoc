@@ -70,6 +70,9 @@ RUN groupadd --gid 1001 rusticdoc \
         fonts-crosextra-carlito fonts-crosextra-caladea fonts-liberation fonts-liberation2 \
         fonts-dejavu fonts-noto-cjk fonts-noto-color-emoji fonts-noto-core \
         hyphen-en-us hyphen-en-gb hyphen-de hyphen-fr hyphen-es hyphen-it hyphen-nl hyphen-pt-pt hyphen-pt-br \
+        # Backports has a newer libexttextcat-data, which its LibreOffice cannot
+        # use. With this here first, apt keeps the one that goes with it.
+        libexttextcat-2.0-0 \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends -t trixie-backports \
         libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-draw libreoffice-math python3-uno \
     # Programs nothing here runs. LibreOffice's OpenPGP library needs only gpg, so
