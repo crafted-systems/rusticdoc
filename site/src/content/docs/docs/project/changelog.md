@@ -9,6 +9,14 @@ sidebar:
 
 rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. A new minor number, like 0.2.0, may change behaviour you rely on, and its entry here says what changed. A new patch number, like 0.1.1, fixes faults and may add features, without changing what works. Pin the exact version, and read the entry before you move to a new minor one.
 
+## 0.10.2
+
+Released on 22 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.10.2`, for amd64 and arm64.
+
+- `rusticdoc cloud` takes the API keys rusticdoc Cloud issues, `rd_live_` or `rd_test_` and a secret of letters and digits. Update to this version before you sign in with a new key. `rusticdoc cloud login` and `rusticdoc cloud status` no longer print a region.
+- The image builds from the Dockerfile again. Debian's backports moved to a newer `libexttextcat-data` than LibreOffice there can use, so the install stopped. The library that goes with LibreOffice is now installed first.
+- Fagus 1.4.1, aws-lc-rs 1.20.0, tokio 1.54.2, hyper-util 0.1.22, object_store 0.14.3, chrono 0.4.46, serde 1.0.230 and roxmltree 0.21.3.
+
 ## 0.10.1
 
 Released on 16 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.10.1`, for amd64 and arm64.
