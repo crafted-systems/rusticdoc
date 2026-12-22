@@ -178,7 +178,7 @@ Make the secret on the Webhooks screen, or with `POST /v1/webhooks/secret`. It's
 
 ```json
 {
-  "secret": "whsec_W8mQ2cN0vYp4Lk6sRt1aZx9bHd3fJg5uE7oTi2nC4Bk",
+  "secret": "whsec_W8mQ<39 more characters>",
   "prefix": "whsec_W8mQ...",
   "createdAt": "2026-12-08T10:00:00.000Z"
 }
