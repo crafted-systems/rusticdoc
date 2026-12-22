@@ -1,9 +1,10 @@
 //! rusticdoc Cloud API keys: their shape, and what the shape says.
 //!
-//! A key is `rd_{test|live}_{eu|us}_{secret}`, the secret at least 32 letters
-//! and digits. The shape is checked before a key is stored or sent, so a typo
-//! or a pasted password never leaves the machine. Nothing here ever puts the
-//! key itself in a message.
+//! A key is `rd_{test|live}_{secret}`, the secret at least 32 letters and
+//! digits. An `eu_` or `us_` before the secret is accepted too. The shape is
+//! checked before a key is stored or sent, so a typo or a pasted password
+//! never leaves the machine. Nothing here ever puts the key itself in a
+//! message.
 
 use std::fmt;
 
@@ -38,7 +39,8 @@ const PREFIX_CHARS: usize = 4;
 pub struct ApiKey {
     whole: String,
     environment: Environment,
-    region: &'static str,
+    /// Where the secret starts in `whole`.
+    secret_at: usize,
 }
 
 impl ApiKey {
@@ -47,7 +49,7 @@ impl ApiKey {
         let refuse = || {
             anyhow::anyhow!(
                 "that is not a rusticdoc Cloud API key: a key starts rd_test_ or rd_live_, \
-                 then eu_ or us_, then at least {MIN_SECRET} letters and digits"
+                 then at least {MIN_SECRET} letters and digits"
             )
         };
         let rest = text.strip_prefix("rd_").ok_or_else(refuse)?;
@@ -58,20 +60,17 @@ impl ApiKey {
         } else {
             return Err(refuse());
         };
-        let (region, secret) = if let Some(r) = rest.strip_prefix("eu_") {
-            ("eu", r)
-        } else if let Some(r) = rest.strip_prefix("us_") {
-            ("us", r)
-        } else {
-            return Err(refuse());
-        };
+        let secret = rest
+            .strip_prefix("eu_")
+            .or_else(|| rest.strip_prefix("us_"))
+            .unwrap_or(rest);
         if secret.len() < MIN_SECRET || !secret.bytes().all(|b| b.is_ascii_alphanumeric()) {
             return Err(refuse());
         }
         Ok(ApiKey {
             whole: text.to_string(),
             environment,
-            region,
+            secret_at: text.len() - secret.len(),
         })
     }
 
@@ -84,17 +83,9 @@ impl ApiKey {
         self.environment
     }
 
-    pub fn region(&self) -> &'static str {
-        self.region
-    }
-
-    /// What the dashboard shows to recognise a key by: `rd_live_eu_9f2c`.
-    pub fn prefix(&self) -> String {
-        let head = format!("rd_{}_{}_", self.environment.as_str(), self.region);
-        format!(
-            "{head}{}",
-            &self.whole[head.len()..head.len() + PREFIX_CHARS]
-        )
+    /// What the dashboard shows to recognise a key by: `rd_live_9f2c`.
+    pub fn prefix(&self) -> &str {
+        &self.whole[..self.secret_at + PREFIX_CHARS]
     }
 }
 
@@ -125,13 +116,21 @@ mod tests {
 
     #[test]
     fn good_keys_are_read() {
+        let key = ApiKey::parse(&format!("rd_live_{SECRET}")).unwrap();
+        assert_eq!(key.environment(), Environment::Live);
+        assert_eq!(key.prefix(), "rd_live_9f2c");
+        let key = ApiKey::parse(&format!("rd_test_{SECRET}")).unwrap();
+        assert_eq!(key.environment(), Environment::Test);
+        assert_eq!(key.prefix(), "rd_test_9f2c");
+    }
+
+    #[test]
+    fn keys_with_eu_or_us_before_the_secret_are_read() {
         let key = ApiKey::parse(&format!("rd_live_eu_{SECRET}")).unwrap();
         assert_eq!(key.environment(), Environment::Live);
-        assert_eq!(key.region(), "eu");
         assert_eq!(key.prefix(), "rd_live_eu_9f2c");
         let key = ApiKey::parse(&format!("rd_test_us_{SECRET}")).unwrap();
         assert_eq!(key.environment(), Environment::Test);
-        assert_eq!(key.region(), "us");
         assert_eq!(key.prefix(), "rd_test_us_9f2c");
     }
 
@@ -139,14 +138,16 @@ mod tests {
     fn wrong_shapes_are_refused_without_echoing_them() {
         for bad in [
             String::new(),
-            format!("rd_prod_eu_{SECRET}"),
+            format!("rd_prod_{SECRET}"),
+            format!("rd_{SECRET}"),
             format!("rd_live_de_{SECRET}"),
-            format!("rk_live_eu_{SECRET}"),
+            format!("rk_live_{SECRET}"),
+            "rd_live_tooShort123".to_string(),
             "rd_live_eu_tooShort123".to_string(),
-            format!("rd_live_eu_{SECRET}!"),
-            format!("rd_live_eu_{SECRET}\n"),
-            format!(" rd_live_eu_{SECRET}"),
-            format!("rd_live_eu_{}", "é".repeat(40)),
+            format!("rd_live_{SECRET}!"),
+            format!("rd_live_{SECRET}\n"),
+            format!(" rd_live_{SECRET}"),
+            format!("rd_live_{}", "é".repeat(40)),
         ] {
             let error = ApiKey::parse(&bad).unwrap_err().to_string();
             assert!(!error.contains(SECRET), "{error}");
@@ -155,10 +156,10 @@ mod tests {
 
     #[test]
     fn debug_shows_the_prefix_only() {
-        let key = ApiKey::parse(&format!("rd_live_eu_{SECRET}")).unwrap();
+        let key = ApiKey::parse(&format!("rd_live_{SECRET}")).unwrap();
         let shown = format!("{key:?}");
         assert!(!shown.contains(SECRET));
-        assert!(shown.contains("rd_live_eu_9f2c"));
+        assert!(shown.contains("rd_live_9f2c"));
     }
 
     #[test]

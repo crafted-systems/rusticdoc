@@ -8,7 +8,7 @@
 //! when read if anyone else could read it, if it is a link, or if it belongs
 //! to someone else.
 //!
-//! What is not secret (the API URL, the key's prefix, environment and region)
+//! What is not secret (the API URL, the key's prefix and environment)
 //! is kept per profile in `cloud.json` beside it.
 
 use std::collections::BTreeMap;
@@ -65,8 +65,6 @@ pub struct Profile {
     pub key_prefix: String,
     /// `test` or `live`.
     pub environment: String,
-    /// `eu` or `us`.
-    pub region: String,
 }
 
 /// `cloud.json`: every profile by name.
