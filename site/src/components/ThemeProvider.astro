@@ -22,6 +22,10 @@
 // on, a click on a page still being prepared could need a second click.
 // They cover the site's own pages, which all end in a slash, and not files such
 // as /openapi.json. Chromium follows them; other browsers load on click.
+//
+// SignupSource is here because every page of the site has this head: see the
+// component for what it notes and passes on to the dashboard.
+import SignupSource from './SignupSource.astro';
 import bodyFont from '@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2?url';
 
 interface Props {
@@ -47,3 +51,4 @@ const speculation = JSON.stringify({
       : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   })();
 </script>
+<SignupSource />
