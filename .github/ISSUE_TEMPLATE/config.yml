@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/crafted-systems/rusticdoc/security/advisories/new
+    about: Privately, to the maintainers only. Never in a public issue.
+  - name: Documentation
+    url: https://rusticdoc.com/docs/
+    about: Guides, the template syntax and the API reference.
+  - name: rusticdoc Cloud support
+    url: https://rusticdoc.com/docs/cloud/
+    about: For an account, a bill or a key on rusticdoc Cloud, write to support@rusticdoc.com.

@@ -208,6 +208,8 @@ The workspace has four crates: `rusticdoc-template` (the template engine), `rust
 
 </details>
 
+Bug reports, fixes and documentation are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers how to build, what is generated and what a pull request needs.
+
 ## 📍 Status
 
 The current version is 0.10.2. Versions follow [ZeroVer](https://0ver.org/), so a new minor number may change behaviour, as the [changelog](https://rusticdoc.com/docs/project/changelog/) explains. Some things haven't been checked yet, such as the output in Office for Windows. The [known limits](https://rusticdoc.com/docs/project/known-limits/) list all of them. To report a vulnerability, see [SECURITY.md](SECURITY.md).

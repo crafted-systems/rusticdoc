@@ -1,0 +1,60 @@
+name: Bug report
+description: Something rusticdoc does wrongly, or a document that comes out wrong.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. A security problem does not belong here: report it privately as [SECURITY.md](https://github.com/crafted-systems/rusticdoc/blob/main/SECURITY.md) describes.
+
+        Please check the [known limits](https://rusticdoc.com/docs/project/known-limits/) first.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The image tag you ran, or the output of `rusticdoc --version`.
+      placeholder: ghcr.io/crafted-systems/rusticdoc:0.10.2
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How you run it
+      options:
+        - The Docker image
+        - The binary, with my own LibreOffice
+        - rusticdoc Cloud
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: request
+    attributes:
+      label: What you sent
+      description: The curl command, CLI command or SDK call. Remove keys and personal data.
+      render: bash
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+      description: The status code and response body, or what is wrong in the document. Include the `x-request-id` response header and the matching log lines if you have them.
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: A template that reproduces it
+      description: Drag a small template and its JSON data here, with anything private replaced. A file we can run is the fastest way to a fix.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Anything else
+      description: Operating system and CPU architecture, fonts you mounted, environment variables you set.
