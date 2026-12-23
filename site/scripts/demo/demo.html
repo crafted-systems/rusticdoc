@@ -1,0 +1,121 @@
+<!doctype html>
+<!-- The ten-second demo at the top of the README: the sample Word template,
+     one curl, the PDF. capture.mjs draws it frame by frame; seek(t) below
+     sets the whole picture for a moment t in seconds, so there is nothing
+     here that runs on a clock. template.png and invoice.png are pages the
+     engine made from site/public/samples. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>rusticdoc: a Word template, one request, a PDF</title>
+<style>
+  :root { --navy: #0b1426; --panel: #111d36; --line: #22304f; --blue: #1668f5; --sky: #7fb0ff; --ink: #e8eefb; --dim: #8b9ab8; --green: #4ade80; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; background: var(--navy); }
+  body { font: 15px/1.45 "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .stage { position: absolute; inset: 0; padding: 30px 36px 30px; display: grid; grid-template-columns: 604px 1fr; gap: 28px;
+    background: radial-gradient(900px 520px at 22% 0%, #14264a 0%, rgba(11,20,38,0) 70%); }
+  .label { display: flex; align-items: center; gap: 10px; height: 30px; font-size: 14px; color: var(--dim); letter-spacing: .01em; }
+  .label b { color: var(--ink); font: 600 14px/1 Menlo, monospace; }
+  .step { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line); color: var(--dim); font: 600 12px/19px "Helvetica Neue", sans-serif; text-align: center; }
+  .step.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .step.done { background: var(--green); border-color: var(--green); color: #06240f; }
+  .col { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
+
+  .page { position: relative; flex: 1; border-radius: 6px; overflow: hidden; background: #fff; box-shadow: 0 18px 50px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.06); }
+  .page .sheet { position: absolute; inset: 0; background-repeat: no-repeat; background-size: 716px auto; background-position: -56px -36px; }
+  #filled { clip-path: inset(0 0 100% 0); }
+  #scan { position: absolute; left: 0; right: 0; height: 2px; background: var(--blue); box-shadow: 0 0 18px 4px rgba(22,104,245,.55); opacity: 0; }
+
+  .card { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: hidden; }
+  .card pre { padding: 14px 18px; font: 13.5px/1.6 Menlo, Monaco, monospace; color: #c9d6f2; white-space: pre; }
+  .k { color: var(--sky); } .s { color: #a5e3b9; } .n { color: #f5c98a; } .c { color: #5f6f90; }
+  .bar { display: flex; gap: 7px; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+  .bar i { width: 11px; height: 11px; border-radius: 50%; background: #2a3a5e; }
+  #term pre { min-height: 112px; color: var(--ink); }
+  .prompt { color: var(--blue); font-weight: 700; }
+  #caret { display: inline-block; width: 8px; height: 17px; margin-bottom: -3px; background: var(--ink); }
+  #done { display: flex; align-items: center; gap: 12px; height: 34px; padding: 0 4px; font-size: 15px; color: var(--dim); opacity: 0; }
+  #done .ok { color: var(--green); font: 700 14px/1 Menlo, monospace; }
+  #done b { color: var(--ink); font-weight: 600; }
+  .brand { position: absolute; right: 36px; bottom: 22px; font-size: 13px; color: #5f6f90; letter-spacing: .02em; }
+  .brand b { color: var(--dim); font-weight: 600; }
+</style>
+
+<div class="stage">
+  <div class="col">
+    <div class="label"><span class="step on" id="s1">1</span><b id="name">invoice-template.docx</b><span id="what">an ordinary Word file, with tags</span></div>
+    <div class="page">
+      <div class="sheet" style="background-image:url(template.png)"></div>
+      <div class="sheet" id="filled" style="background-image:url(invoice.png)"></div>
+      <div id="scan"></div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="label" id="l2"><span class="step" id="s2">2</span><b>invoice.json</b><span>your data</span></div>
+    <div class="card" id="json"><pre>{
+  <span class="k">"seller"</span>:   { <span class="k">"name"</span>: <span class="s">"Mawingu Coffee Co."</span>, <span class="c">…</span> },
+  <span class="k">"number"</span>:   <span class="s">"INV-2041"</span>,
+  <span class="k">"currency"</span>: <span class="s">"KES"</span>,
+  <span class="k">"customer"</span>: { <span class="k">"name"</span>: <span class="s">"Amani Otieno"</span>, <span class="c">…</span> },
+  <span class="k">"items"</span>: [
+    { <span class="k">"name"</span>: <span class="s">"Single-origin beans, 1 kg"</span>, <span class="k">"qty"</span>: <span class="n">12</span>, <span class="c">…</span> },
+    <span class="c">… two more</span>
+  ],
+  <span class="k">"total"</span>: <span class="n">36300</span>
+}</pre></div>
+
+    <div class="label" id="l3" style="margin-top:8px"><span class="step" id="s3">3</span><b>one request</b><span>to the container on your machine</span></div>
+    <div class="card" id="term">
+      <div class="bar"><i></i><i></i><i></i></div>
+      <pre><span class="prompt">$</span> <span id="typed"></span><span id="caret"></span></pre>
+    </div>
+    <div id="done"><span class="ok">200 OK</span><span><b>invoice.pdf</b> · 55 kB · in under a second</span></div>
+  </div>
+  <div class="brand"><b>rusticdoc</b> · open source · rusticdoc.com</div>
+</div>
+
+<script>
+  const COMMAND = 'curl -F template=@invoice-template.docx \\\n       -F "data=<invoice.json" -F steps=convert \\\n       localhost:9027/v1/render -o invoice.pdf';
+  // Seconds. The whole loop is LENGTH long and ends on the finished PDF.
+  const T = { json: 0.9, type: 2.4, typed: 6.0, sent: 6.5, answer: 7.1, fill: 7.3, filled: 8.5 };
+  const LENGTH = 13;
+  const $ = (id) => document.getElementById(id);
+  const ramp = (t, from, to) => Math.min(1, Math.max(0, (t - from) / (to - from)));
+  const ease = (x) => x * x * (3 - 2 * x);
+
+  window.LENGTH = LENGTH;
+  window.seek = (t) => {
+    const shown = ease(ramp(t, T.json, T.json + 0.5));
+    for (const id of ['l2', 'json']) { $(id).style.opacity = shown; $(id).style.transform = `translateY(${(1 - shown) * 10}px)`; }
+    $('s2').classList.toggle('on', t >= T.json);
+
+    const term = ease(ramp(t, T.type - 0.6, T.type - 0.1));
+    for (const id of ['l3', 'term']) { $(id).style.opacity = term; $(id).style.transform = `translateY(${(1 - term) * 10}px)`; }
+    $('s3').classList.toggle('on', t >= T.type);
+    const letters = Math.round(ramp(t, T.type, T.typed) * COMMAND.length);
+    $('typed').textContent = COMMAND.slice(0, letters);
+    // The caret blinks while it waits and stays lit while typing.
+    const typing = t >= T.type && t < T.typed;
+    $('caret').style.opacity = t >= T.sent ? 0 : typing || Math.floor(t * 2) % 2 === 0 ? 1 : 0;
+
+    $('done').style.opacity = ease(ramp(t, T.answer, T.answer + 0.3));
+
+    const fill = ease(ramp(t, T.fill, T.filled));
+    $('filled').style.clipPath = `inset(0 0 ${(1 - fill) * 100}% 0)`;
+    $('scan').style.top = `calc(${fill * 100}% - 1px)`;
+    $('scan').style.opacity = fill > 0 && fill < 1 ? 1 : 0;
+    const pdf = fill >= 0.5;
+    $('name').textContent = pdf ? 'invoice.pdf' : 'invoice-template.docx';
+    $('s1').textContent = pdf ? '✓' : '1';
+    $('s1').classList.toggle('done', pdf);
+    $('what').textContent = pdf ? 'filled, converted and returned' : 'an ordinary Word file, with tags';
+  };
+  // Opened by hand, it plays; capture.mjs calls seek itself.
+  if (!new URLSearchParams(location.search).has('still')) {
+    const start = performance.now();
+    const tick = () => { seek(((performance.now() - start) / 1000) % (LENGTH + 1)); requestAnimationFrame(tick); };
+    tick();
+  } else seek(Number(new URLSearchParams(location.search).get('still')));
+</script>
+</html>

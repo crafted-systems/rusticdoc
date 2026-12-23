@@ -29,6 +29,10 @@
 
 ---
 
+<p align="center">
+  <img alt="A Word invoice template with tags such as {{ customer.name }}, a JSON file of data, and one curl request to the container. The template becomes a filled PDF invoice with its rows, totals in Kenyan shillings and a QR code." src=".github/assets/demo.gif" width="800">
+</p>
+
 rusticdoc is a document engine written in Rust. It fills templates with tags like `{{ customer.name }}`, converts the result with LibreOffice or [Fagus](https://fagus.niklasforst.de), and finishes it with PDF operations, all in one multipart request. It handles documents, not live web pages: there's no Chromium, Node or Java in the image, no URL is fetched and no JavaScript runs.
 
 <p align="center">
