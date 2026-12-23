@@ -14,6 +14,7 @@ Client libraries are generated from the service's own OpenAPI description, so th
 | File | What it does |
 |---|---|
 | `generate.sh` | Runs the generator, then `finish.py` |
+| `typescript.lock.json` | The lock the TypeScript package is built from: one exact compiler. `generate.sh` says how to make it again |
 | `finish.py` | Puts the project's name, licence, links and README on each package, and drops the files the generator writes for other hosts. It also mends one line the TypeScript generator gets wrong |
 | `readme/` | The README each package is published with. Its example is what `smoke/` runs |
 | `check.sh` | Starts a service from an image with a store, builds each client and runs `smoke/` against it |
@@ -25,15 +26,19 @@ The generated `render` sends a JSON body, so it takes a stored template's `templ
 
 ## Publishing
 
-`.github/workflows/sdk.yml` runs when a GitHub release is published, or by hand for a release that is already out. It generates the clients from that release's `openapi.json`, runs the check against that release's image, and packs them. A registry's job runs only once its repository variable is `true`.
+`.github/workflows/sdk.yml` runs when a GitHub release is published, or by hand from `main` for a release that is already out. It generates the clients from that release's `openapi.json`, packs them, and runs the check against that release's image. A registry's job runs only once its repository variable is `true`.
 
 | Registry | Switch | What has to exist first |
 |---|---|---|
-| npm | `PUBLISH_NPM` | The `rusticdoc` organisation on npm, which owns the `@rusticdoc` scope. The first publish needs an access token in the secret `NPM_TOKEN`. After it, add this repository and `sdk.yml` as the package's trusted publisher and delete the secret |
-| PyPI | `PUBLISH_PYPI` | A pending trusted publisher for the project `rusticdoc`: this repository, workflow `sdk.yml`, no environment. The first run makes the project |
+| npm | `PUBLISH_NPM` | The `rusticdoc` organisation on npm, which owns the `@rusticdoc` scope. The first publish needs an access token in the secret `NPM_TOKEN`. After it, add this repository, `sdk.yml` and the environment `publish` as the package's trusted publisher and delete the secret |
+| PyPI | `PUBLISH_PYPI` | A pending trusted publisher for the project `rusticdoc`: this repository, workflow `sdk.yml`, environment `publish`. The first run makes the project |
 | Go | `PUBLISH_GO` | Nothing. The job pushes the tag `sdk/go/v<version>`, on a commit that adds the module to the release's tree |
 
+The three publishing jobs run in the environment `publish`. In the repository's settings, give it required reviewers, limit it to `main` and `v0.*` tags, and keep `NPM_TOKEN` there and not among the repository's secrets. Then a copy of the workflow on another branch cannot reach a registry.
+
 A registry never takes the same version twice, and a Go version must never move, so a second run for a release fails at that job.
+
+What the build trusts: the generator's image by digest, run without a network; the TypeScript compiler by the lock in `typescript.lock.json`; and Python's `build` 1.3.0 with the setuptools it fetches, which is not locked.
 
 The image is copied to Docker Hub by `release.yml` once the variables `DOCKERHUB_IMAGE` (such as `rusticdoc/rusticdoc`) and `DOCKERHUB_USERNAME` and the secret `DOCKERHUB_TOKEN` are set.
 

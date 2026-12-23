@@ -27,7 +27,8 @@ curl -sf "$base/health" > /dev/null || { docker logs "$name" | tail -20; echo "t
 for language in "${languages[@]}"; do
   case "$language" in
     typescript)
-      (cd sdk/typescript && npm install --no-audit --no-fund --silent && npm run --silent build)
+      # From the lock, and without running any package's install script.
+      (cd sdk/typescript && npm ci --ignore-scripts --no-audit --no-fund --silent && npm run --silent build)
       node sdk/smoke/smoke.mjs "$base" "$template" "$data"
       ;;
     python)

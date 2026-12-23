@@ -1,7 +1,6 @@
 IMAGE ?= rusticdoc:local
 PORT ?= 9027
 PYTHON ?= python3
-GENERATOR ?= openapitools/openapi-generator-cli:v7.12.0
 
 .PHONY: build test lint fmt run openapi agent-docs skills docker up down outbound isolation disk replicas sign-check golden barcodes einvoice office thirdparty load sdk sdk-typescript sdk-python sdk-go sdk-check clean
 
@@ -106,16 +105,16 @@ load:
 # SDKs: generated into sdk/<language> from openapi.json, each a package ready
 # for its registry. `make sdk-check IMAGE=...` runs them against an image.
 sdk: openapi
-	GENERATOR=$(GENERATOR) sdk/generate.sh
+	sdk/generate.sh
 
 sdk-typescript: openapi
-	GENERATOR=$(GENERATOR) sdk/generate.sh typescript
+	sdk/generate.sh typescript
 
 sdk-python: openapi
-	GENERATOR=$(GENERATOR) sdk/generate.sh python
+	sdk/generate.sh python
 
 sdk-go: openapi
-	GENERATOR=$(GENERATOR) sdk/generate.sh go
+	sdk/generate.sh go
 
 sdk-check:
 	sdk/check.sh $(IMAGE)

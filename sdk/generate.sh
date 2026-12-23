@@ -6,19 +6,24 @@
 #   sdk/generate.sh typescript      one of typescript, python, go
 #
 # The generator runs from its Docker image, so nothing else needs installing
-# but python3. The version is the one openapi.json carries.
+# but python3. After a change to what the TypeScript package depends on, make
+# its lock again: (cd sdk/typescript && npm install --package-lock-only
+# --ignore-scripts && cp package-lock.json ../typescript.lock.json) The version is the one openapi.json carries.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-GENERATOR="${GENERATOR:-openapitools/openapi-generator-cli:v7.12.0}"
+# By digest, so the code that writes the clients cannot change under a tag.
+GENERATOR="${GENERATOR:-openapitools/openapi-generator-cli:v7.12.0@sha256:338dc617d26fb4a515891dee8a5c345ad302e191c6010c6a1f77ed6f6ff7476a}"
 version="$(python3 -c 'import json; print(json.load(open("openapi.json"))["info"]["version"])')"
 
 generate() {
   local out="$1"; shift
-  rm -rf "sdk/$out"
-  # As the caller, so the files are not root's on Linux.
-  docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/local" "$GENERATOR" generate \
-    -i /local/openapi.json -o "/local/sdk/$out" "$@" > /dev/null
+  rm -rf "sdk/$out" && mkdir -p "sdk/$out"
+  # As the caller, so the files are not root's on Linux. The generator sees
+  # the description, read-only, and its own output folder, and has no network.
+  docker run --rm --network none -u "$(id -u):$(id -g)" \
+    -v "$PWD/openapi.json:/in/openapi.json:ro" -v "$PWD/sdk/$out:/out" "$GENERATOR" generate \
+    -i /in/openapi.json -o /out "$@" > /dev/null
   python3 sdk/finish.py "$out" "$version"
   echo "sdk/$out $version"
 }

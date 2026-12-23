@@ -17,6 +17,7 @@ SUMMARY = (
     "Client for rusticdoc: fill Word, Excel, PowerPoint, HTML and PDF form "
     "templates from JSON, convert them and finish the PDFs."
 )
+TYPESCRIPT = "5.9.3"
 KEYWORDS = ["rusticdoc", "pdf", "docx", "xlsx", "templates", "document-generation", "invoice"]
 # Written by the generator for hosts and tools this project does not use.
 UNUSED = ["git_push.sh", ".travis.yml", ".gitlab-ci.yml", ".github", "tox.ini", "setup.py", "setup.cfg",
@@ -99,7 +100,15 @@ def typescript(out: pathlib.Path, version: str) -> None:
     # `prepare` would build again on every install from a folder; the build is
     # run once, before packing.
     package["scripts"] = {"build": package["scripts"]["build"]}
+    # The compiler is the package's only dependency, and only to build it. An
+    # exact version and a lock, so `npm ci` installs the same bytes each time.
+    package["devDependencies"] = {"typescript": TYPESCRIPT}
     (out / "package.json").write_text(json.dumps(package, indent=2) + "\n")
+    lock = json.loads((ROOT / "sdk" / "typescript.lock.json").read_text())
+    lock["version"] = lock["packages"][""]["version"] = version
+    if lock["packages"][""]["devDependencies"] != package["devDependencies"]:
+        sys.exit("sdk/typescript.lock.json is not for this compiler version; make it again (see generate.sh)")
+    (out / "package-lock.json").write_text(json.dumps(lock, indent=2) + "\n")
 
 
 def python(out: pathlib.Path, version: str) -> None:
