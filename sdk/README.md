@@ -1,18 +1,41 @@
 # SDKs
 
-Client libraries are generated from the service's own OpenAPI description, so they never drift from the API.
+Client libraries are generated from the service's own OpenAPI description, so they never drift from the API. Each comes out as a package for its registry. None is published yet.
 
-| Step | Command |
+| Language | Package | Command |
+|---|---|---|
+| TypeScript, `fetch`-based | `@rusticdoc/client` for npm | `make sdk-typescript` → `sdk/typescript` |
+| Python | `rusticdoc` for PyPI | `make sdk-python` → `sdk/python` |
+| Go | `github.com/crafted-systems/rusticdoc/sdk/go` | `make sdk-go` → `sdk/go` |
+| All three | | `make sdk` |
+
+`make openapi` refreshes `openapi.json` first, and CI fails if it is stale. Generation runs `openapi-generator` from its Docker image, so it needs only Docker and Python 3. The generated folders are not committed.
+
+| File | What it does |
 |---|---|
-| Refresh the description | `make openapi` (writes `openapi.json`; CI fails if it is stale) |
-| TypeScript, `fetch`-based | `make sdk-typescript` → `sdk/typescript` |
-| Python | `make sdk-python` → `sdk/python` |
-| Go | `make sdk-go` → `sdk/go` |
-| All three | `make sdk` |
+| `generate.sh` | Runs the generator, then `finish.py` |
+| `finish.py` | Puts the project's name, licence, links and README on each package, and drops the files the generator writes for other hosts. It also mends one line the TypeScript generator gets wrong |
+| `readme/` | The README each package is published with. Its example is what `smoke/` runs |
+| `check.sh` | Starts a service from an image with a store, builds each client and runs `smoke/` against it |
+| `smoke/` | Five calls per language with the sample invoice: version, template upload, render to PDF, metadata write and metadata read |
 
-Generation runs `openapi-generator` from its Docker image, so nothing needs installing. The generated folders are not committed, and no package is published yet.
+`make sdk-check IMAGE=ghcr.io/crafted-systems/rusticdoc:0.10.2` runs the check. CI runs it on every change, against the image it has just built. It needs Node.js 20 or newer, Python 3.9 or newer and Go.
 
-All three clients compile and pass five calls against a local service with a store: version, template upload, render from the stored template, metadata write and metadata read. The generated `render` sends a JSON body, so it takes a stored template's `templateId` and not a file. In Go the form field `ctx` is `TemplateCtx`, because `ctx` is the request context.
+The generated `render` sends a JSON body, so it takes a stored template's `templateId` and not a file. In Go the form field `ctx` is `TemplateCtx`, because `ctx` is the request context, and a file the service returns has no extension, so a result is copied to a `.pdf` name before it goes to a PDF operation.
+
+## Publishing
+
+`.github/workflows/sdk.yml` runs when a GitHub release is published, or by hand for a release that is already out. It generates the clients from that release's `openapi.json`, runs the check against that release's image, and packs them. A registry's job runs only once its repository variable is `true`.
+
+| Registry | Switch | What has to exist first |
+|---|---|---|
+| npm | `PUBLISH_NPM` | The `rusticdoc` organisation on npm, which owns the `@rusticdoc` scope. The first publish needs an access token in the secret `NPM_TOKEN`. After it, add this repository and `sdk.yml` as the package's trusted publisher and delete the secret |
+| PyPI | `PUBLISH_PYPI` | A pending trusted publisher for the project `rusticdoc`: this repository, workflow `sdk.yml`, no environment. The first run makes the project |
+| Go | `PUBLISH_GO` | Nothing. The job pushes the tag `sdk/go/v<version>`, on a commit that adds the module to the release's tree |
+
+A registry never takes the same version twice, and a Go version must never move, so a second run for a release fails at that job.
+
+The image is copied to Docker Hub by `release.yml` once the variables `DOCKERHUB_IMAGE` (such as `rusticdoc/rusticdoc`) and `DOCKERHUB_USERNAME` and the secret `DOCKERHUB_TOKEN` are set.
 
 ## Plain HTTP
 

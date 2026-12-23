@@ -9,21 +9,19 @@ No SDK is published yet. You can generate one from a checkout of the repository,
 
 ## The state of the SDKs
 
-The client libraries are generated from the service's own OpenAPI description.
+The client libraries are generated from the service's own OpenAPI description, and each comes out as a package for its registry, with a README that renders a document.
 
-| Language | Generated with | State |
+| Language | Package | Generated with |
 |---|---|---|
-| TypeScript, `fetch`-based | `make sdk-typescript` | Compiles and passes the test below |
-| Go | `make sdk-go` | Compiles and passes it. The form field `ctx` is `TemplateCtx` here, because Go keeps `ctx` for the request context |
-| Python | `make sdk-python` | Passes it |
+| TypeScript, `fetch`-based | `@rusticdoc/client` for npm | `make sdk-typescript` |
+| Python | `rusticdoc` for PyPI | `make sdk-python` |
+| Go | `github.com/crafted-systems/rusticdoc/sdk/go` | `make sdk-go` |
 
-The test is five calls against a local service with a [store](/docs/guides/stored-templates/): read the version, upload a template, render it, write a PDF's metadata and read it back. That's a small part of the API, so treat a generated client as a starting point.
+Every change to the project builds all three and runs each through five calls against the image, with a [store](/docs/guides/stored-templates/): read the version, upload a template, render it, write a PDF's metadata and read it back. That's a small part of the API, so treat a generated client as a starting point. `make sdk-check IMAGE=ghcr.io/crafted-systems/rusticdoc:0.10.2` runs the same test on your machine.
 
-The generated `render` sends a JSON body, so it renders a stored template by its `templateId`. To send the template file in the same request, use plain HTTP as shown below.
+The generated `render` sends a JSON body, so it renders a stored template by its `templateId`. To send the template file in the same request, use plain HTTP as shown below. In Go the form field `ctx` is `TemplateCtx`, because Go keeps `ctx` for the request context.
 
-The 0.1.0 description gave TypeScript and Go clients that didn't compile, so generate from 0.1.1 or later.
-
-`make sdk` generates all three, and `make openapi` refreshes `openapi.json` first. Generation runs `openapi-generator` from its Docker image, so you don't need to install anything. The generated folders aren't committed.
+`make sdk` generates all three, and `make openapi` refreshes `openapi.json` first. Generation runs `openapi-generator` from its Docker image, so you need only Docker and Python 3. The generated folders aren't committed.
 
 ## Use plain HTTP
 
