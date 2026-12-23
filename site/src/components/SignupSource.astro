@@ -1,0 +1,67 @@
+---
+// Tells the dashboard which website sent a visitor here, so that a sign-up can
+// be counted to the channel it came by.
+//
+// The dashboard sees only the page that linked to it, which is this site. So
+// the first page a visitor opens in a tab notes the host of the site they came
+// from and any utm_source, utm_medium and utm_campaign on the address, and
+// every link to the dashboard on that page and the ones after it carries them
+// on: the labels under their own names and the host as `ref`.
+//
+// It names a channel and never a person. A label is letters, digits and
+// `. _ ~ -`; the host is a name alone, never the page's address. The dashboard
+// checks both again and drops what is neither. The note is kept in the tab's
+// own storage and goes when the tab is closed; nothing is sent anywhere until
+// the visitor follows a link to the dashboard. A visit that says nothing, one
+// typed in or from a bookmark, adds nothing to any link. The Privacy Policy
+// says all of this, so change the two together.
+import { CLOUD_APP } from '../site';
+---
+<script is:inline define:vars={{ app: CLOUD_APP }}>
+  (() => {
+    const KEY = 'rusticdoc.came-from';
+    const LABELS = ['utm_source', 'utm_medium', 'utm_campaign'];
+    const LABEL = /^[A-Za-z0-9._~-]{1,60}$/;
+    const HOST = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
+    const isHost = (host) => typeof host === 'string' && host.length <= 253 && HOST.test(host);
+
+    // Only what this script would have written is read back.
+    let from = null;
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(KEY) ?? 'null');
+      if (kept && typeof kept === 'object') {
+        from = {};
+        for (const name of LABELS) if (typeof kept[name] === 'string' && LABEL.test(kept[name])) from[name] = kept[name];
+        if (isHost(kept.ref)) from.ref = kept.ref;
+      }
+    } catch {}
+
+    if (!from) {
+      from = {};
+      const asked = new URLSearchParams(location.search);
+      for (const name of LABELS) {
+        const label = asked.get(name);
+        if (label && LABEL.test(label)) from[name] = label;
+      }
+      try {
+        const host = new URL(document.referrer).hostname.toLowerCase();
+        if (host !== location.hostname && isHost(host)) from.ref = host;
+      } catch {}
+      // Kept even when empty: the first page decides, and a later one never replaces it.
+      try { sessionStorage.setItem(KEY, JSON.stringify(from)); } catch {}
+    }
+
+    const names = Object.keys(from);
+    if (names.length === 0) return;
+    const mark = () => {
+      for (const link of document.querySelectorAll('a[href]')) {
+        if (link.href !== app && !link.href.startsWith(app + '/')) continue;
+        const url = new URL(link.href);
+        for (const name of names) if (!url.searchParams.has(name)) url.searchParams.set(name, from[name]);
+        link.href = url.href;
+      }
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mark);
+    else mark();
+  })();
+</script>

@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated 22 December 2026.
+Last updated 23 December 2026.
 
 This policy says what personal data rusticdoc Cloud handles, why, for how long and who else handles it. The service is run by Crafted Systems Limited, of P.O. Box 750-00520, Nairobi, Kenya, with its office at Astrol Building, 4th Floor, Thika Road, Nairobi ("we", "us").
 
@@ -14,6 +14,7 @@ This policy says what personal data rusticdoc Cloud handles, why, for how long a
 - **Your account:** your name and email address. If you sign in with a provider, also which one, the profile picture it gives and the tokens it issues to us for that sign-in.
 - **Your sessions:** when you signed in, the network address and the browser you signed in from, so that you can be kept signed in and so that misuse can be traced.
 - **Your organisation:** its name and country, its members and their roles and the email addresses of people it has invited.
+- **Where your sign-up came from:** the name of the website that sent you to us, such as `news.ycombinator.com`, and any campaign labels on the link you followed, such as `utm_source=newsletter`. We keep the site's name only, never the address of the page, and nothing that names you. It tells us which channels bring organisations to the service.
 - **Usage:** how many documents were made each day, kept for about 13 months (400 days; older days are removed the next time the history is opened) and the totals for each billing period.
 - **Billing:** the plan, payments and invoices. We do not receive or keep card numbers or M-PESA PINs: those go to the payment provider.
 - **The audit log:** who did what in the organisation (for example created a key, changed a role, cancelled a plan), kept for one year.
@@ -36,8 +37,9 @@ We do not read your templates, data or documents except where needed to run the 
 - To bill you and to keep the tax and accounting records the law requires.
 - To keep the service safe: sign-up checks, rate limits and the audit log.
 - To email you about your account: sign-in links, invitations and payment reminders. We send no marketing email.
+- To know which channels bring people to the service: where a sign-up came from.
 
-Where the law asks for a legal basis, these are: the contract with you, our legal obligations and our legitimate interest in keeping the service secure.
+Where the law asks for a legal basis, these are: the contract with you, our legal obligations and our legitimate interest in keeping the service secure and in knowing which channels bring people to it.
 
 ## 5. Who else handles it
 
@@ -58,18 +60,23 @@ What we keep is held by the providers named in section 5. They may handle data i
 
 ## 7. Cookies
 
-The dashboard sets the cookies needed to keep you signed in and keeps a few settings in your browser's own storage, such as whether you are working in test or live. There are no advertising or analytics cookies or scripts. Two parts come from others and may set their own cookies to do their work: the check at sign-in, run by Cloudflare Turnstile, and, outside Kenya, Paddle's payment window at checkout.
+The dashboard sets the cookies needed to keep you signed in and keeps a few settings in your browser's own storage, such as whether you are working in test or live.
+
+To know where a sign-up came from (section 2), rusticdoc.com notes the name of the website that sent you and any campaign labels on the link, in your browser's storage for that tab, and adds them to its links to the dashboard. The note goes when you close the tab. The dashboard keeps the same in your browser's storage for up to 30 days, or until you create an organisation, and sends it to us only then. No cookie is used for this and nothing follows you to other websites.
+
+Apart from that, there are no advertising or analytics cookies or scripts. Two parts come from others and may set their own cookies to do their work: the check at sign-in, run by Cloudflare Turnstile, and, outside Kenya, Paddle's payment window at checkout.
 
 ## 8. How long
 
 - Your account and organisation: until you delete them.
 - Audit log lines: one year.
 - Daily usage counts: about 13 months.
+- Where a sign-up came from: until the organisation is deleted.
 - Sign-up counts: an hour by network address, 90 days by mailbox. Sign-up review records: one year after the review is closed.
 - Background job records: 30 days.
 - Payments, invoices and tax records: as long as tax and accounting law requires (5 years in Kenya), also after an organisation is deleted.
 
-When an organisation is deleted, its templates, assets, fonts, pipelines, keys, members and settings are removed. What stays is its record, renamed "Deleted organisation", with its billing account (including any tax number), payments, billing events and tax filings, its usage counts, notes our staff made about it and its audit log lines until they expire. Audit log lines can name members' email addresses.
+When an organisation is deleted, its templates, assets, fonts, pipelines, keys, members and settings are removed, with the record of where its sign-up came from. What stays is its record, renamed "Deleted organisation", with its billing account (including any tax number), payments, billing events and tax filings, its usage counts, notes our staff made about it and its audit log lines until they expire. Audit log lines can name members' email addresses.
 
 When you delete your account, your name, your email address, your sessions and your sign-in details are removed, with your place in every organisation and every invitation you sent or were sent. What an organisation made stays with it, including API keys you created there: these name whoever made them only by an internal number, which leads to nobody once the account is gone. What also stays is each organisation's audit log lines until they expire: lines that named your email address, where you were invited or joined, name that internal number instead. Its billing records stay, and so do the sign-up check records listed above. Counts of mail sent to your address, which we keep for an hour under a hashed form of it to limit how much is sent, are gone within a day. Backups of our database can hold deleted rows for up to 30 days and then they are gone too. A payment provider that was given your email address for a payment keeps its own records. If you signed in with Google, GitHub or Microsoft, we delete what they gave us, but the permission you gave them stays until you remove it in your account with them. If you deleted an organisation in the 30 days before, a count of that is kept under a hashed form of your address until 30 days after the last one, so that deleting an account is not a way round the limit on how many organisations one person may have.
 

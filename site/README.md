@@ -20,6 +20,7 @@ npm run build
 | `src/content/docs/docs/reference/` | `api/` and `cli.md` are generated, so do not edit them |
 | `src/site.ts` | The version and image name the marketing pages use, and the cloud's addresses. `PUBLIC_CLOUD_APP_URL` points sign-in and sign-up at another dashboard, such as staging |
 | `src/plans.ts` | The cloud's plans, as the cloud defines them. Change both together |
+| `src/components/SignupSource.astro` | On every page: notes the website a visitor came from and adds it to the links to the dashboard, so a sign-up is counted to its channel. The Privacy Policy describes it, so change both together |
 | `samples/` | The invoice shown across the site, and how to rebuild it |
 
 ## Languages
