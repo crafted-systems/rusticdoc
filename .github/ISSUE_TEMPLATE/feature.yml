@@ -1,0 +1,39 @@
+name: Feature request
+description: Something rusticdoc could do, or do better.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you are trying to do
+      description: The document, system or workflow behind the request. The problem tells us more than the proposed fix.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: A template tag, a field in the request, a CLI flag or an endpoint, as you would want to write it.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How you manage today
+      description: The workaround you use, or another tool that does this.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where you would use it
+      options:
+        - Self-hosted
+        - rusticdoc Cloud
+        - Both
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Help
+      options:
+        - label: I would like to work on this.
