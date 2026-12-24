@@ -1,0 +1,48 @@
+{
+  "buyer": {
+    "name": "Fernhill Bakery Ltd",
+    "address": "Unit 4, Example Trading Estate, Leeds LS0 0AA, United Kingdom",
+    "company_no": "00000000",
+    "vat_no": "GB 000 0000 00"
+  },
+  "number": "PO-004512",
+  "issued": "2026-10-19",
+  "deliver_by": "2026-11-02",
+  "payment_terms": "30 days from invoice",
+  "contact": {
+    "name": "Priya Raman",
+    "email": "purchasing@fernhill.example"
+  },
+  "supplier": {
+    "name": "Marlowe Catering Ltd",
+    "address": "2 Sample Wharf\nHull HU0 0AA\nUnited Kingdom",
+    "contact": "Daniel Osei"
+  },
+  "deliver_to": {
+    "name": "Fernhill Bakery, Goods In",
+    "address": "Unit 4, Example Trading Estate\nLeeds LS0 0AA",
+    "instructions": "Deliveries 06:00 to 14:00, Monday to Friday"
+  },
+  "cost_centres": [
+    { "id": "BK", "name": "Bakery" },
+    { "id": "LG", "name": "Logistics" },
+    { "id": "SH", "name": "Shop" }
+  ],
+  "items": [
+    { "sku": "RK-18", "name": "Cooling rack trolley, 18 tier", "qty": 2, "price": 268.0, "cost_centre": "BK", "vat": 20 },
+    { "sku": "MX-20L", "name": "Planetary mixer, 20 litre", "qty": 1, "price": 1895.0, "cost_centre": "BK", "vat": 20 },
+    { "sku": "DLV-PAL", "name": "Pallet delivery", "qty": 1, "price": 85.0, "cost_centre": "LG", "vat": 0 },
+    { "sku": "PB-500", "name": "Proving basket, round, 500 g", "qty": 60, "price": 6.45, "cost_centre": "BK", "vat": 20 },
+    { "sku": "TR-6040", "name": "Baking tray, aluminium, 60 × 40 cm", "qty": 40, "price": 11.8, "cost_centre": "BK", "vat": 20 }
+  ],
+  "limits": {
+    "manager": 1000,
+    "director": 10000
+  },
+  "notes": "Quote this order number on the delivery note and on the invoice.",
+  "approved_by": {
+    "name": "Tom Hargreaves",
+    "title": "Operations Manager",
+    "date": "2026-10-19"
+  }
+}

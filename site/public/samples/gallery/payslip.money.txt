@@ -1,0 +1,2 @@
+{#- The amounts on a payslip: two decimals, with a minus sign in front of a negative one. -#}
+{% macro money(amount) %}{{ "−" if amount < 0 }}{{ amount | abs | number(2) }}{% endmacro %}

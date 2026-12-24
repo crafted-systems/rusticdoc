@@ -1,0 +1,59 @@
+---
+// One template in the gallery: a picture of its first page, its name and a
+// line about it. The whole card is the link.
+import { Image } from 'astro:assets';
+
+interface Props {
+  title: string;
+  description: string;
+  href: string;
+  image: ImageMetadata;
+}
+const { title, description, href, image } = Astro.props;
+---
+<a class="gallery-card" href={href}>
+  <span class:list={['page', { wide: image.width > image.height }]}>
+    <Image src={image} alt="" widths={[320, 640]} sizes="(min-width: 50rem) 16rem, 45vw" loading="lazy" />
+  </span>
+  <span class="name">{title}</span>
+  <span class="about">{description}</span>
+</a>
+
+<style>
+  .gallery-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--r-card);
+    background: var(--card);
+    box-shadow: var(--shadow-card);
+    color: var(--body);
+    text-decoration: none;
+  }
+  .gallery-card:hover,
+  .gallery-card:focus-visible { border-color: var(--blue-edge); }
+  /* Every page in the same frame, whatever its paper: the top of a portrait
+     page, and a landscape one whole. The paper stays white in both themes. */
+  .page {
+    display: block;
+    aspect-ratio: 1 / 1.05;
+    margin-bottom: 0.45rem;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--r-small);
+    background: var(--paper);
+  }
+  .page img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+  }
+  .page.wide img { object-fit: contain; object-position: center; }
+  .name { color: var(--ink); font-weight: 600; }
+  .gallery-card:hover .name { color: var(--blue-deep); }
+  .about { color: var(--ink-soft); font-size: var(--sl-text-sm); line-height: 1.45; }
+</style>

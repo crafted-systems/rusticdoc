@@ -1,0 +1,40 @@
+{
+  "employer": {
+    "name": "Tausi Logistics Ltd",
+    "address": "Example Road, Industrial Area, Nairobi",
+    "kra_pin": "P000000000X",
+    "payroll_email": "payroll@tausi.example"
+  },
+  "period": "2026-11-01",
+  "pay_date": "2026-11-27",
+  "currency": "KES",
+  "employee": {
+    "name": "Wanjiru Kamau",
+    "number": "TL-0418",
+    "title": "Dispatch Supervisor",
+    "department": "Fleet Operations",
+    "kra_pin": "A000000000Z",
+    "nssf_no": "0000000000",
+    "shif_no": "SHA-00000000",
+    "bank": "Example Bank",
+    "account": "ending 4321"
+  },
+  "earnings": [
+    { "name": "Basic salary", "amount": 85000 },
+    { "name": "House allowance", "amount": 15000 },
+    { "name": "Commuter allowance", "amount": 6000 }
+  ],
+  "deductions": [
+    { "name": "PAYE", "amount": 20923.85, "statutory": true },
+    { "name": "NSSF", "amount": 6360, "statutory": true },
+    { "name": "SHIF", "amount": 2915, "statutory": true },
+    { "name": "Affordable Housing Levy", "amount": 1590, "statutory": true },
+    { "name": "Sacco savings", "amount": 5000, "statutory": false, "detail": "no. 00418" }
+  ],
+  "employer_contributions": {
+    "NSSF": 6360,
+    "Affordable Housing Levy": 1590
+  },
+  "year_to_date": { "gross": 1166000, "paye": 230162.35, "net": 761323.65 },
+  "leave_balance_days": 12.5
+}

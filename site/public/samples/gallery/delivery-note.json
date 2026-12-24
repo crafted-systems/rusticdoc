@@ -1,0 +1,31 @@
+{
+  "sender": {
+    "name": "Kestrel Bürobedarf GmbH",
+    "address": "Beispielweg 5, 20095 Hamburg",
+    "phone": "+49 40 0000 0000"
+  },
+  "number": "DN-2026-03381",
+  "order_number": "SO-118204",
+  "customer_reference": "PO 7741",
+  "dispatched": "2026-11-17",
+  "carrier": "Nordroute Logistik",
+  "tracking_number": "NR00428816DE",
+  "tracking_url": "https://track.example.com/NR00428816DE",
+  "packages": 3,
+  "weight_kg": 48.6,
+  "deliver_to": {
+    "name": "Studio Nordhafen",
+    "contact": "Jana Petersen",
+    "street": "Musterstraße 21",
+    "postcode": "28195",
+    "city": "Bremen"
+  },
+  "items": [
+    { "sku": "PAP-A4-80", "name": "Kopierpapier A4, 80 g, Karton mit 5 Paketen", "lot": null, "ordered": 12, "delivered": 12 },
+    { "sku": "TON-BK-410", "name": "Tonerkartusche schwarz, Serie 410", "lot": "L26-4471", "ordered": 4, "delivered": 4 },
+    { "sku": "ORD-LAF-75", "name": "Ordner, 75 mm, grau", "lot": null, "ordered": 30, "delivered": 20 },
+    { "sku": "PEN-GEL-BL", "name": "Gelschreiber blau, 12er-Pack", "lot": null, "ordered": 6, "delivered": 6 },
+    { "sku": "DSK-MAT-90", "name": "Schreibtischunterlage, 90 × 40 cm", "lot": null, "ordered": 8, "delivered": 5 }
+  ],
+  "notes": "Bitte am Empfang im zweiten Stock abgeben."
+}

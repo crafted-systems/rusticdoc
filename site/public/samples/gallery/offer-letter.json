@@ -1,0 +1,34 @@
+{
+  "company": {
+    "name": "Tidewater Analytics Ltd",
+    "address": "5 Example Square, Dublin 2, Ireland",
+    "website": "tidewater.example",
+    "country": "Ireland"
+  },
+  "issued": "2026-11-10",
+  "reply_days": 10,
+  "candidate": {
+    "name": "Mateo Fernández",
+    "address": "18 Sample Terrace\nCork\nIreland"
+  },
+  "position": {
+    "title": "Senior Data Engineer",
+    "team": "Platform",
+    "manager": "Aoife Brennan, Head of Engineering",
+    "location": "Dublin",
+    "hours_per_week": 37.5
+  },
+  "contract": { "kind": "fixed_term", "months": 18 },
+  "start_date": "2027-01-11",
+  "salary": { "amount": 82000, "bonus_percent": 10 },
+  "relocation": null,
+  "benefits": [
+    "25 days of annual leave, as well as public holidays",
+    "A pension contribution of 6% of your salary",
+    "Private health insurance for you and your dependants",
+    "€1,500 a year for courses, books and conferences"
+  ],
+  "probation_months": 6,
+  "notice": { "probation_days": 7, "days": 30 },
+  "signatory": { "name": "Niamh Gallagher", "title": "People Operations Lead" }
+}

@@ -12,6 +12,7 @@ const SECTIONS: Array<[string, string]> = [
   ['cloud', 'rusticdoc Cloud'],
   ['operate', 'Self-host'],
   ['use-cases', 'Use cases'],
+  ['gallery', 'Template gallery'],
   ['templates', 'Write templates'],
   ['guides', 'Use the API'],
   ['ai', 'Use with AI'],
@@ -37,10 +38,10 @@ export const DETAILS = `Things to know before writing templates or calls:
 type Page = CollectionEntry<'docs'>;
 
 export async function pages(): Promise<Array<[string, Page[]]>> {
-  // Pages one folder down, plus two that sit higher: the cloud's overview at
-  // docs/cloud and the MCP page at docs/mcp, which the cloud's OAuth metadata
-  // names as its documentation.
-  const all = await getCollection('docs', (p) => (p.id.startsWith('docs/') && p.id.split('/').length === 3) || p.id === 'docs/cloud' || p.id === 'docs/mcp');
+  // Pages one folder down, plus three that sit higher: the cloud's overview at
+  // docs/cloud, the gallery's list of templates at docs/gallery, and the MCP
+  // page at docs/mcp, which the cloud's OAuth metadata names as its documentation.
+  const all = await getCollection('docs', (p) => (p.id.startsWith('docs/') && p.id.split('/').length === 3) || p.id === 'docs/cloud' || p.id === 'docs/gallery' || p.id === 'docs/mcp');
   const section = (p: Page) => (p.id === 'docs/mcp' ? 'ai' : p.id.split('/')[1]);
   const order = (p: Page) => p.data.sidebar?.order ?? Number.MAX_SAFE_INTEGER;
   return SECTIONS.map(([dir, label]) => [
@@ -72,6 +73,11 @@ export function markdown(p: Page): string {
     .replace(/^<\/TabItem>$/gm, '')
     .replace(/^\s*<LinkCard title="([^"]+)" description="([^"]+)" href="([^"]+)" \/>$/gm, '- [$1]($3): $2')
     .replace(/^<\/?CardGrid>\n?/gm, '')
+    // The gallery: a card as a list item, and a picture of a page left out,
+    // since one kept in src/assets has no address until the site is built.
+    .replace(/^\s*<GalleryCard title="([^"]+)" description="([^"]+)" href="([^"]+)" image=\{\w+\} \/>$/gm, '- [$1]($3): $2')
+    .replace(/^<\/?GalleryGrid>\n?/gm, '')
+    .replace(/^!\[[^\]]*\]\(\.\.\/[^)]*\)\n+/gm, '')
     .replace(/^([ \t]*```[a-z]*)[ \t].*$/gm, '$1')
     // Starlight asides, :::note[Title] … :::, as block quotes.
     .replace(/^:::(\w+)(?:\[(.*?)\])?\n([\s\S]*?)\n:::$/gm, (_, kind: string, label: string | undefined, body: string) => {

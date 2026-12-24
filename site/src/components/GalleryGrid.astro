@@ -1,0 +1,15 @@
+---
+// The grid of template previews on the gallery's index page.
+---
+<div class="gallery-grid not-content">
+  <slot />
+</div>
+
+<style>
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+    gap: 1.25rem;
+    margin-block: 1.5rem 2rem;
+  }
+</style>

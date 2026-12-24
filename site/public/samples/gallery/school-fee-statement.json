@@ -1,0 +1,32 @@
+{
+  "school": {
+    "name": "Mwangaza Junior Academy",
+    "address": "Example Lane, Nyali, Mombasa",
+    "phone": "+254 700 000 620",
+    "email": "accounts@mwangaza.example"
+  },
+  "statement": { "number": "FS-2027-0342", "date": "2027-01-18", "term": "Term 1, 2027" },
+  "student": {
+    "name": "Zawadi Mwakio",
+    "admission_number": "MJA-1187",
+    "class": "Grade 6 East",
+    "guardian": "Rehema Mwakio"
+  },
+  "currency": "KES",
+  "charges": [
+    { "name": "Tuition", "amount": 38500 },
+    { "name": "Lunch programme", "amount": 9800 },
+    { "name": "School transport, Nyali route", "amount": 12000 },
+    { "name": "Swimming and clubs", "amount": 3500 },
+    { "name": "Textbooks and stationery", "amount": 4200 }
+  ],
+  "balance_brought_forward": 4500,
+  "payments": [
+    { "date": "2027-01-04", "method": "M-PESA", "reference": "UAB7SAMPLE", "amount": 30000 },
+    { "date": "2027-01-11", "method": "Bank deposit", "reference": "Slip 004471", "amount": 19000 }
+  ],
+  "due": "2027-02-05",
+  "instalments": 3,
+  "payment": { "paybill": "000000", "bank": "Example Bank, Nyali branch", "bank_account": "0000000000" },
+  "portal_url": "https://parents.example.com/MJA-1187"
+}
