@@ -1,6 +1,8 @@
 [workspace]
 members = ["crates/core", "crates/server", "crates/cli", "crates/template"]
 resolver = "2"
+# The generated Rust client and its test are packages of their own.
+exclude = ["sdk"]
 
 [workspace.package]
 version = "0.10.2"

@@ -1,6 +1,6 @@
 module smoke
 
-go 1.18
+go 1.23.0
 
 require github.com/crafted-systems/rusticdoc/sdk/go v0.0.0
 

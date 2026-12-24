@@ -1,11 +1,11 @@
 {
-  "name": "@rusticdoc/client",
+  "name": "@crafted-systems/rusticdoc",
   "version": "0.10.2",
   "lockfileVersion": 3,
   "requires": true,
   "packages": {
     "": {
-      "name": "@rusticdoc/client",
+      "name": "@crafted-systems/rusticdoc",
       "version": "0.10.2",
       "license": "Apache-2.0",
       "devDependencies": {

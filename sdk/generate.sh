@@ -2,8 +2,8 @@
 # Generates the client libraries from openapi.json and makes each a package
 # that can be published: its name, version, licence and README.
 #
-#   sdk/generate.sh                 all three
-#   sdk/generate.sh typescript      one of typescript, python, go
+#   sdk/generate.sh                 all four
+#   sdk/generate.sh typescript      one of typescript, python, go, rust
 #
 # The generator runs from its Docker image, so nothing else needs installing
 # but python3. After a change to what the TypeScript package depends on, make
@@ -13,7 +13,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # By digest, so the code that writes the clients cannot change under a tag.
-GENERATOR="${GENERATOR:-openapitools/openapi-generator-cli:v7.12.0@sha256:338dc617d26fb4a515891dee8a5c345ad302e191c6010c6a1f77ed6f6ff7476a}"
+GENERATOR="${GENERATOR:-openapitools/openapi-generator-cli:v7.28.0@sha256:249e571fca62e542534772bbc20a9f9f76bccedd3632c865a9c12a0450cbfb30}"
 version="$(python3 -c 'import json; print(json.load(open("openapi.json"))["info"]["version"])')"
 
 generate() {
@@ -30,7 +30,7 @@ generate() {
 
 typescript() {
   generate typescript -g typescript-fetch \
-    --additional-properties=npmName=@rusticdoc/client,supportsES6=true,typescriptThreePlus=true \
+    --additional-properties=npmName=@crafted-systems/rusticdoc,supportsES6=true,typescriptThreePlus=true \
     --global-property skipFormModel=false
 }
 
@@ -46,10 +46,18 @@ go() {
     --parameter-name-mappings ctx=templateCtx
 }
 
+# Asynchronous, on reqwest and tokio. The crate is rusticdoc-client because
+# rusticdoc is the command-line tool's own crate.
+rust() {
+  generate rust -g rust \
+    --additional-properties=packageName=rusticdoc-client,packageVersion="$version",library=reqwest
+}
+
 case "${1:-all}" in
   typescript) typescript ;;
   python) python ;;
   go) go ;;
-  all) typescript; python; go ;;
-  *) echo "usage: sdk/generate.sh [typescript|python|go]" >&2; exit 2 ;;
+  rust) rust ;;
+  all) typescript; python; go; rust ;;
+  *) echo "usage: sdk/generate.sh [typescript|python|go|rust]" >&2; exit 2 ;;
 esac

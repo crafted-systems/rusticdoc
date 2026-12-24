@@ -2,7 +2,7 @@ IMAGE ?= rusticdoc:local
 PORT ?= 9027
 PYTHON ?= python3
 
-.PHONY: build test lint fmt run openapi agent-docs skills docker up down outbound isolation disk replicas sign-check golden barcodes einvoice office thirdparty load sdk sdk-typescript sdk-python sdk-go sdk-check clean
+.PHONY: build test lint fmt run openapi agent-docs skills docker up down outbound isolation disk replicas sign-check golden barcodes einvoice office thirdparty load sdk sdk-typescript sdk-python sdk-go sdk-rust sdk-check clean
 
 build:
 	cargo build --release -p rusticdoc
@@ -116,9 +116,12 @@ sdk-python: openapi
 sdk-go: openapi
 	sdk/generate.sh go
 
+sdk-rust: openapi
+	sdk/generate.sh rust
+
 sdk-check:
 	sdk/check.sh $(IMAGE)
 
 clean:
 	cargo clean
-	rm -rf sdk/typescript sdk/python sdk/go
+	rm -rf sdk/typescript sdk/python sdk/go sdk/rust sdk/smoke/rust/target

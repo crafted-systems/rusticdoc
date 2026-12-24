@@ -6,6 +6,9 @@ Cargo.lock.orig
 /sdk/typescript/
 /sdk/python/
 /sdk/go/
+/sdk/rust/
+/sdk/smoke/rust/target/
+/sdk/smoke/rust/Cargo.lock
 /.upstream/
 /test/office/out/
 /test/golden/out/

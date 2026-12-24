@@ -61,6 +61,24 @@ rusticdoc = ["py.typed"]
 """
 
 
+# crates.io takes five keywords at most. `include` names what is published,
+# so nothing else the generator writes goes out.
+CARGO = """[package]
+name = "rusticdoc-client"
+version = "{version}"
+edition = "2021"
+description = "{summary}"
+license = "Apache-2.0"
+readme = "README.md"
+homepage = "{homepage}"
+documentation = "https://docs.rs/rusticdoc-client"
+repository = "{repository}"
+keywords = ["rusticdoc", "pdf", "docx", "templates", "invoice"]
+categories = ["api-bindings"]
+include = ["src/**/*.rs", "README.md", "LICENSE"]
+"""
+
+
 def common(out: pathlib.Path, language: str, version: str) -> None:
     for name in UNUSED:
         path = out / name
@@ -74,15 +92,6 @@ def common(out: pathlib.Path, language: str, version: str) -> None:
 
 
 def typescript(out: pathlib.Path, version: str) -> None:
-    # The generator names a helper it never writes, for a form field of any
-    # JSON type (`data` and `ctx` on a stored template's preview). The value
-    # is what the helper would return.
-    api = out / "src" / "apis" / "TemplatesApi.ts"
-    text = api.read_text()
-    api.write_text(text.replace("JSON.stringify(anyToJSON(", "JSON.stringify(("))
-    if any("anyToJSON(" in p.read_text() for p in (out / "src").rglob("*.ts")):
-        sys.exit("the TypeScript client still names anyToJSON, which the generator does not write")
-
     package = json.loads((out / "package.json").read_text())
     package.update({
         "version": version,
@@ -121,11 +130,31 @@ def go(out: pathlib.Path, version: str) -> None:
     pass
 
 
+def rust(out: pathlib.Path, version: str) -> None:
+    # The generator writes a path that does not exist for a form field of any
+    # JSON type (`data` and `ctx` on a stored template's preview).
+    for path in (out / "src" / "apis").glob("*.rs"):
+        text = path.read_text()
+        if "models::serde_json::" in text:
+            path.write_text(text.replace("models::serde_json::", "serde_json::"))
+    if any("models::serde_json::" in p.read_text() for p in (out / "src").rglob("*.rs")):
+        sys.exit("the Rust client still names models::serde_json, which does not exist")
+
+    # The generator's [package] carries its own name as the author and the
+    # API's description; its dependencies and features are kept as written.
+    manifest = (out / "Cargo.toml").read_text()
+    if "\n[dependencies]\n" not in manifest:
+        sys.exit("the Rust client's Cargo.toml has no [dependencies] to keep")
+    rest = manifest[manifest.index("\n[dependencies]\n"):]
+    (out / "Cargo.toml").write_text(CARGO.format(
+        version=version, summary=SUMMARY, homepage=HOMEPAGE, repository=REPOSITORY) + rest)
+
+
 def main() -> None:
     language, version = sys.argv[1], sys.argv[2]
     out = ROOT / "sdk" / language
     common(out, language, version)
-    {"typescript": typescript, "python": python, "go": go}[language](out, version)
+    {"typescript": typescript, "python": python, "go": go, "rust": rust}[language](out, version)
 
 
 if __name__ == "__main__":

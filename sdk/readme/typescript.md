@@ -1,4 +1,4 @@
-# @rusticdoc/client
+# @crafted-systems/rusticdoc
 
 TypeScript client for [rusticdoc](https://rusticdoc.com), the document engine that fills Word, Excel, PowerPoint, HTML and PDF form templates from JSON, converts them and finishes the PDFs. It is generated from the service's OpenAPI description, so version {{version}} matches the API of rusticdoc {{version}}.
 
@@ -7,7 +7,7 @@ It uses `fetch`, `FormData` and `File`, so it runs on Node.js 20 and newer, Deno
 ## Install
 
 ```sh
-npm install @rusticdoc/client
+npm install @crafted-systems/rusticdoc
 ```
 
 ## Render a document
@@ -22,7 +22,7 @@ Store a template once, then render it with data as often as you like:
 
 ```ts
 import { readFile, writeFile } from "node:fs/promises";
-import { Configuration, RenderApi, TemplatesApi } from "@rusticdoc/client";
+import { Configuration, RenderApi, TemplatesApi } from "@crafted-systems/rusticdoc";
 
 const config = new Configuration({
   basePath: "http://localhost:9027",

@@ -167,6 +167,8 @@ jobs:
     if: vars.DOCKERHUB_IMAGE != ''
     needs: publish
     runs-on: ubuntu-latest
+    # Holds DOCKERHUB_TOKEN, and is limited to main and v0.* tags.
+    environment: publish
     permissions:
       contents: read
       packages: read

@@ -13,15 +13,16 @@ The client libraries are generated from the service's own OpenAPI description, a
 
 | Language | Package | Generated with |
 |---|---|---|
-| TypeScript, `fetch`-based | `@rusticdoc/client` for npm | `make sdk-typescript` |
+| TypeScript, `fetch`-based | `@crafted-systems/rusticdoc` for npm | `make sdk-typescript` |
 | Python | `rusticdoc` for PyPI | `make sdk-python` |
 | Go | `github.com/crafted-systems/rusticdoc/sdk/go` | `make sdk-go` |
+| Rust, asynchronous, on `reqwest` | `rusticdoc-client` for crates.io | `make sdk-rust` |
 
-Every change to the project builds all three and runs each through five calls against the image, with a [store](/docs/guides/stored-templates/): read the version, upload a template, render it, write a PDF's metadata and read it back. That's a small part of the API, so treat a generated client as a starting point. `make sdk-check IMAGE=ghcr.io/crafted-systems/rusticdoc:0.10.2` runs the same test on your machine.
+Every change to the project builds all four and runs each through five calls against the image, with a [store](/docs/guides/stored-templates/): read the version, upload a template, render it, write a PDF's metadata and read it back. That's a small part of the API, so treat a generated client as a starting point. `make sdk-check IMAGE=ghcr.io/crafted-systems/rusticdoc:0.10.2` runs the same test on your machine.
 
-The generated `render` sends a JSON body, so it renders a stored template by its `templateId`. To send the template file in the same request, use plain HTTP as shown below. In Go the form field `ctx` is `TemplateCtx`, because Go keeps `ctx` for the request context.
+The generated `render` sends a JSON body, so it renders a stored template by its `templateId`. To send the template file in the same request, use plain HTTP as shown below. In Go the form field `ctx` is `TemplateCtx`, because Go keeps `ctx` for the request context. In Rust the crate is `rusticdoc-client`, because `rusticdoc` is the command-line tool's own crate.
 
-`make sdk` generates all three, and `make openapi` refreshes `openapi.json` first. Generation runs `openapi-generator` from its Docker image, so you need only Docker and Python 3. The generated folders aren't committed.
+`make sdk` generates all four, and `make openapi` refreshes `openapi.json` first. Generation runs `openapi-generator` from its Docker image, so you need only Docker and Python 3. The generated folders aren't committed.
 
 ## Use plain HTTP
 

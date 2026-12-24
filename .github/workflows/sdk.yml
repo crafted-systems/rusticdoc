@@ -1,7 +1,7 @@
 name: sdk
 
-# Publishes the client libraries of a release: @rusticdoc/client on npm,
-# rusticdoc on PyPI, and the Go module
+# Publishes the client libraries of a release: @crafted-systems/rusticdoc on
+# npm, rusticdoc on PyPI, rusticdoc-client on crates.io, and the Go module
 # github.com/crafted-systems/rusticdoc/sdk/go. They are generated from the
 # release's own openapi.json and run against the release's image before
 # anything is published, so a client that does not work is not sent out.
@@ -17,13 +17,17 @@ name: sdk
 #   PUBLISH_PYPI  PyPI, as the project's trusted publisher (this repository,
 #                 workflow file sdk.yml, environment publish). A pending
 #                 publisher makes the project on the first run.
+#   PUBLISH_CRATES  crates.io. With the secret CRATES_TOKEN it publishes with
+#                 that token, which the first publish of a new crate needs.
+#                 Without it, it publishes as the crate's trusted publisher
+#                 (this repository, workflow file sdk.yml, environment
+#                 publish).
 #   PUBLISH_GO    Go. Needs no account: it pushes the tag sdk/go/v<version>,
 #                 on a commit that adds the generated module to the release's
 #                 tree. The commit is on no branch.
-# The three publishing jobs run in the environment `publish`. Give it required
-# reviewers and limit it to main and v0.* tags in the repository's settings,
-# and keep NPM_TOKEN there, so that no other branch's copy of this file can
-# reach a registry. A registry refuses a version it already has, so a second
+# The publishing jobs run in the environment `publish`, which is limited to
+# main and v0.* tags and holds NPM_TOKEN and CRATES_TOKEN, so that no other
+# branch's copy of this file can reach a registry. A registry refuses a version it already has, so a second
 # run for the same release fails at that job and changes nothing.
 on:
   release:
@@ -79,13 +83,18 @@ jobs:
       # published. A failed check fails this job, and nothing is published.
       - name: Pack
         run: |
-          mkdir -p dist/npm dist/pypi
+          mkdir -p dist/npm dist/pypi dist/crates
           (cd sdk/typescript && npm ci --ignore-scripts --no-audit --no-fund && npm run build \
             && npm pack --ignore-scripts --pack-destination ../../dist/npm)
           python3 -m venv /tmp/build && /tmp/build/bin/pip install --quiet build==1.3.0
           /tmp/build/bin/python -m build sdk/python --outdir dist/pypi
           tar -czf dist/go.tar.gz -C sdk go
-          ls -l dist dist/npm dist/pypi
+          # Packed without building, so no dependency's build script has run
+          # when the source is put away. The .crate is kept to look at; the
+          # publishing job packs the same source again.
+          (cd sdk/rust && cargo package --no-verify --allow-dirty && cp target/package/*.crate ../../dist/crates/)
+          tar -czf dist/rust.tar.gz --exclude=rust/target -C sdk rust
+          ls -l dist dist/npm dist/pypi dist/crates
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sdk
@@ -139,6 +148,35 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist/pypi
+
+  crates:
+    name: crates.io
+    if: vars.PUBLISH_CRATES == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: publish
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CRATES_TOKEN: ${{ secrets.CRATES_TOKEN }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdk
+          path: dist
+      # Without a token, a short-lived one as the crate's trusted publisher.
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+        if: env.CRATES_TOKEN == ''
+      # The crate was built and run by the job before this one. Nothing is
+      # built here, so no dependency's build script runs beside the token.
+      - name: Publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_TOKEN || steps.auth.outputs.token }}
+        run: |
+          tar -xzf dist/rust.tar.gz
+          cd rust && cargo publish --no-verify --allow-dirty
 
   go:
     name: Go module
