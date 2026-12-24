@@ -12,7 +12,7 @@
 # ----------------------------------------------
 # pdfcpu, a static Go binary, verified through the Go checksum database.
 # ----------------------------------------------
-FROM golang:1-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS pdfcpu
+FROM golang:1-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS pdfcpu
 ARG PDFCPU_VERSION=v0.16.4
 RUN CGO_ENABLED=0 GOBIN=/out go install -ldflags "-s -w -X 'main.version=$PDFCPU_VERSION' -X 'github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model.VersionStr=$PDFCPU_VERSION'" \
     github.com/pdfcpu/pdfcpu/cmd/pdfcpu@$PDFCPU_VERSION
