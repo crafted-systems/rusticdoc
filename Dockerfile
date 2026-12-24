@@ -75,6 +75,18 @@ RUN groupadd --gid 1001 rusticdoc \
         libexttextcat-2.0-0 \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends -t trixie-backports \
         libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-draw libreoffice-math python3-uno \
+    # GStreamer is installed because LibreOffice's package asks for it, to play
+    # video and sound in a slide show. A conversion plays nothing, and no decoder
+    # is installed for it to play with. An empty package that provides the two
+    # names takes their place, so apt still finds every dependency met and can
+    # install on top of this image.
+    && mkdir -p /tmp/no-gstreamer/DEBIAN \
+    && printf 'Package: rusticdoc-no-gstreamer\nVersion: 1\nArchitecture: all\nMaintainer: rusticdoc <https://github.com/crafted-systems/rusticdoc>\nProvides: libgstreamer1.0-0 (= %s), libgstreamer-plugins-base1.0-0 (= %s)\nDescription: Stands in for GStreamer, which this image leaves out\n LibreOffice asks for GStreamer to play video and sound in a slide show.\n rusticdoc converts documents and plays nothing, so the libraries are not\n installed. This package has no files.\n' \
+        "$(dpkg-query -W -f='${Version}' libgstreamer1.0-0)" "$(dpkg-query -W -f='${Version}' libgstreamer-plugins-base1.0-0)" \
+        > /tmp/no-gstreamer/DEBIAN/control \
+    && dpkg-deb --build /tmp/no-gstreamer /tmp/no-gstreamer.deb \
+    && dpkg -i /tmp/no-gstreamer.deb \
+    && apt-get purge -y -qq libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 liborc-0.4-0t64 \
     # Programs nothing here runs. LibreOffice's OpenPGP library needs only gpg, so
     # the rest of GnuPG goes, with its network daemon; so does mount.
     && apt-get purge -y -qq gnupg gnupg-l10n gpgsm gpg-agent dirmngr pinentry-curses mount \
@@ -86,7 +98,10 @@ RUN groupadd --gid 1001 rusticdoc \
 
 # LibreOffice has no setting that stops its HTML loader fetching stylesheets, so
 # beside the dead proxy in its profile, its HTTP, WebDAV and CMIS providers go.
-RUN rm -f /usr/lib/libreoffice/program/libucpdav1.so /usr/lib/libreoffice/program/libucpcmis1lo.so
+# Its media player goes with them: GStreamer, the library it plays through, is
+# not in the image.
+RUN rm -f /usr/lib/libreoffice/program/libucpdav1.so /usr/lib/libreoffice/program/libucpcmis1lo.so \
+        /usr/lib/libreoffice/program/libavmediagst.so
 
 COPY deploy/fonts.conf /etc/fonts/conf.d/100-rusticdoc.conf
 COPY deploy/fonts-class.conf /etc/fonts/conf.d/101-rusticdoc-class.conf
