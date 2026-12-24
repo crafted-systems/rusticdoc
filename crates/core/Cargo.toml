@@ -23,7 +23,7 @@ flate2 = "1.1.10"
 # so pinned to a release tag. Its `parallel` feature stays off: a page is laid
 # out in a render worker whose address space is limited, and rayon's pool of
 # threads would spend it.
-fagus = { git = "https://github.com/nforst/fagus", tag = "v1.4.1", default-features = false }
+fagus = { git = "https://github.com/nforst/fagus", tag = "v1.5.1", default-features = false }
 fontdb = { version = "0.24.0", default-features = false, features = ["fs", "fontconfig"] }
 hex = "0.4.3"
 image = { version = "0.25.6", default-features = false, features = ["jpeg"] }
@@ -37,7 +37,7 @@ parley = "0.14.0"
 fontique = { version = "0.14.0", features = ["fontconfig-dlopen"] }
 krilla = "0.8.2"
 minijinja = { version = "3.1.0", features = ["serde", "json", "fuel", "preserve_order", "loop_controls", "urlencode"] }
-quick-xml = "0.42.0"
+quick-xml = "0.43.0"
 rusticdoc-template = { version = "0.10.2", path = "../template" }
 url = "2"
 regex = "1.13.1"
