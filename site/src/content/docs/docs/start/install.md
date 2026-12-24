@@ -15,7 +15,7 @@ You can run rusticdoc from the published image, with Compose, or from a source b
 
 ## The image
 
-The image is `ghcr.io/crafted-systems/rusticdoc:0.10.2`, built for amd64 and arm64. `latest` points at the newest release, but name a version anywhere you need to know what's running. You can also build it from a checkout of the repository:
+The image is `ghcr.io/crafted-systems/rusticdoc:0.10.2`, built for amd64 and arm64. `latest` points at the newest release, but name a version anywhere you need to know what's running. The same image is on Docker Hub as `craftedsystems/rusticdoc`, under the same tags and with the same digest, so either name works in the commands on this page. You can also build it from a checkout of the repository:
 
 ```bash
 docker build -t rusticdoc .
