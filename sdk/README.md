@@ -1,6 +1,6 @@
 # SDKs
 
-Client libraries are generated from the service's own OpenAPI description, so they never drift from the API. Each comes out as a package for its registry. None is published yet.
+Client libraries are generated from the service's own OpenAPI description, so they never drift from the API. Each comes out as a package for its registry. The TypeScript, Rust and Go ones are published, since 0.10.2; the Python one waits for its project on PyPI.
 
 | Language | Package | Command |
 |---|---|---|
@@ -31,7 +31,7 @@ The generated `render` sends a JSON body, so it takes a stored template's `templ
 
 | Registry | Switch | What has to exist first |
 |---|---|---|
-| npm | `PUBLISH_NPM` | The `crafted-systems` organisation on npm, which owns the `@crafted-systems` scope. The first publish needs an access token in the secret `NPM_TOKEN`. After it, add this repository, `sdk.yml` and the environment `publish` as the package's trusted publisher and delete the secret |
+| npm | `PUBLISH_NPM` | The `crafted-systems` organisation on npm, which owns the `@crafted-systems` scope. The first publish needs an access token in the secret `NPM_TOKEN`. After it, add this repository, `sdk.yml` and the environment `publish` as the package's trusted publisher and delete the secret. A new trusted publisher on npm allows only `npm stage publish` unless direct publishing is also allowed, and this workflow runs `npm publish` |
 | PyPI | `PUBLISH_PYPI` | A pending trusted publisher for the project `rusticdoc`: this repository, workflow `sdk.yml`, environment `publish`. The first run makes the project |
 | crates.io | `PUBLISH_CRATES` | The first publish needs an API token in the secret `CRATES_TOKEN`. After it, add this repository, `sdk.yml` and the environment `publish` as the crate's trusted publisher and delete the secret |
 | Go | `PUBLISH_GO` | Nothing. The job pushes the tag `sdk/go/v<version>`, on a commit that adds the module to the release's tree |
