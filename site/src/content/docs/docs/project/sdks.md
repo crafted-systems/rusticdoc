@@ -20,7 +20,7 @@ A client's version is the rusticdoc version it was generated from, so install th
 
 ## What the clients cover
 
-The client libraries are generated from the service's own OpenAPI description. Every change to the project builds all four and runs each through five calls against the image, with a [store](/docs/guides/stored-templates/): read the version, upload a template, render it, write a PDF's metadata and read it back. That's a small part of the API, so treat a generated client as a starting point. `make sdk-check IMAGE=ghcr.io/crafted-systems/rusticdoc:0.10.2` runs the same test on your machine.
+The client libraries are generated from the service's own OpenAPI description. Every change to the project builds all four and runs each through five calls against the image, with a [store](/docs/guides/stored-templates/): read the version, upload a template, render it, write a PDF's metadata and read it back. That's a small part of the API, so treat a generated client as a starting point. `make sdk-check IMAGE=ghcr.io/crafted-systems/rusticdoc:0.10.3` runs the same test on your machine.
 
 The generated `render` sends a JSON body, so it renders a stored template by its `templateId`. To send the template file in the same request, use plain HTTP as shown below. In Go the form field `ctx` is `TemplateCtx`, because Go keeps `ctx` for the request context. In Rust the crate is `rusticdoc-client`, because `rusticdoc` is the command-line tool's own crate.
 

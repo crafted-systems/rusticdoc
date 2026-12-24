@@ -90,7 +90,7 @@ Astro caches rendered docs in `.astro/` and `node_modules/.astro/`, including th
 The demo at the top of the repository's README is `.github/assets/demo.gif`, and the same sixteen seconds are at `/demo.mp4` for posts. Both are drawn from `scripts/demo/demo.html` with the pages the engine makes from the sample invoice, so nothing in them is mocked. After the sample or a release changes how it looks, make them again from the repository root, with Docker, Chrome, Node.js 22, poppler and ffmpeg installed:
 
 ```sh
-site/scripts/demo/demo.sh ghcr.io/crafted-systems/rusticdoc:0.10.2
+site/scripts/demo/demo.sh ghcr.io/crafted-systems/rusticdoc:0.10.3
 ```
 
 `public/og.png` is rendered from `scripts/og.html`. After changing it, run this from `site/` with Chrome installed (the path is for macOS):

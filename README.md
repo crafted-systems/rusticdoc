@@ -107,7 +107,7 @@ Run the image, hardened:
 ```bash
 docker run -d --name rusticdoc --read-only --cap-drop ALL --security-opt no-new-privileges \
   --tmpfs /tmp --tmpfs /home/rusticdoc:uid=1001,gid=1001 -p 127.0.0.1:9027:9027 \
-  ghcr.io/crafted-systems/rusticdoc:0.10.2
+  ghcr.io/crafted-systems/rusticdoc:0.10.3
 ```
 
 Fill a template and get a PDF:
@@ -217,7 +217,7 @@ Bug reports, fixes and documentation are welcome. [CONTRIBUTING.md](CONTRIBUTING
 
 ## 📍 Status
 
-The current version is 0.10.2. Versions follow [ZeroVer](https://0ver.org/), so a new minor number may change behaviour, as the [changelog](https://rusticdoc.com/docs/project/changelog/) explains. Some things haven't been checked yet, such as the output in Office for Windows. The [known limits](https://rusticdoc.com/docs/project/known-limits/) list all of them. To report a vulnerability, see [SECURITY.md](SECURITY.md).
+The current version is 0.10.3. Versions follow [ZeroVer](https://0ver.org/), so a new minor number may change behaviour, as the [changelog](https://rusticdoc.com/docs/project/changelog/) explains. Some things haven't been checked yet, such as the output in Office for Windows. The [known limits](https://rusticdoc.com/docs/project/known-limits/) list all of them. To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## 📄 Licence
 

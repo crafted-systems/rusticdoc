@@ -10,7 +10,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../../.." && pwd)"
-image="${1:?usage: demo.sh <image>, such as ghcr.io/crafted-systems/rusticdoc:0.10.2}"
+image="${1:?usage: demo.sh <image>, such as ghcr.io/crafted-systems/rusticdoc:0.10.3}"
 samples="$root/site/public/samples"
 work="$(mktemp -d)"
 name="rusticdoc-demo-$$"

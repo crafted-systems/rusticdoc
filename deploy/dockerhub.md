@@ -46,7 +46,7 @@ curl -F files=@report.docx http://localhost:9027/v1/convert -o report.pdf
 
 ## Tags
 
-Each release is a tag such as `0.10.2`, and `latest` follows the highest version. Versions stay below 1.0, and a new minor number may break compatibility, so pin a version where it matters. The [changelog](https://rusticdoc.com/docs/project/changelog/) says what each one changed.
+Each release is a tag such as `0.10.3`, and `latest` follows the highest version. Versions stay below 1.0, and a new minor number may break compatibility, so pin a version where it matters. The [changelog](https://rusticdoc.com/docs/project/changelog/) says what each one changed.
 
 ## Running it for other people
 
