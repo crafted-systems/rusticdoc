@@ -21,7 +21,7 @@ Client libraries are generated from the service's own OpenAPI description, so th
 | `check.sh` | Starts a service from an image with a store, builds each client and runs `smoke/` against it |
 | `smoke/` | Five calls per language with the sample invoice: version, template upload, render to PDF, metadata write and metadata read |
 
-`make sdk-check IMAGE=ghcr.io/crafted-systems/rusticdoc:0.10.2` runs the check. CI runs it on every change, against the image it has just built. It needs Node.js 20 or newer, Python 3.9 or newer, Go and Rust.
+`make sdk-check IMAGE=ghcr.io/crafted-systems/rusticdoc:0.10.3` runs the check. CI runs it on every change, against the image it has just built. It needs Node.js 20 or newer, Python 3.9 or newer, Go and Rust.
 
 The generated `render` sends a JSON body, so it takes a stored template's `templateId` and not a file. In Go the form field `ctx` is `TemplateCtx`, because `ctx` is the request context, and a file the service returns has no extension, so a result is copied to a `.pdf` name before it goes to a PDF operation. In Rust the crate is `rusticdoc-client` because `rusticdoc` is the command-line tool's crate, a file is sent from a path, and an optional field of a request body is an `Option` of an `Option`.
 

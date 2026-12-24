@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds each generated client and runs it against a service started from an
-# image: sdk/check.sh ghcr.io/crafted-systems/rusticdoc:0.10.2
+# image: sdk/check.sh ghcr.io/crafted-systems/rusticdoc:0.10.3
 #
 # Each client makes five calls with the sample invoice: version, template
 # upload, render to PDF, metadata write and metadata read. Run sdk/generate.sh

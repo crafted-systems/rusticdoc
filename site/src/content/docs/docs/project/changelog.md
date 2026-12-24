@@ -9,11 +9,14 @@ sidebar:
 
 rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. A new minor number, like 0.2.0, may change behaviour you rely on, and its entry here says what changed. A new patch number, like 0.1.1, fixes faults and may add features, without changing what works. Pin the exact version, and read the entry before you move to a new minor one.
 
-## Unreleased
+## 0.10.3
+
+Released on 25 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.10.3`, for amd64 and arm64, and the same image is on Docker Hub as `craftedsystems/rusticdoc:0.10.3`.
 
 - `/v1/templates/validate` and `rusticdoc validate` accept what a render accepts in two more cases. An inline `if` with no `else`, like `{{ drop("column") if not discount }}`, was reported as `value is undefined` when its condition was false. And `{% macro %}`, `{% with %}`, `{% filter %}`, `{% call %}` and a `{% set %}...{% endset %}` block in an Office template were reported as `unexpected end of input, expected end of block`. A value the data doesn't have, and a block left open, are reported as before.
 - A chart in a DOCX or XLSX that has no theme part is drawn in full. LibreOffice showed its labels and legend with no bars, lines, slices or axes, because the chart left its colours to the theme. Such a chart now has Office's default colours written in. A template with a theme is unchanged. See [chart](/docs/templates/rich-content/#chart).
 - The image leaves out GStreamer, which LibreOffice uses to play video and sound in a slide show. A conversion plays nothing, so a slide with a video or a sound converts as before, with its picture in place. An empty package, `rusticdoc-no-gstreamer`, provides the two package names, so `apt-get install` still works in an image built on this one.
+- Fagus 1.5.1, tokio 1.55.0, quick-xml 0.43.0, zip 9.10.0, tracing 0.1.45, tracing-subscriber 0.3.24 and libc 0.2.192.
 
 ## 0.10.2
 

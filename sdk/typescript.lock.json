@@ -1,12 +1,12 @@
 {
   "name": "@crafted-systems/rusticdoc",
-  "version": "0.10.2",
+  "version": "0.10.3",
   "lockfileVersion": 3,
   "requires": true,
   "packages": {
     "": {
       "name": "@crafted-systems/rusticdoc",
-      "version": "0.10.2",
+      "version": "0.10.3",
       "license": "Apache-2.0",
       "devDependencies": {
         "typescript": "5.9.3"
