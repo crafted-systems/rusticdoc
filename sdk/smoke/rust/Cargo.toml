@@ -1,0 +1,11 @@
+# Five calls with the generated Rust client. Run by sdk/check.sh.
+[package]
+name = "rusticdoc-client-smoke"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+rusticdoc-client = { path = "../../rust" }
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "macros"] }

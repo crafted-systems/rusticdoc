@@ -1,9 +1,8 @@
 IMAGE ?= rusticdoc:local
 PORT ?= 9027
 PYTHON ?= python3
-GENERATOR ?= openapitools/openapi-generator-cli:v7.12.0
 
-.PHONY: build test lint fmt run openapi agent-docs skills docker up down outbound isolation disk replicas sign-check golden barcodes einvoice office thirdparty load sdk sdk-typescript sdk-python sdk-go clean
+.PHONY: build test lint fmt run openapi agent-docs skills docker up down outbound isolation disk replicas sign-check golden barcodes einvoice office thirdparty load sdk sdk-typescript sdk-python sdk-go sdk-rust sdk-check clean
 
 build:
 	cargo build --release -p rusticdoc
@@ -103,25 +102,26 @@ thirdparty:
 load:
 	PYTHON=$(PYTHON) test/load/run.sh $(IMAGE)
 
-# SDKs: generated into sdk/<language> from openapi.json. Each is a starting
-# point to publish from its own package manager.
-sdk: sdk-typescript sdk-python sdk-go
+# SDKs: generated into sdk/<language> from openapi.json, each a package ready
+# for its registry. `make sdk-check IMAGE=...` runs them against an image.
+sdk: openapi
+	sdk/generate.sh
 
 sdk-typescript: openapi
-	docker run --rm -v "$(PWD):/local" $(GENERATOR) generate -i /local/openapi.json -g typescript-fetch \
-		-o /local/sdk/typescript --additional-properties=npmName=@rusticdoc/client,supportsES6=true,typescriptThreePlus=true \
-		--global-property skipFormModel=false
+	sdk/generate.sh typescript
 
 sdk-python: openapi
-	docker run --rm -v "$(PWD):/local" $(GENERATOR) generate -i /local/openapi.json -g python \
-		-o /local/sdk/python --additional-properties=packageName=rusticdoc,projectName=rusticdoc
+	sdk/generate.sh python
 
 sdk-go: openapi
-	docker run --rm -v "$(PWD):/local" $(GENERATOR) generate -i /local/openapi.json -g go \
-		-o /local/sdk/go --additional-properties=packageName=rusticdoc \
-		--git-user-id crafted-systems --git-repo-id rusticdoc/sdk/go \
-		--parameter-name-mappings ctx=templateCtx
+	sdk/generate.sh go
+
+sdk-rust: openapi
+	sdk/generate.sh rust
+
+sdk-check:
+	sdk/check.sh $(IMAGE)
 
 clean:
 	cargo clean
-	rm -rf sdk/typescript sdk/python sdk/go
+	rm -rf sdk/typescript sdk/python sdk/go sdk/rust sdk/smoke/rust/target

@@ -100,6 +100,9 @@ jobs:
       packages: write
       id-token: write
       attestations: write
+    outputs:
+      digest: ${{ steps.join.outputs.digest }}
+      latest: ${{ steps.join.outputs.latest }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -126,6 +129,7 @@ jobs:
             | sed 's#^refs/tags/##' | grep -E '^v0\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
           if [[ "$TAG" == "$newest" ]]; then
             tags+=(-t "${IMAGE}:latest")
+            echo "latest=true" >> "$GITHUB_OUTPUT"
           else
             echo "$TAG is older than $newest, so latest is not moved"
           fi
@@ -150,3 +154,44 @@ jobs:
           subject-digest: ${{ steps.join.outputs.digest }}
           push-to-registry: true
           create-storage-record: false
+
+  # The same image under the same tags on Docker Hub, where people search for
+  # images and a pull count is public. Skipped until the repository variable
+  # DOCKERHUB_IMAGE names the repository there, such as `rusticdoc/rusticdoc`,
+  # with DOCKERHUB_USERNAME beside it and an access token in the secret
+  # DOCKERHUB_TOKEN. The index is copied, not rebuilt, so both registries
+  # serve one digest. The provenance attestation stays on GHCR, and
+  # `gh attestation verify` finds it by that digest.
+  dockerhub:
+    name: copy to Docker Hub
+    if: vars.DOCKERHUB_IMAGE != ''
+    needs: publish
+    runs-on: ubuntu-latest
+    # Holds DOCKERHUB_TOKEN, and is limited to main and v0.* tags.
+    environment: publish
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: copy the index
+        env:
+          HUB: docker.io/${{ vars.DOCKERHUB_IMAGE }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+          LATEST: ${{ needs.publish.outputs.latest }}
+        run: |
+          version="${TAG#v}"
+          tags=(-t "${HUB}:${version}")
+          if [[ "$LATEST" == "true" ]]; then tags+=(-t "${HUB}:latest"); fi
+          docker buildx imagetools create "${tags[@]}" "${IMAGE}@${DIGEST}"
+          copied="$(docker buildx imagetools inspect "${HUB}:${version}" --format '{{json .Manifest}}' | jq -r .digest)"
+          [[ "$copied" == "$DIGEST" ]] || { echo "Docker Hub has $copied, GHCR has $DIGEST"; exit 1; }
