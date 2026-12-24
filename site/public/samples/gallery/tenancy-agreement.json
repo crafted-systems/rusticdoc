@@ -1,0 +1,55 @@
+{
+  "signed_on": "2026-12-15",
+  "landlord": {
+    "name": "GRACE ACHIENG ODHIAMBO",
+    "id_number": "00000000",
+    "kra_pin": "A000000000Z",
+    "address": "P.O. Box 00000-00100, Nairobi",
+    "phone": "+254 700 000 301"
+  },
+  "tenant": {
+    "name": "BRIAN MUTUA KIOKO",
+    "id_number": "11111111",
+    "kra_pin": "A111111111Z",
+    "address": "P.O. Box 11111-00100, Nairobi",
+    "phone": "+254 700 000 417"
+  },
+  "premises": {
+    "unit": "Apartment B4",
+    "building": "Jacaranda Court",
+    "address": "Example Road, Kilimani, Nairobi",
+    "bedrooms": 2,
+    "max_occupants": 4
+  },
+  "term": { "start": "2027-01-01", "months": 12 },
+  "rent": {
+    "amount": 65000,
+    "due_day": 5,
+    "grace_days": 7,
+    "late_fee_percent": 5,
+    "review_percent": 10
+  },
+  "deposit": 130000,
+  "deposit_refund_days": 30,
+  "payment": {
+    "paybill": "000000",
+    "account": "JC-B4",
+    "bank": "Example Bank account 0000000000"
+  },
+  "utilities": ["electricity", "internet", "refuse collection"],
+  "access_notice_hours": 24,
+  "notice_days": 60,
+  "special_conditions": [
+    { "title": "Parking", "text": "Parking space 14 is included in the rent." },
+    { "title": "Pets", "text": "The Tenant may keep one cat, and makes good any damage it causes." }
+  ],
+  "inventory": [
+    { "room": "Entrance", "item": "Door keys", "quantity": 3, "condition": "New" },
+    { "room": "Entrance", "item": "Gate remote control", "quantity": 1, "condition": "Working" },
+    { "room": "Kitchen", "item": "Gas cooker, four burners", "quantity": 1, "condition": "Good" },
+    { "room": "Kitchen", "item": "Fridge, 250 litres", "quantity": 1, "condition": "Good, small dent in the door" },
+    { "room": "Bedrooms", "item": "Fitted wardrobes", "quantity": 2, "condition": "Good" },
+    { "room": "Bedrooms", "item": "Curtain rails", "quantity": 4, "condition": "Good" },
+    { "room": "Bathroom", "item": "Instant water heater", "quantity": 1, "condition": "Working" }
+  ]
+}

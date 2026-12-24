@@ -1,0 +1,34 @@
+{
+  "seller": {
+    "name": "Brightwater Studio B.V.",
+    "address": "Voorbeeldstraat 12, 1012 AB Amsterdam, Netherlands",
+    "email": "hello@brightwater.example",
+    "vat_id": "NL000000000B01"
+  },
+  "number": "Q-2026-0147",
+  "issued": "2026-11-09",
+  "valid_days": 30,
+  "prepared_by": "Femke de Vries",
+  "project": "Online shop redesign",
+  "customer": {
+    "name": "Van Dijk Fietsen B.V.",
+    "contact": "Ruben van Dijk",
+    "address": "Voorbeeldlaan 40\n3511 AA Utrecht"
+  },
+  "scope": "<p>We will redesign your online shop, from a first workshop to two weeks of support after launch:</p><ul><li>a design that works on <b>phones first</b>, since most of your visitors use one</li><li>templates built for the shop platform you already run</li><li>no change to your product data or your payment provider</li></ul>",
+  "items": [
+    { "section": "Design", "name": "Discovery workshop", "detail": "One day on site with your sales and service teams", "qty": 1, "unit": "day", "price": 1450, "optional": false },
+    { "section": "Design", "name": "Interface design", "detail": "Home, category, product and checkout pages, with two rounds of changes", "qty": 9, "unit": "day", "price": 920, "optional": false },
+    { "section": "Build", "name": "Front-end build", "detail": "Responsive templates for your existing shop platform", "qty": 14, "unit": "day", "price": 880, "optional": false },
+    { "section": "Build", "name": "Launch support", "detail": "Monitoring and fixes for two weeks after the new shop goes live", "qty": 1, "unit": "fixed", "price": 1900, "optional": false },
+    { "section": "Design", "name": "Product photography", "detail": "Studio shots of up to 40 bicycles for the new product pages", "qty": 2, "unit": "day", "price": 1100, "optional": true }
+  ],
+  "discount_percent": 10,
+  "vat_percent": 21,
+  "terms": [
+    "40% is invoiced when you accept, and 60% on delivery.",
+    "Invoices are payable within 14 days.",
+    "Work outside this scope is quoted separately before it starts."
+  ],
+  "accept_url": "https://brightwater.example/quotes/Q-2026-0147"
+}

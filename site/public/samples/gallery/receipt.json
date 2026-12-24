@@ -1,0 +1,30 @@
+{
+  "seller": {
+    "name": "Pwani Hardware & Paints Ltd",
+    "address": "Shop 14, Example Plaza, Nyali Road, Mombasa",
+    "phone": "+254 700 000 114",
+    "kra_pin": "P000000000X"
+  },
+  "number": 8217,
+  "paid_at": "2026-11-14T07:42:00Z",
+  "customer": {
+    "name": "Halima Said",
+    "phone": "+254 700 000 252"
+  },
+  "currency": "KES",
+  "items": [
+    { "name": "Silk vinyl emulsion, white, 20 L", "qty": 2, "price": 9850 },
+    { "name": "Roller and tray set, 9 inch", "qty": 3, "price": 1250 },
+    { "name": "Masking tape, 48 mm", "qty": 6, "price": 320 },
+    { "name": "Sandpaper P120, sheet", "qty": 10, "price": 45 }
+  ],
+  "vat_percent": 16,
+  "payment": {
+    "method": "mpesa",
+    "reference": "TKE4SAMPLE",
+    "till": "000000"
+  },
+  "served_by": "Juma",
+  "verify_url": "https://example.com/receipts/008217",
+  "exchange_days": 7
+}

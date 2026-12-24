@@ -93,6 +93,7 @@ export default defineConfig({
         { label: 'rusticdoc Cloud', items: [{ autogenerate: { directory: 'docs/cloud' } }] },
         { label: 'Self-host', items: [{ autogenerate: { directory: 'docs/operate' } }] },
         { label: 'Use cases', items: [{ autogenerate: { directory: 'docs/use-cases' } }] },
+        { label: 'Template gallery', collapsed: true, items: [{ autogenerate: { directory: 'docs/gallery' } }] },
         { label: 'Write templates', items: [{ autogenerate: { directory: 'docs/templates' } }] },
         { label: 'Use the API', items: [{ autogenerate: { directory: 'docs/guides' } }] },
         {

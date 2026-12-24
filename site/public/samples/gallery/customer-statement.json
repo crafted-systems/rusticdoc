@@ -1,0 +1,33 @@
+{
+  "seller": {
+    "name": "Larkfield Wholesale Ltd",
+    "address": "Unit 7, Sample Business Park, Cork, Ireland",
+    "email": "accounts@larkfield.example",
+    "vat_no": "IE0000000X"
+  },
+  "customer": {
+    "name": "The Copper Kettle Café",
+    "account_number": "C-10482",
+    "address": "3 Example Quay\nGalway\nIreland"
+  },
+  "statement_date": "2026-11-30",
+  "period": { "from": "2026-11-01", "to": "2026-11-30" },
+  "terms_days": 14,
+  "opening_balance": 1284.6,
+  "transactions": [
+    { "date": "2026-11-03", "reference": "INV-30771", "charge": 642.15, "payment": 0 },
+    { "date": "2026-11-07", "reference": "Bank transfer", "charge": 0, "payment": 1284.6 },
+    { "date": "2026-11-12", "reference": "INV-30846", "charge": 518.4, "payment": 0 },
+    { "date": "2026-11-21", "reference": "INV-30912", "charge": 733.9, "payment": 0 },
+    { "date": "2026-11-21", "reference": "CN-2219, returned stock", "charge": 0, "payment": 86.25 },
+    { "date": "2026-11-28", "reference": "Bank transfer", "charge": 0, "payment": 642.15 }
+  ],
+  "open_items": [
+    { "reference": "INV-30846", "date": "2026-11-12", "outstanding": 432.15 },
+    { "reference": "INV-30912", "date": "2026-11-21", "outstanding": 733.9 }
+  ],
+  "bank": {
+    "name": "Larkfield Wholesale Ltd",
+    "iban": "IE29 AIBK 9311 5212 3456 78"
+  }
+}

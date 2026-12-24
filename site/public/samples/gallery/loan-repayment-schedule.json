@@ -1,0 +1,40 @@
+{
+  "lender": {
+    "name": "Mfano Sacco Society Ltd",
+    "address": "Example House, Moi Avenue, Nairobi",
+    "phone": "+254 700 000 900",
+    "email": "loans@mfanosacco.example"
+  },
+  "issued": "2026-12-21",
+  "currency": "KES",
+  "borrower": {
+    "name": "Peter Njoroge Mwangi",
+    "member_number": "M-004182",
+    "phone": "+254 700 000 538"
+  },
+  "loan": {
+    "number": "DL-2026-01977",
+    "product": "Development loan",
+    "principal": 600000,
+    "rate_percent": 12,
+    "disbursed": "2026-12-28",
+    "guarantors": [ "Lucy Wambui", "Samuel Otieno" ]
+  },
+  "schedule": [
+    { "no": 1, "due": "2027-01-28", "opening": 600000, "instalment": 53309.27, "principal": 47309.27, "interest": 6000, "closing": 552690.73 },
+    { "no": 2, "due": "2027-02-28", "opening": 552690.73, "instalment": 53309.27, "principal": 47782.36, "interest": 5526.91, "closing": 504908.37 },
+    { "no": 3, "due": "2027-03-28", "opening": 504908.37, "instalment": 53309.27, "principal": 48260.19, "interest": 5049.08, "closing": 456648.18 },
+    { "no": 4, "due": "2027-04-28", "opening": 456648.18, "instalment": 53309.27, "principal": 48742.79, "interest": 4566.48, "closing": 407905.39 },
+    { "no": 5, "due": "2027-05-28", "opening": 407905.39, "instalment": 53309.27, "principal": 49230.22, "interest": 4079.05, "closing": 358675.17 },
+    { "no": 6, "due": "2027-06-28", "opening": 358675.17, "instalment": 53309.27, "principal": 49722.52, "interest": 3586.75, "closing": 308952.65 },
+    { "no": 7, "due": "2027-07-28", "opening": 308952.65, "instalment": 53309.27, "principal": 50219.74, "interest": 3089.53, "closing": 258732.91 },
+    { "no": 8, "due": "2027-08-28", "opening": 258732.91, "instalment": 53309.27, "principal": 50721.94, "interest": 2587.33, "closing": 208010.97 },
+    { "no": 9, "due": "2027-09-28", "opening": 208010.97, "instalment": 53309.27, "principal": 51229.16, "interest": 2080.11, "closing": 156781.81 },
+    { "no": 10, "due": "2027-10-28", "opening": 156781.81, "instalment": 53309.27, "principal": 51741.45, "interest": 1567.82, "closing": 105040.36 },
+    { "no": 11, "due": "2027-11-28", "opening": 105040.36, "instalment": 53309.27, "principal": 52258.87, "interest": 1050.4, "closing": 52781.49 },
+    { "no": 12, "due": "2027-12-28", "opening": 52781.49, "instalment": 53309.3, "principal": 52781.49, "interest": 527.81, "closing": 0 }
+  ],
+  "payment": { "paybill": "000000" },
+  "late": { "grace_days": 7, "penalty_percent": 2 },
+  "officer": { "name": "Mercy Chebet", "title": "Loans Officer" }
+}

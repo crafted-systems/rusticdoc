@@ -1,0 +1,29 @@
+{
+  "issuer": {
+    "name": "Alderpoint Training Institute",
+    "seal": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2Ij48Y2lyY2xlIGN4PSI0OCIgY3k9IjQ4IiByPSI0NiIgZmlsbD0iI0E4ODk0QSIvPjxjaXJjbGUgY3g9IjQ4IiBjeT0iNDgiIHI9IjM5IiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMS41Ii8+PHBhdGggZD0iTTI0IDYzIEw0OCAyNyBMNzIgNjMgWiIgZmlsbD0iI0ZGRkZGRiIvPjxwYXRoIGQ9Ik0zNyA2MyBMNDggNDYgTDU5IDYzIFoiIGZpbGw9IiNBODg5NEEiLz48L3N2Zz4="
+  },
+  "recipient": {
+    "name": "Sofia Lindqvist",
+    "preferred_name": null
+  },
+  "course": {
+    "name": "Data Analysis with Spreadsheets and SQL",
+    "length": "PT48H",
+    "level": "Intermediate",
+    "modules": [
+      { "name": "Spreadsheet modelling", "score": 84 },
+      { "name": "SQL queries", "score": 92 },
+      { "name": "Data cleaning", "score": 88 },
+      { "name": "Reporting", "score": 90 }
+    ]
+  },
+  "started": "2026-07-31",
+  "completed": "2026-10-23",
+  "certificate_id": "ATI-2026-004417",
+  "verify_url": "https://verify.example.com/ATI-2026-004417",
+  "signatories": [
+    { "name": "Dr Helena Voss", "title": "Director of Studies" },
+    { "name": "Marcus Oyelaran", "title": "Course Instructor" }
+  ]
+}
