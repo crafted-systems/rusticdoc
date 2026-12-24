@@ -182,7 +182,7 @@ See the [CLI reference](https://rusticdoc.com/docs/reference/cli/).
 npx skills add crafted-systems/rusticdoc
 ```
 
-TypeScript, Python and Go SDKs are generated from `openapi.json` but not published yet. See [agent skills](https://rusticdoc.com/docs/ai/skills/) and [SDKs](https://rusticdoc.com/docs/project/sdks/).
+Clients generated from `openapi.json` are published with each release: `@crafted-systems/rusticdoc` on npm, `rusticdoc-client` on crates.io and the Go module `github.com/crafted-systems/rusticdoc/sdk/go`. The Python one is not on PyPI yet. See [agent skills](https://rusticdoc.com/docs/ai/skills/) and [SDKs](https://rusticdoc.com/docs/project/sdks/).
 
 ## ☁️ Rather not run it?
 

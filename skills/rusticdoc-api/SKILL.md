@@ -141,7 +141,7 @@ Errors are JSON: `{"error": "<code>", "message": "…"}`. Match on `error`, neve
 
 ## 7. SDKs
 
-The TypeScript, Python and Go clients are generated from `/openapi.json` with `make sdk`, and no package is published yet. Their `render` sends JSON, so it works with a stored `templateId`, not an uploaded file. For a file, send multipart yourself:
+Clients generated from `/openapi.json` are published with each release: `@crafted-systems/rusticdoc` on npm, `rusticdoc-client` on crates.io and the Go module `github.com/crafted-systems/rusticdoc/sdk/go`. The Python one is not on PyPI yet; `make sdk-python` generates it. Their `render` sends JSON, so it works with a stored `templateId`, not an uploaded file. For a file, send multipart yourself:
 
 ```ts
 const form = new FormData();
