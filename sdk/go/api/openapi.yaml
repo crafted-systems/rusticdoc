@@ -1,0 +1,4472 @@
+openapi: 3.1.0
+info:
+  description: "Fills Office and PDF templates from JSON, converts documents with\
+    \ LibreOffice, and runs PDF operations. One multipart request, or a JSON one for\
+    \ a stored template, does the whole job; webhooks or background jobs deliver results\
+    \ asynchronously."
+  license:
+    name: Apache-2.0
+  title: rusticdoc
+  version: 0.10.3
+servers:
+- url: /
+tags:
+- description: "Templates in, documents out"
+  name: render
+- description: "Documents in, converted documents out"
+  name: convert
+- description: PDF operations
+  name: pdf
+- description: "PDF templates: form fields, tags in annotations, overlays"
+  name: pdf-forms
+- description: "Store a template, name it with an alias, and render it by id or alias\
+    \ from any replica"
+  name: templates
+- description: "Requests run in the background with `Prefer: respond-async`, and their\
+    \ results"
+  name: jobs
+- description: "List, upload and delete fonts, and reload a mounted directory"
+  name: fonts
+- description: "List, upload, download and delete the images and stylesheets templates\
+    \ and pages name"
+  name: assets
+- description: "Health, version, metrics"
+  name: service
+paths:
+  /health:
+    get:
+      description: |-
+        Liveness. With credentials configured, a caller without them sees the status
+        and nothing else.
+      operationId: health
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+          description: Service status
+      summary: Liveness
+      tags:
+      - service
+  /metrics:
+    get:
+      description: |-
+        Prometheus text format. With credentials configured it needs them too, unless
+        `RUSTICDOC_METRICS_PUBLIC` is set.
+      operationId: metrics
+      responses:
+        "200":
+          content:
+            text/plain: {}
+          description: Prometheus text format
+      summary: Metrics
+      tags:
+      - service
+  /ready:
+    get:
+      description: |-
+        Readiness: liveness, and with a store, this replica's copies of the stored
+        fonts and assets being complete. A load balancer should send no documents here
+        before that, because they would quietly come out in a fallback font or without
+        their images.
+      operationId: ready
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+          description: Service status
+      summary: Readiness
+      tags:
+      - service
+  /v1/aliases:
+    get:
+      description: "Lists the aliases by name, each with the template it names now."
+      operationId: listAliases
+      parameters:
+      - description: "How many to return, up to 200. Default 50."
+        explode: true
+        in: query
+        name: limit
+        required: false
+        schema:
+          minimum: 0
+          nullable: true
+          type: integer
+        style: form
+      - description: '`nextCursor` from the page before.'
+        explode: true
+        in: query
+        name: cursor
+        required: false
+        schema:
+          nullable: true
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AliasList"
+          description: A page of aliases
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: RUSTICDOC_STORE is not set
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store cannot be reached
+      security:
+      - api_key: []
+      - bearer: []
+      summary: List aliases
+      tags:
+      - templates
+  /v1/aliases/{name}:
+    delete:
+      description: |-
+        Deletes an alias and its history. The templates it named stay. Setting it
+        again starts at version 1.
+      operationId: deleteAlias
+      parameters:
+      - description: The alias
+        explode: false
+        in: path
+        name: name
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: No such alias
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: RUSTICDOC_STORE is not set
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store cannot be reached
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Delete an alias
+      tags:
+      - templates
+    get:
+      description: |-
+        An alias, the template it names now, and its history: every version since
+        it was last deleted, oldest first.
+      operationId: getAlias
+      parameters:
+      - description: The alias
+        explode: false
+        in: path
+        name: name
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AliasHistorySchema"
+          description: The alias and its versions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: No such alias
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: RUSTICDOC_STORE is not set
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store cannot be reached
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Get an alias
+      tags:
+      - templates
+    put:
+      description: |-
+        Points an alias at a template. A new alias starts at version 1; pointing an
+        existing one elsewhere adds a version, and the earlier ones stay. Every
+        replica sees the change at once.
+      operationId: setAlias
+      parameters:
+      - description: "The alias, such as `invoice`"
+        explode: false
+        in: path
+        name: name
+        required: true
+        schema:
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AliasSet"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/AliasSet"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AliasSchema"
+          description: A new version of an alias
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AliasSchema"
+          description: A new alias
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: "Not a usable name, or no template named"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: "Too many aliases, or versions of this one"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: No such template
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: RUSTICDOC_STORE is not set
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store cannot be reached
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Set an alias
+      tags:
+      - templates
+  /v1/assets:
+    get:
+      description: |-
+        Lists the images and stylesheets templates and pages can name: those in the
+        mounted directory and, with a store, the uploaded ones.
+      operationId: listAssets
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/AssetSchema"
+                type: array
+                default: null
+          description: "The assets, by name"
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store cannot be reached
+      security:
+      - api_key: []
+      - bearer: []
+      summary: List assets
+      tags:
+      - assets
+    post:
+      description: |-
+        Stores images and stylesheets for every caller and every replica: one file, or
+        a ZIP. An asset stored again under the same name is replaced. They are in use on
+        this replica when this returns, and on the others within `syncIntervalSeconds`.
+      operationId: uploadAssets
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/AssetUploadForm"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetsStored"
+          description: Stored
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: "Not assets, a bad name, or too large"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store is full
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: A mounted asset has the name
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: RUSTICDOC_STORE is not set
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store cannot be reached
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Upload assets
+      tags:
+      - assets
+  /v1/assets/{name}:
+    delete:
+      description: |-
+        Deletes a stored asset. It leaves this replica when this returns, and the
+        others within the sync interval. A mounted asset cannot be deleted this way.
+      operationId: deleteAsset
+      parameters:
+      - description: "The asset's name, folders included, from `GET /v1/assets`"
+        explode: false
+        in: path
+        name: name
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: No such stored asset
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: RUSTICDOC_STORE is not set
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store cannot be reached
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Delete an asset
+      tags:
+      - assets
+    get:
+      description: "Downloads the asset a name stands for: the mounted one, else the\
+        \ stored one."
+      operationId: downloadAsset
+      parameters:
+      - description: "The asset's name, folders included, from `GET /v1/assets`"
+        explode: false
+        in: path
+        name: name
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The file
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: No such asset
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store cannot be reached
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Download an asset
+      tags:
+      - assets
+  /v1/convert:
+    post:
+      description: |-
+        Converts uploads and runs any post-processing fields. HTML goes to Fagus
+        unless `htmlEngine` says `libreoffice`; everything else to LibreOffice.
+        Several files come back as a ZIP, or as one PDF with `merge=true`.
+      operationId: convert
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/ConvertForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: "The converted file, or a ZIP of them"
+        "204":
+          description: Accepted; the result goes to the webhook
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: An engine is unavailable or the request timed out
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Convert documents
+      tags:
+      - convert
+  /v1/fonts:
+    get:
+      description: Lists the fonts LibreOffice and the PDF stage can use.
+      operationId: list
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/FontSchema"
+                type: array
+                default: null
+          description: The loaded fonts
+      security:
+      - api_key: []
+      - bearer: []
+      summary: List fonts
+      tags:
+      - fonts
+    post:
+      description: |-
+        Stores fonts for every caller and every replica: a ZIP of TTF, OTF or TTC files,
+        or one such file. They are in use on this replica when this
+        returns, and on the others within `syncIntervalSeconds`.
+      operationId: uploadFonts
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/FontUploadForm"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FontsStored"
+          description: Stored
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: "Not fonts, or too large"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store is full
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: RUSTICDOC_STORE is not set
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store cannot be reached
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Upload fonts
+      tags:
+      - fonts
+  /v1/fonts/reload:
+    post:
+      description: |-
+        Rescans the fonts and font rules directories and restarts idle
+        LibreOffice workers, so a new font or stand-in rule needs no container
+        restart. Busy workers restart after their current job.
+      operationId: reload
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reloaded"
+          description: What is loaded now
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Reloaded moments ago
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: A worker could not restart
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Reload fonts
+      tags:
+      - fonts
+  /v1/fonts/{id}:
+    delete:
+      description: |-
+        Deletes a stored font. It leaves this replica when this
+        returns, and the others within the sync interval. Documents that name it fall
+        back to another font.
+      operationId: deleteFont
+      parameters:
+      - description: "The font's id, from `GET /v1/fonts`"
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: No such stored font
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: RUSTICDOC_STORE is not set
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store cannot be reached
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Delete a font
+      tags:
+      - fonts
+  /v1/jobs/{id}:
+    get:
+      description: |-
+        Where a background job is. Ask again until `status` is `done` or `failed`;
+        `Retry-After` says how soon. A job and its result are kept for
+        `RUSTICDOC_JOB_TTL` after it ends, then removed.
+      operationId: getJob
+      parameters:
+      - description: "The job's id, from the 202's body or Location"
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobSchema"
+          description: The job
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: "There is no such job, or it expired"
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: RUSTICDOC_STORE is not set
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store cannot be reached
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Get a job
+      tags:
+      - jobs
+  /v1/jobs/{id}/result:
+    get:
+      description: "Downloads what a finished job made, as the request would have\
+        \ answered it."
+      operationId: getJobResult
+      parameters:
+      - description: The job's id
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The file
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: "There is no such job, or it expired"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: "The job has not finished, or it failed"
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: RUSTICDOC_STORE is not set
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store cannot be reached
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Download a job's result
+      tags:
+      - jobs
+  /v1/pdf/bookmarks/read:
+    post:
+      description: "Reads the outline of each PDF sent, keyed by file name."
+      operationId: bookmarks_read
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/PdfForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+          description: Per file name
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Read bookmarks
+      tags:
+      - pdf
+  /v1/pdf/bookmarks/write:
+    post:
+      description: Replaces the outline.
+      operationId: bookmarks_write
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/BookmarksWriteForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The PDF with its outline replaced
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Write bookmarks
+      tags:
+      - pdf
+  /v1/pdf/convert:
+    post:
+      description: |-
+        PDFs to PDF/A or PDF/UA through LibreOffice, with the same
+        post-processing fields as `/v1/convert`.
+      operationId: convert_pdf
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/ConvertForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: "The converted PDF, or a ZIP of them"
+        "204":
+          description: Accepted; the result goes to the webhook
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: An engine is unavailable or the request timed out
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Convert PDFs to PDF/A or PDF/UA
+      tags:
+      - pdf
+  /v1/pdf/embed:
+    post:
+      description: Attaches files to a PDF.
+      operationId: embed
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/EmbedForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The PDF with attachments
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Attach files
+      tags:
+      - pdf
+  /v1/pdf/encrypt:
+    post:
+      description: Encrypts a PDF with AES-256.
+      operationId: encrypt
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/EncryptForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The encrypted PDF
+        "204":
+          description: Accepted; the result goes to the webhook
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: An engine is unavailable or the request timed out
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Encrypt a PDF
+      tags:
+      - pdf
+  /v1/pdf/factur-x:
+    post:
+      description: |-
+        Embeds Factur-X invoice XML in a PDF/A-3 and marks the PDF for it, which
+        makes a Factur-X or ZUGFeRD invoice. `XRECHNUNG` embeds `xrechnung.xml`.
+      operationId: facturx
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/FacturxForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The Factur-X PDF
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Embed Factur-X XML
+      tags:
+      - pdf
+  /v1/pdf/flatten:
+    post:
+      description: Flattens forms and annotations into the page content.
+      operationId: flatten
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/PdfForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The flattened PDF
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Flatten a PDF
+      tags:
+      - pdf
+  /v1/pdf/forms/fields:
+    post:
+      description: "Lists a PDF's form fields with their kinds, pages and values."
+      operationId: fields
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/FieldsForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/FieldSchema"
+                type: array
+                default: null
+          description: The form fields
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not supported in this version
+      security:
+      - api_key: []
+      - bearer: []
+      summary: List form fields
+      tags:
+      - pdf-forms
+  /v1/pdf/forms/fill:
+    post:
+      description: |-
+        Fills a PDF form from data, applying tags in annotations, optionally
+        flattening the result.
+      operationId: fill
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/FillForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The filled PDF
+        "204":
+          description: Accepted; the result goes to the webhook
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The template failed to render
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not supported in this version
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Fill a form
+      tags:
+      - pdf-forms
+  /v1/pdf/merge:
+    post:
+      description: Merges PDFs in the order sent.
+      operationId: merge
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/MergeForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The merged PDF
+        "204":
+          description: Accepted; the result goes to the webhook
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: An engine is unavailable or the request timed out
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Merge PDFs
+      tags:
+      - pdf
+  /v1/pdf/metadata/read:
+    post:
+      description: "Reads the metadata of each PDF sent, keyed by file name."
+      operationId: metadata_read
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/PdfForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+          description: Per file name
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Read metadata
+      tags:
+      - pdf
+  /v1/pdf/metadata/write:
+    post:
+      description: Writes metadata keys; existing keys not named are kept.
+      operationId: metadata_write
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/MetadataWriteForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The PDF with its metadata changed
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Write metadata
+      tags:
+      - pdf
+  /v1/pdf/optimize:
+    post:
+      description: Recompresses streams and drops unused objects.
+      operationId: optimize
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/PdfForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The smaller PDF
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Optimise a PDF
+      tags:
+      - pdf
+  /v1/pdf/overlay:
+    post:
+      description: "Lays the second PDF over the first, page by page."
+      operationId: overlay
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/OverlayForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The combined PDF
+        "204":
+          description: Accepted; the result goes to the webhook
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not supported in this version
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Overlay a PDF
+      tags:
+      - pdf-forms
+  /v1/pdf/rotate:
+    post:
+      description: "Rotates pages by 90, 180 or 270 degrees."
+      operationId: rotate
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/RotateForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The rotated PDF
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Rotate pages
+      tags:
+      - pdf
+  /v1/pdf/sign:
+    post:
+      description: |-
+        Signs a PDF. With `signature=certificate`, a cryptographic signature with
+        the key in `RUSTICDOC_SIGNING_KEY` and `RUSTICDOC_SIGNING_CERT`, or the
+        named key `signingKey` chooses: an incremental update with a PAdES
+        `/ETSI.CAdES.detached` signature at the `level` asked for (B-B to B-LTA),
+        approving or, with `certify`, certifying. It is invisible, shown with the
+        one image sent, or, with a position and no image, shown as text naming
+        the signer, the date and the reason. Without a configured key that answers
+        503; a timestamp authority or revocation source that fails answers 502. By
+        default (`signature=image`) the images are drawn at exact coordinates,
+        which is not a cryptographic signature. `signature=renew` signs nothing:
+        it renews the archive timestamp of a file already signed at B-LTA, which
+        must end with a document timestamp from an authority this service trusts
+        and be unchanged since; anything else answers 400.
+      operationId: sign
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/SignForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The signed PDF
+        "204":
+          description: Accepted; the result goes to the webhook
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The timestamp authority or a revocation source failed
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: "signature=certificate and no signing key is configured, the\
+            \ level or the renewal needs a timestamp authority that is not configured,\
+            \ or a certificate has expired or been revoked"
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Sign a PDF
+      tags:
+      - pdf
+  /v1/pdf/split:
+    post:
+      description: |-
+        Splits a PDF by page ranges or into fixed intervals; several outputs
+        come back as a ZIP.
+      operationId: split
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/SplitForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: "A PDF, or a ZIP of PDFs"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Split a PDF
+      tags:
+      - pdf
+  /v1/pdf/stamp:
+    post:
+      description: "Puts text, an image or a PDF over the content of each page."
+      operationId: stamp
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/MarkForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The stamped PDF
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Add a stamp
+      tags:
+      - pdf
+  /v1/pdf/watermark:
+    post:
+      description: "Puts text, an image or a PDF under the content of each page."
+      operationId: watermark
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/MarkForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The watermarked PDF
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Add a watermark
+      tags:
+      - pdf
+  /v1/render:
+    post:
+      description: |-
+        Fills a template and runs the steps.
+
+        Send a multipart form, or JSON with a `templateId` (see `RenderJson`).
+
+        Add `Prefer: respond-async` to get 202 at once, with the job in the body and
+        its address in `Location`, and fetch the result from `/v1/jobs/{id}/result`
+        once it is done. This needs `RUSTICDOC_STORE`.
+
+        Add `X-Rusticdoc-Webhook-Url` to get 204 at once and the result by webhook.
+        With `RUSTICDOC_WEBHOOK_SECRET` set, deliveries are signed:
+        `X-Rusticdoc-Signature` is `v1=` and the hex HMAC-SHA256 of
+        `<timestamp>.<event>.<request id>.<body>`, with the timestamp in
+        `X-Rusticdoc-Timestamp`, the event in `X-Rusticdoc-Event` and the request id in
+        `X-Request-Id`. The key is the secret's bytes.
+      operationId: render
+      parameters:
+      - description: Deliver the result here instead of in the response
+        explode: false
+        in: header
+        name: X-Rusticdoc-Webhook-Url
+        required: false
+        schema:
+          nullable: true
+          type: string
+        style: simple
+      - description: Deliver failures here as JSON
+        explode: false
+        in: header
+        name: X-Rusticdoc-Webhook-Error-Url
+        required: false
+        schema:
+          nullable: true
+          type: string
+        style: simple
+      - description: '`respond-async` to run in the background and answer 202'
+        explode: false
+        in: header
+        name: Prefer
+        required: false
+        schema:
+          nullable: true
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenderJson"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/RenderForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The rendered file
+          headers:
+            X-Page-Count:
+              description: "How many pages the file has, when it is a PDF of up to\
+                \ 32 MB, or a UBL invoice of up to 48 MB, whose count is the pages\
+                \ of every PDF it carries; left out when they cannot all be counted"
+              explode: false
+              schema:
+                format: int32
+                minimum: 0
+                type: integer
+              style: simple
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobSchema"
+          description: "Accepted as a background job (`Prefer: respond-async`)"
+        "204":
+          description: Accepted; the result goes to the webhook
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Credentials required
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The template failed to render
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not supported in this version
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: An engine is unavailable or the request timed out
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Render a template
+      tags:
+      - render
+  /v1/render/batch:
+    post:
+      description: |-
+        Renders the template once per element of an array in the data and
+        returns the files in a ZIP.
+
+        `splitBy` names the array with a dotted path such as `items` or
+        `order.lines`. Each render sees the whole data with that array replaced
+        by the one element, plus `item` (the element) and `batch` (`index`,
+        `count`). `batchName` is a template for each file's name, default
+        `{{ batch.index }}`.
+      operationId: batch
+      parameters:
+      - description: Deliver the ZIP here instead of in the response
+        explode: false
+        in: header
+        name: X-Rusticdoc-Webhook-Url
+        required: false
+        schema:
+          nullable: true
+          type: string
+        style: simple
+      - description: '`respond-async` to run in the background and answer 202'
+        explode: false
+        in: header
+        name: Prefer
+        required: false
+        schema:
+          nullable: true
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenderJson"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/RenderForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/zip:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: A ZIP of the rendered files
+          headers:
+            X-Page-Counts:
+              description: "How many pages each file in the ZIP has, like `3,12,0`,\
+                \ in the order the ZIP lists them; a UBL invoice counts every PDF\
+                \ it carries, and any other file is 0; left out when a UBL invoice\
+                \ cannot be counted"
+              explode: false
+              schema:
+                type: string
+              style: simple
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobSchema"
+          description: "Accepted as a background job (`Prefer: respond-async`)"
+        "204":
+          description: Accepted; the result goes to the webhook
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The template failed to render
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Render a batch
+      tags:
+      - render
+  /v1/templates:
+    get:
+      description: "Lists the stored templates, oldest first."
+      operationId: listTemplates
+      parameters:
+      - description: "How many to return, up to 200. Default 50."
+        explode: true
+        in: query
+        name: limit
+        required: false
+        schema:
+          minimum: 0
+          nullable: true
+          type: integer
+        style: form
+      - description: '`nextCursor` from the page before.'
+        explode: true
+        in: query
+        name: cursor
+        required: false
+        schema:
+          nullable: true
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateList"
+          description: A page of templates
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: RUSTICDOC_STORE is not set
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store cannot be reached
+      security:
+      - api_key: []
+      - bearer: []
+      summary: List templates
+      tags:
+      - templates
+    post:
+      description: |-
+        Stores a template and returns its id. Syntax is checked now, without data, so a
+        broken template is refused here rather than at its first render. The content
+        never changes: to change a template, store the new one and use its id.
+      operationId: uploadTemplate
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/TemplateUploadForm"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateSchema"
+          description: Stored
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not a template format
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store's quota is used up
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The template has syntax errors
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: RUSTICDOC_STORE is not set
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store cannot be reached
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Upload a template
+      tags:
+      - templates
+  /v1/templates/preview:
+    post:
+      description: |-
+        Renders a template sent as a file with sample data and draws one page as a
+        PNG, as `POST /v1/templates/{id}/preview` does for a stored one, without
+        storing it. Needs no store. The page count is in `X-Page-Count`.
+      operationId: previewDraft
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/DraftPreviewForm"
+        required: true
+      responses:
+        "200":
+          content:
+            image/png:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The page as a PNG
+          headers:
+            X-Page-Count:
+              description: How many pages the rendered document has
+              explode: false
+              schema:
+                format: int32
+                minimum: 0
+                type: integer
+              style: simple
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: "The request is wrong, has no template file, or the page does\
+            \ not exist"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The template failed to render
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: "pdftoppm or LibreOffice is unavailable, or the request timed\
+            \ out"
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Preview a file
+      tags:
+      - templates
+  /v1/templates/validate:
+    post:
+      description: Checks a template against sample data without converting anything.
+      operationId: validate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenderJson"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/RenderForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Validation"
+          description: The validation result
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Validate a template
+      tags:
+      - render
+  /v1/templates/variables:
+    post:
+      description: |-
+        Lists the data a template sent as a file reads, as
+        `GET /v1/templates/{id}/variables` does for a stored one, without storing
+        it. Needs no store.
+      operationId: draftVariables
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/DraftVariablesForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DraftVariables"
+          description: What the template reads
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request has no template file
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The template has syntax errors
+      security:
+      - api_key: []
+      - bearer: []
+      summary: List a file's variables
+      tags:
+      - templates
+  /v1/templates/{id}:
+    delete:
+      description: Deletes a template. Every replica stops serving it at once.
+      operationId: deleteTemplate
+      parameters:
+      - description: The template's id
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: No such template
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: RUSTICDOC_STORE is not set
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store cannot be reached
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Delete a template
+      tags:
+      - templates
+    get:
+      description: One template's details.
+      operationId: getTemplate
+      parameters:
+      - description: "The template's id, or an alias as `name` or `name@version`"
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateSchema"
+          description: The template
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: No such template
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: RUSTICDOC_STORE is not set
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store cannot be reached
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Get a template
+      tags:
+      - templates
+  /v1/templates/{id}/content:
+    get:
+      description: Downloads a template as it was uploaded.
+      operationId: downloadTemplate
+      parameters:
+      - description: "The template's id, or an alias as `name` or `name@version`"
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The file
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: No such template
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: RUSTICDOC_STORE is not set
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store cannot be reached
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Download a template
+      tags:
+      - templates
+  /v1/templates/{id}/preview:
+    post:
+      description: |-
+        Renders a stored template with sample data and draws one page as a PNG,
+        for checking a template without opening the document. Office templates
+        convert with LibreOffice, HTML with its HTML engine, and PDF forms are filled;
+        poppler's `pdftoppm` draws the page. The page count is in `X-Page-Count`.
+      operationId: previewTemplate
+      parameters:
+      - description: "The template's id, or an alias as `name` or `name@version`"
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreviewForm"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/PreviewForm"
+        required: true
+      responses:
+        "200":
+          content:
+            image/png:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The page as a PNG
+          headers:
+            X-Page-Count:
+              description: How many pages the rendered document has
+              explode: false
+              schema:
+                format: int32
+                minimum: 0
+                type: integer
+              style: simple
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: "The request is wrong, or the page does not exist"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: No such template
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The template failed to render
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: RUSTICDOC_STORE is not set
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: "pdftoppm or LibreOffice is unavailable, or the request timed\
+            \ out"
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Preview a template
+      tags:
+      - templates
+  /v1/templates/{id}/variables:
+    get:
+      description: |-
+        Lists the data a template reads: each path, which paths are arrays it loops
+        over, and the fields it reads from their items, with a skeleton of data.
+        Read from the template's tags, so a path built at render time, such as
+        `row[column]`, is listed only as far as it is written.
+      operationId: templateVariables
+      parameters:
+      - description: "The template's id, or an alias as `name` or `name@version`"
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateVariables"
+          description: What the template reads
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: No such template
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The template has syntax errors
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: RUSTICDOC_STORE is not set
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The store cannot be reached
+      security:
+      - api_key: []
+      - bearer: []
+      summary: List a template's variables
+      tags:
+      - templates
+  /v1/version:
+    get:
+      description: Engine versions and paths.
+      operationId: version
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Version"
+          description: Version and engines
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Engine versions
+      tags:
+      - service
+  /v1/xml/asic:
+    post:
+      description: |-
+        Puts the files in an ASiC-E container (ETSI EN 319 162-1) with one
+        detached XAdES signature over all of them, at `b-b` or `b-t`. This is how
+        an XML invoice that has no place for a signature, such as a CII one, is
+        signed, together with its PDF if wanted.
+      operationId: xml_asic
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/AsicForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/vnd.etsi.asic-e+zip:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The container
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Signing is not configured
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Make an ASiC-E container
+      tags:
+      - convert
+  /v1/xml/sign:
+    post:
+      description: |-
+        Signs one XML document with an enveloped XAdES signature (ETSI EN 319
+        132-1) at `b-b` or `b-t`, with the service's key.
+      operationId: xml_sign
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/XmlSignForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/xml:
+              schema:
+                $ref: "#/components/schemas/BinaryFile"
+          description: The signed XML
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The request is wrong
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Signing is not configured
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Sign XML
+      tags:
+      - convert
+  /v1/xml/validate:
+    post:
+      description: |-
+        Sends the document to the EN 16931 validator the operator named with
+        `RUSTICDOC_EINVOICE_VALIDATOR_URL`, and returns its verdict. A document
+        that fails is still a `200`, with `valid` false and the report saying why.
+      operationId: xml_validate
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/XmlValidateForm"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/XmlVerdict"
+          description: The verdict
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: "No file, or no validator on this service"
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: The validator could not be reached or failed
+      security:
+      - api_key: []
+      - bearer: []
+      summary: Check invoice XML
+      tags:
+      - convert
+components:
+  schemas:
+    AliasHistorySchema:
+      description: "An alias, the template it names now, and every version, oldest\
+        \ first."
+      example:
+        name: name
+        setAt: setAt
+        templateId: templateId
+        version: 0
+        versions:
+        - setAt: setAt
+          templateId: templateId
+          version: 0
+        - setAt: setAt
+          templateId: templateId
+          version: 0
+      properties:
+        name:
+          type: string
+        setAt:
+          type: string
+        templateId:
+          type: string
+        version:
+          minimum: 0
+          type: integer
+        versions:
+          items:
+            $ref: "#/components/schemas/AliasVersionSchema"
+          type: array
+          default: null
+      required:
+      - name
+      - setAt
+      - templateId
+      - version
+      - versions
+    AliasList:
+      description: One page of aliases.
+      example:
+        aliases:
+        - name: invoice
+          setAt: setAt
+          templateId: templateId
+          version: 0
+        - name: invoice
+          setAt: setAt
+          templateId: templateId
+          version: 0
+        nextCursor: nextCursor
+      properties:
+        aliases:
+          items:
+            $ref: "#/components/schemas/AliasSchema"
+          type: array
+          default: null
+        nextCursor:
+          description: Pass as `cursor` for the next page. Absent on the last.
+          nullable: true
+          type: string
+      required:
+      - aliases
+    AliasSchema:
+      description: An alias and the template it names now.
+      example:
+        name: invoice
+        setAt: setAt
+        templateId: templateId
+        version: 0
+      properties:
+        name:
+          example: invoice
+          type: string
+        setAt:
+          description: "RFC 3339: when it was pointed at this template."
+          type: string
+        templateId:
+          type: string
+        version:
+          description: |-
+            1 for the first template it named, counted since it was last deleted.
+            Render an earlier one as `name@version`.
+          minimum: 0
+          type: integer
+      required:
+      - name
+      - setAt
+      - templateId
+      - version
+    AliasSet:
+      description: "What `PUT /v1/aliases/{name}` takes, as JSON or a multipart form."
+      example:
+        templateId: 01966f3e-7c1a-7d3c-9a44-1d2f5a6b7c8d
+      properties:
+        templateId:
+          description: "The template the alias names from now on: an id, or another\
+            \ alias."
+          example: 01966f3e-7c1a-7d3c-9a44-1d2f5a6b7c8d
+          type: string
+      required:
+      - templateId
+    AliasVersionSchema:
+      description: One version of an alias.
+      example:
+        setAt: setAt
+        templateId: templateId
+        version: 0
+      properties:
+        setAt:
+          description: RFC 3339.
+          type: string
+        templateId:
+          type: string
+        version:
+          minimum: 0
+          type: integer
+      required:
+      - setAt
+      - templateId
+      - version
+    AsicForm:
+      description: Multipart body of `/v1/xml/asic`.
+      properties:
+        files:
+          description: |-
+            The files the container holds, signed together, such as an invoice
+            XML and its PDF. Each needs its own plain file name.
+          items:
+            format: binary
+            type: string
+          type: array
+          default: null
+        level:
+          description: "`b-b` or `b-t`, as for `/v1/xml/sign`."
+          nullable: true
+          type: string
+        outputFilename:
+          description: |-
+            File name of the container, without `.asice`. Default the first
+            file's name.
+          nullable: true
+          type: string
+        signingKey:
+          nullable: true
+          type: string
+      required:
+      - files
+    AssetSchema:
+      description: An asset templates and pages can name.
+      example:
+        mounted: true
+        name: brand/logo.png
+        size: 0
+        type: type
+        uploadedAt: uploadedAt
+      properties:
+        mounted:
+          description: |-
+            True when it is in the mounted directory, which wins over a stored asset
+            of the same name.
+          type: boolean
+        name:
+          description: "What templates and pages call it, its folders included."
+          example: brand/logo.png
+          type: string
+        size:
+          format: int64
+          minimum: 0
+          type: integer
+        type:
+          description: '`image` or `stylesheet`.'
+          type: string
+        uploadedAt:
+          description: RFC 3339. Absent for mounted assets.
+          nullable: true
+          type: string
+      required:
+      - mounted
+      - name
+      - size
+      - type
+    AssetUploadForm:
+      description: The multipart form `POST /v1/assets` accepts.
+      properties:
+        file:
+          description: |-
+            One PNG, JPEG, GIF, SVG, WebP or CSS file, or a ZIP of them, where each
+            file's path is its name.
+          format: binary
+          type: string
+        name:
+          description: |-
+            The name to store one file under, with folders if it has any, such as
+            `brand/logo.png`. The file's own name by default.
+          nullable: true
+          type: string
+      required:
+      - file
+    AssetsStored:
+      description: What an upload stored.
+      example:
+        assets:
+        - mounted: true
+          name: brand/logo.png
+          size: 0
+          type: type
+          uploadedAt: uploadedAt
+        - mounted: true
+          name: brand/logo.png
+          size: 0
+          type: type
+          uploadedAt: uploadedAt
+        skipped:
+        - file: file
+          reason: reason
+        - file: file
+          reason: reason
+        syncIntervalSeconds: 0
+      properties:
+        assets:
+          items:
+            $ref: "#/components/schemas/AssetSchema"
+          type: array
+          default: null
+        skipped:
+          description: "Files in the ZIP that were left out, and why."
+          items:
+            $ref: "#/components/schemas/SkippedSchema"
+          type: array
+          default: null
+        syncIntervalSeconds:
+          description: "In use on this replica now, and on the others within this\
+            \ many seconds."
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+      - assets
+      - skipped
+      - syncIntervalSeconds
+    BinaryFile:
+      description: "The file, as bytes."
+      format: binary
+      type: string
+    BookmarksWriteForm:
+      properties:
+        bookmarks:
+          description: "JSON array of `{title, page, children}`, sent as text."
+          example: "[{\"title\": \"Summary\", \"page\": 1}]"
+          type: string
+        files:
+          format: binary
+          type: string
+        outputFilename:
+          nullable: true
+          type: string
+      required:
+      - bookmarks
+      - files
+    ConvertForm:
+      description: |-
+        The multipart form `/v1/convert` and `/v1/pdf/convert` accept.
+        LibreOffice options (`nativePageRanges`,
+        `exportFormFields`, `singlePageSheets`, `password`, ...) and
+        post-processing fields (`merge`, `splitMode`, `watermarkSource`,
+        `stampSource`, `rotateAngle`, `flatten`, `metadata`, `bookmarks`,
+        `embeds`, `facturxXml`, `orderxXml`, `ublXml`, `validateXml`,
+        `userPassword`, ...) are accepted as well. With `facturxXml` or
+        `orderxXml`, the PDF is exported as PDF/A-3b.
+      properties:
+        assetLibrary:
+          description: |-
+            A ZIP of images and stylesheets for this request's HTML pages to
+            name, as an upload to `/v1/assets`. A name in it wins over a mounted or a
+            stored one.
+          format: binary
+          type: string
+        assetLibraryHash:
+          description: |-
+            The hex SHA-256 of an `assetLibrary` this caller sent recently, in place of
+            the file.
+          nullable: true
+          type: string
+        assets:
+          description: |-
+            Images (PNG, JPEG, GIF, SVG, WebP), stylesheets and fonts an HTML page names
+            by file name, as in `<img src="logo.png">`. Every stylesheet applies to
+            the whole page. Nothing is fetched from anywhere else.
+          items:
+            format: binary
+            type: string
+          type: array
+          default: null
+        files:
+          description: One or more documents.
+          items:
+            format: binary
+            type: string
+          type: array
+          default: null
+        fitToWidth:
+          description: |-
+            Scale each spreadsheet so its columns fit the page width, on as many
+            pages down as it needs. Cannot be sent with `singlePageSheets`.
+          nullable: true
+          type: boolean
+        fontLibrary:
+          description: |-
+            A ZIP of TTF, OTF and TTC fonts for this request alone, at most 200 of
+            them, as an upload to `/v1/fonts`. Cannot be sent with `fonts`.
+          format: binary
+          type: string
+        fontLibraryHash:
+          description: |-
+            The hex SHA-256 of a `fontLibrary` this caller sent recently, in place of
+            the file.
+          nullable: true
+          type: string
+        htmlEngine:
+          description: |-
+            What turns HTML into PDF: `fagus` (default), a layout engine with
+            no browser and no network, or `libreoffice`.
+          example: fagus
+          nullable: true
+          type: string
+        landscape:
+          description: |-
+            Turn every page to landscape. With `paperSize`, the paper is turned.
+            In HTML, an `@page { size }` rule wins unless `paperSize` is sent.
+          nullable: true
+          type: boolean
+        margin:
+          description: |-
+            The margins of every page, over the document's own: one to four
+            lengths in the order of the CSS `margin` shorthand. Presentations
+            keep theirs.
+          example: 20mm 15mm
+          nullable: true
+          type: string
+        merge:
+          description: Merge several inputs into one PDF instead of returning a ZIP.
+          nullable: true
+          type: boolean
+        nativePageRanges:
+          example: "1-3,5"
+          nullable: true
+          type: string
+        outputFilename:
+          nullable: true
+          type: string
+        paperSize:
+          description: |-
+            The size of every page, over the document's own page setup or
+            `@page` rules: `A3`, `A4`, `A5`, `B4`, `B5`, `JIS-B4`, `JIS-B5`,
+            `Letter`, `Legal`, `Ledger` or `Tabloid`, or a width and height in
+            `mm`, `cm`, `in`, `pt` or `px`. Presentations keep their slide size.
+          example: 210mm 297mm
+          nullable: true
+          type: string
+        password:
+          description: Opens a protected input.
+          nullable: true
+          type: string
+        pdfa:
+          description: |-
+            PDF/A level: `PDF/A-1b`, `PDF/A-2b`, `PDF/A-2u`, `PDF/A-3b`,
+            `PDF/A-3u`, `PDF/A-4`.
+          nullable: true
+          type: string
+        pdfua:
+          description: |-
+            Export as PDF/UA: `true` or `PDF/UA-1`, or `PDF/UA-2`, which is
+            PDF 2.0 and goes with `PDF/A-4` only.
+          nullable: true
+          type: string
+        to:
+          description: |-
+            Output format: `pdf`, `docx`, `xlsx`, `pptx`, `odt`, `ods`, `odp`,
+            `html` (images inside), `txt` or `eml` (an email ready to send).
+            Default `pdf`.
+          nullable: true
+          type: string
+      required:
+      - files
+    DraftPreviewForm:
+      description: |-
+        The form `POST /v1/templates/preview` takes: the fields of
+        [`PreviewForm`], and the template as a file.
+      properties:
+        assetLibrary:
+          description: "A ZIP of images and stylesheets the template may name, as\
+            \ on `/v1/render`."
+          format: binary
+          type: string
+        assetLibraryHash:
+          description: |-
+            The hex SHA-256 of an `assetLibrary` this caller sent recently, in place of
+            the file.
+          nullable: true
+          type: string
+        ctx:
+          description: "Visible as `ctx`, as JSON text."
+        data:
+          description: "Sample data the template sees as its root, as JSON text."
+        dpi:
+          description: |-
+            Draw at this resolution, from 18 to 300, as large as the page is. An
+            image may not pass 4000 pixels on a side.
+          format: int32
+          minimum: 0
+          nullable: true
+          type: integer
+        fontLibrary:
+          description: "A ZIP of fonts the template may use, as on `/v1/render`."
+          format: binary
+          type: string
+        fontLibraryHash:
+          description: |-
+            The hex SHA-256 of a `fontLibrary` this caller sent recently, in place of
+            the file.
+          nullable: true
+          type: string
+        htmlEngine:
+          description: "What turns HTML into PDF: `fagus` (default) or `libreoffice`."
+          nullable: true
+          type: string
+        page:
+          description: "The page to draw, from 1. Default 1."
+          format: int32
+          minimum: 0
+          nullable: true
+          type: integer
+        partials:
+          description: |-
+            Text templates this one may `include`, `import` or `extends`, each
+            found by its whole file name, folders included (`parts/footer.txt`). A
+            name no part answers is looked up as a stored template's alias or id.
+            Parts no template names are dropped. At most 64 partials and 4 MiB.
+          items:
+            format: binary
+            type: string
+          type: array
+          default: null
+        template:
+          description: "The template: Office, text, HTML or a PDF form."
+          format: binary
+          type: string
+        width:
+          description: |-
+            The image's width in pixels, from 16 to 2000; the height follows the
+            page. Default 800. Send this or `dpi`.
+          format: int32
+          minimum: 0
+          nullable: true
+          type: integer
+      required:
+      - template
+    DraftVariables:
+      description: What a template sent as a file reads from its data.
+      example:
+        example: {}
+        format: docx
+        partials:
+        - name: money
+          optional: true
+        - name: money
+          optional: true
+        partialsByVariable: true
+        variables:
+        - path: "items[].price"
+          type: value
+        - path: "items[].price"
+          type: value
+      properties:
+        example:
+          description: "Data of the right shape, with empty strings where values go."
+          type: object
+        format:
+          example: docx
+          type: string
+        partials:
+          description: "The other templates its tags name, as for a stored template."
+          items:
+            $ref: "#/components/schemas/PartialUse"
+          type: array
+          default: null
+        partialsByVariable:
+          description: "A tag picks its partial from a variable, as in `{% include\
+            \ page %}`."
+          type: boolean
+        variables:
+          description: |-
+            Every path the template reads, parents first, as for a stored
+            template.
+          items:
+            $ref: "#/components/schemas/Variable"
+          type: array
+          default: null
+      required:
+      - example
+      - format
+      - partials
+      - partialsByVariable
+      - variables
+    DraftVariablesForm:
+      description: The form `POST /v1/templates/variables` takes.
+      properties:
+        template:
+          description: "The template: Office, text, HTML or a PDF form."
+          format: binary
+          type: string
+      required:
+      - template
+    EmbedForm:
+      properties:
+        files:
+          description: "The PDF first, then the files to attach."
+          items:
+            format: binary
+            type: string
+          type: array
+          default: null
+        outputFilename:
+          nullable: true
+          type: string
+      required:
+      - files
+    EncryptForm:
+      properties:
+        files:
+          description: One PDF.
+          format: binary
+          type: string
+        outputFilename:
+          nullable: true
+          type: string
+        ownerPassword:
+          type: string
+        userPassword:
+          nullable: true
+          type: string
+      required:
+      - files
+      - ownerPassword
+    EngineStatus:
+      example:
+        libreoffice: true
+        qpdf: true
+      properties:
+        libreoffice:
+          type: boolean
+        qpdf:
+          type: boolean
+      required:
+      - libreoffice
+      - qpdf
+    ErrorBody:
+      description: The JSON body of every error response.
+      example:
+        error: invalid_request
+        message: unknown step 'teleport'
+      properties:
+        error:
+          description: "A stable, machine-readable kind."
+          example: invalid_request
+          type: string
+        message:
+          description: "What went wrong, for a person."
+          example: unknown step 'teleport'
+          type: string
+      required:
+      - error
+      - message
+    FaceSchema:
+      example:
+        family: family
+        style: style
+        weight: 0
+      properties:
+        family:
+          type: string
+        style:
+          type: string
+        weight:
+          format: int32
+          minimum: 0
+          type: integer
+      required:
+      - family
+      - style
+      - weight
+    FacturxForm:
+      properties:
+        files:
+          description: |-
+            The PDF/A-3 invoice and the invoice XML, in CII syntax, in either
+            order. A PDF that isn't PDF/A-3 is refused.
+          items:
+            format: binary
+            type: string
+          type: array
+          default: null
+        outputFilename:
+          nullable: true
+          type: string
+        profile:
+          description: |-
+            `MINIMUM`, `BASIC_WL`, `BASIC`, `EN16931` (default), `EXTENDED` or
+            `XRECHNUNG`.
+          example: EN16931
+          type: string
+        validateXml:
+          description: '`true` checks the XML with the service''s EN 16931 validator
+            first.'
+          nullable: true
+          type: boolean
+      required:
+      - files
+      - profile
+    FieldSchema:
+      description: "One form field, as `/v1/pdf/forms/fields` lists them."
+      example:
+        kind: kind
+        name: name
+        options:
+        - options
+        - options
+        page: 0
+        value: value
+      properties:
+        kind:
+          description: "`text`, `checkbox`, `radio`, `choice`, `signature` or `button`."
+          type: string
+        name:
+          description: "Fully qualified name, such as `customer.name`."
+          type: string
+        options:
+          items:
+            type: string
+          type: array
+          default: null
+        page:
+          description: 1-based page of the first widget.
+          format: int32
+          minimum: 0
+          type: integer
+        value:
+          nullable: true
+          type: string
+      required:
+      - kind
+      - name
+      - options
+      - page
+    FieldsForm:
+      properties:
+        files:
+          description: The PDF whose form fields to list.
+          format: binary
+          type: string
+      required:
+      - files
+    FillForm:
+      properties:
+        ctx:
+          description: "JSON object visible as `ctx`, sent as text."
+          nullable: true
+          type: string
+        data:
+          description: |-
+            JSON object, sent as text or as a file; a field named `customer.name` takes
+            that path.
+          example: "{\"customer\": {\"name\": \"Ada\"}}"
+          nullable: true
+          type: string
+        files:
+          description: "The PDF with form fields, and optionally tags in annotations."
+          format: binary
+          type: string
+        flatten:
+          description: Fix the values into the page content.
+          nullable: true
+          type: boolean
+        outputFilename:
+          nullable: true
+          type: string
+        stripAnnotations:
+          description: Remove the annotations that carried tags. Default true.
+          nullable: true
+          type: boolean
+      required:
+      - files
+    FontSchema:
+      example:
+        family: family
+        file: file
+        id: id
+        mounted: true
+        style: style
+        weight: 0
+      properties:
+        family:
+          type: string
+        file:
+          description: The file's base name.
+          type: string
+        id:
+          description: |-
+            The stored font this face belongs to, for deleting it. Absent for fonts
+            in the image or the mounted directory.
+          nullable: true
+          type: string
+        mounted:
+          description: True when it came from the mounted fonts directory.
+          type: boolean
+        style:
+          type: string
+        weight:
+          format: int32
+          minimum: 0
+          type: integer
+      required:
+      - family
+      - file
+      - mounted
+      - style
+      - weight
+    FontSubstituteSchema:
+      description: "A font a template names that is not loaded, and what draws it."
+      example:
+        drawn_with: drawn_with
+        family: family
+        metric_compatible: true
+        source: image
+      properties:
+        drawn_with:
+          description: The family that draws it. Absent when that isn't known.
+          nullable: true
+          type: string
+        family:
+          description: The family the template names.
+          type: string
+        metric_compatible:
+          description: "True when the stand-in keeps the font's widths, and so its\
+            \ line breaks."
+          type: boolean
+        source:
+          description: |-
+            `image` or `operator` for a stand-in in those rules, `fallback` when no
+            rule names one.
+          example: image
+          type: string
+      required:
+      - family
+      - metric_compatible
+      - source
+    FontUploadForm:
+      description: The multipart form `POST /v1/fonts` accepts.
+      properties:
+        file:
+          description: "A ZIP of TTF, OTF or TTC files, or one such file."
+          format: binary
+          type: string
+      required:
+      - file
+    FontsStored:
+      description: What an upload stored.
+      example:
+        fonts:
+        - faces:
+          - family: family
+            style: style
+            weight: 0
+          - family: family
+            style: style
+            weight: 0
+          file: file
+          id: id
+          size: 0
+          uploadedAt: uploadedAt
+        - faces:
+          - family: family
+            style: style
+            weight: 0
+          - family: family
+            style: style
+            weight: 0
+          file: file
+          id: id
+          size: 0
+          uploadedAt: uploadedAt
+        skipped:
+        - file: file
+          reason: reason
+        - file: file
+          reason: reason
+        syncIntervalSeconds: 0
+      properties:
+        fonts:
+          items:
+            $ref: "#/components/schemas/StoredFontSchema"
+          type: array
+          default: null
+        skipped:
+          description: "Files in the ZIP that were left out, and why."
+          items:
+            $ref: "#/components/schemas/SkippedSchema"
+          type: array
+          default: null
+        syncIntervalSeconds:
+          description: "In use on this replica now, and on the others within this\
+            \ many seconds."
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+      - fonts
+      - skipped
+      - syncIntervalSeconds
+    Health:
+      example:
+        details: ""
+        engines:
+          libreoffice: true
+          qpdf: true
+        status: up
+        uptime_seconds: 0
+      properties:
+        details:
+          description: "Per-module status: `libreoffice`, and `store` when one is\
+            \ configured."
+        engines:
+          $ref: "#/components/schemas/EngineStatus"
+        status:
+          description: '`up` when the service answers.'
+          example: up
+          type: string
+        uptime_seconds:
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+      - details
+      - engines
+      - status
+      - uptime_seconds
+    JobResultSchema:
+      description: The file a finished job made.
+      properties:
+        contentType:
+          example: application/pdf
+          type: string
+        name:
+          example: invoice.pdf
+          type: string
+        sha256:
+          description: Hex SHA-256 of the content.
+          type: string
+        size:
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+      - contentType
+      - name
+      - sha256
+      - size
+    JobSchema:
+      description: A background job.
+      example:
+        createdAt: createdAt
+        error: {}
+        expiresAt: expiresAt
+        finishedAt: finishedAt
+        id: 01966f3e-7c1a-7d3c-9a44-1d2f5a6b7c8d
+        requestId: requestId
+        result: ""
+        runsUntil: runsUntil
+        startedAt: startedAt
+        status: done
+      properties:
+        createdAt:
+          description: "RFC 3339, to the millisecond."
+          type: string
+        error:
+          description: |-
+            Present once it failed: what the request would have answered, as
+            `error`, `message` and `status`.
+          nullable: true
+          type: object
+        expiresAt:
+          description: When the job and its result are removed.
+          nullable: true
+          type: string
+        finishedAt:
+          nullable: true
+          type: string
+        id:
+          example: 01966f3e-7c1a-7d3c-9a44-1d2f5a6b7c8d
+          type: string
+        requestId:
+          description: The `X-Request-Id` of the request that started it.
+          type: string
+        result:
+          allOf:
+          - $ref: "#/components/schemas/JobResultSchema"
+          description: "Present once it is done; download it from `/v1/jobs/{id}/result`."
+          nullable: true
+        runsUntil:
+          description: |-
+            A job that has not ended by then is reported as failed with
+            `job_lost`: the container running it stopped.
+          type: string
+        startedAt:
+          nullable: true
+          type: string
+        status:
+          description: "`queued`, `running`, `done` or `failed`."
+          example: done
+          type: string
+      required:
+      - createdAt
+      - id
+      - requestId
+      - runsUntil
+      - status
+    MarkForm:
+      properties:
+        colour:
+          description: Hex colour such as `#ff0000`. Default `#808080`.
+          nullable: true
+          type: string
+        files:
+          description: "The PDF, and optionally an image or PDF to use as the mark."
+          items:
+            format: binary
+            type: string
+          type: array
+          default: null
+        fontSize:
+          description: Size of a text mark in points. Default 24.
+          format: float
+          nullable: true
+          type: number
+        opacity:
+          description: 0 to 1.
+          format: float
+          nullable: true
+          type: number
+        outputFilename:
+          nullable: true
+          type: string
+        pages:
+          description: "Page selection such as `1-3,5`."
+          nullable: true
+          type: string
+        position:
+          description: "`top-left`, `top-center`, `top-right`, `center`, `bottom-left`,\
+            \ `bottom-center`, `bottom-right`."
+          nullable: true
+          type: string
+        rotation:
+          description: Degrees.
+          format: float
+          nullable: true
+          type: number
+        scale:
+          description: "Relative to the page width, 0 to 1."
+          format: float
+          nullable: true
+          type: number
+        text:
+          description: Text for a text mark; omit when sending an image or PDF.
+          nullable: true
+          type: string
+      required:
+      - files
+    MergeForm:
+      properties:
+        files:
+          description: "Two or more PDFs, merged in order."
+          items:
+            format: binary
+            type: string
+          type: array
+          default: null
+        outputFilename:
+          nullable: true
+          type: string
+      required:
+      - files
+    MetadataWriteForm:
+      properties:
+        files:
+          format: binary
+          type: string
+        metadata:
+          description: |-
+            JSON object of keys such as `Title`, `Author`, `Subject`, `Keywords`,
+            sent as text.
+          example: "{\"Title\": \"Invoice\", \"Author\": \"Ada\"}"
+          type: string
+        outputFilename:
+          nullable: true
+          type: string
+      required:
+      - files
+      - metadata
+    OverlayForm:
+      properties:
+        files:
+          description: "Two PDFs: the base, then the overlay laid over it page by\
+            \ page."
+          items:
+            format: binary
+            type: string
+          type: array
+          default: null
+        outputFilename:
+          nullable: true
+          type: string
+      required:
+      - files
+    PartialUse:
+      description: |-
+        A template another template's tags name: what `include`, `import`,
+        `from` and `extends` give, written as text.
+      example:
+        name: money
+        optional: true
+      properties:
+        name:
+          description: "The name, as the tag writes it."
+          example: money
+          type: string
+        optional:
+          description: "Every tag naming it says `ignore missing`, so it may be missing."
+          type: boolean
+      required:
+      - name
+      - optional
+    PdfForm:
+      properties:
+        files:
+          description: The PDF to work on. Several for merge.
+          items:
+            format: binary
+            type: string
+          type: array
+          default: null
+        outputFilename:
+          nullable: true
+          type: string
+      required:
+      - files
+    PreviewForm:
+      description: |-
+        The fields `POST /v1/templates/{id}/preview` accepts, as JSON or as a
+        multipart form.
+      example:
+        assetLibrary: ""
+        assetLibraryHash: assetLibraryHash
+        ctx: ""
+        data: ""
+        dpi: 0
+        fontLibrary: ""
+        fontLibraryHash: fontLibraryHash
+        htmlEngine: htmlEngine
+        page: 0
+        width: 0
+      properties:
+        assetLibrary:
+          description: |-
+            A ZIP of images and stylesheets the template may name, as on `/v1/render`.
+            Multipart only.
+          format: binary
+          type: string
+        assetLibraryHash:
+          description: |-
+            The hex SHA-256 of an `assetLibrary` this caller sent recently, in place of
+            the file.
+          nullable: true
+          type: string
+        ctx:
+          description: Visible as `ctx`.
+        data:
+          description: Sample data the template sees as its root.
+        dpi:
+          description: |-
+            Draw at this resolution, from 18 to 300, as large as the page is. An
+            image may not pass 4000 pixels on a side.
+          format: int32
+          minimum: 0
+          nullable: true
+          type: integer
+        fontLibrary:
+          description: "A ZIP of fonts the template may use, as on `/v1/render`. Multipart\
+            \ only."
+          format: binary
+          type: string
+        fontLibraryHash:
+          description: |-
+            The hex SHA-256 of a `fontLibrary` this caller sent recently, in place of
+            the file.
+          nullable: true
+          type: string
+        htmlEngine:
+          description: "What turns HTML into PDF: `fagus` (default) or `libreoffice`."
+          nullable: true
+          type: string
+        page:
+          description: "The page to draw, from 1. Default 1."
+          format: int32
+          minimum: 0
+          nullable: true
+          type: integer
+        width:
+          description: |-
+            The image's width in pixels, from 16 to 2000; the height follows the
+            page. Default 800. Send this or `dpi`.
+          format: int32
+          minimum: 0
+          nullable: true
+          type: integer
+    Reloaded:
+      example:
+        changed: true
+        faces: 0
+        families: 0
+        ignored_rules:
+        - ignored_rules
+        - ignored_rules
+      properties:
+        changed:
+          description: |-
+            False when neither the fonts nor the rules directory changed, so no
+            worker restarted.
+          type: boolean
+        faces:
+          minimum: 0
+          type: integer
+        families:
+          minimum: 0
+          type: integer
+        ignored_rules:
+          description: |-
+            Files in `RUSTICDOC_FONT_RULES_DIR` that fontconfig skips, because only
+            names that start with a digit and end in `.conf` are read.
+          items:
+            type: string
+          type: array
+          default: null
+      required:
+      - changed
+      - faces
+      - families
+      - ignored_rules
+    RenderForm:
+      description: |-
+        The multipart form `/v1/render`, `/v1/render/batch` and
+        `/v1/templates/validate` accept.
+      properties:
+        assetLibrary:
+          description: |-
+            A ZIP of images and stylesheets for this request's templates and pages to
+            name, as an upload to `/v1/assets`. A name in it wins over a mounted or a
+            stored one.
+          format: binary
+          type: string
+        assetLibraryHash:
+          description: |-
+            The hex SHA-256 of an `assetLibrary` this caller sent recently, in place of
+            the file.
+          nullable: true
+          type: string
+        assets:
+          description: |-
+            Images (PNG, JPEG, GIF, SVG, WebP), stylesheets and fonts an HTML page names
+            by file name, as in `<img src="logo.png">`. Every stylesheet applies to
+            the whole page. Nothing is fetched from anywhere else.
+          items:
+            format: binary
+            type: string
+          type: array
+          default: null
+        batchName:
+          description: "For `/v1/render/batch`: each file's name, as a template."
+          nullable: true
+          type: string
+        bookmarks:
+          description: |-
+            For `bookmarks`: a JSON array of `{"title", "page", "children"}` that
+            replaces the outline, sent as text.
+          items:
+            type: object
+          nullable: true
+          type: array
+          default: null
+        certify:
+          description: |-
+            For `sign`: certify with DocMDP permission `1`, `2` or `3` instead of
+            approving.
+          format: int32
+          minimum: 0
+          nullable: true
+          type: integer
+        contactInfo:
+          description: "For `sign`: how to reach the signer."
+          nullable: true
+          type: string
+        ctx:
+          description: "JSON object visible as `ctx`, sent as text or as a file."
+          nullable: true
+          type: string
+        currency:
+          description: |-
+            The currency `currency` uses when given none, such as `EUR`. Wins over
+            the template's.
+          nullable: true
+          type: string
+        data:
+          description: "JSON object the template sees as its root, sent as text or\
+            \ as a file."
+          example: "{\"customer\": {\"name\": \"Ada\"}}"
+          nullable: true
+          type: string
+        downloadFrom:
+          description: |-
+            Files to fetch from URLs instead of uploading them, as a JSON array of
+            `{"url": "..."}` sent as text. At most 10 entries.
+          items:
+            type: object
+          nullable: true
+          type: array
+          default: null
+        embeds:
+          description: "For `embed`: the files to attach."
+          items:
+            format: binary
+            type: string
+          type: array
+          default: null
+        embedsMetadata:
+          description: |-
+            For `embed`: a JSON object mapping a file name to
+            `{"mimeType": "..."}`, sent as text.
+          nullable: true
+          type: object
+        facturxConformanceLevel:
+          description: |-
+            For `factur-x`: `MINIMUM`, `BASIC_WL`, `BASIC`, `EN16931` (default),
+            `EXTENDED` or `XRECHNUNG`.
+          nullable: true
+          type: string
+        facturxTemplate:
+          description: |-
+            For `factur-x`, in place of `facturxXml`: the invoice XML as a `.xml`
+            template, filled with the same `data` as the document, so one request
+            makes both.
+          format: binary
+          type: string
+        facturxXml:
+          description: |-
+            For `factur-x`: the invoice XML to embed, in CII syntax. A `convert`
+            to PDF before `factur-x` exports PDF/A-3b, which the invoice needs.
+          format: binary
+          type: string
+        files:
+          description: "Further files, used by `merge`."
+          items:
+            format: binary
+            type: string
+          type: array
+          default: null
+        flatten:
+          description: |-
+            With a PDF template and data, `true` fixes the filled values into the
+            page.
+          nullable: true
+          type: boolean
+        fontLibrary:
+          description: |-
+            A ZIP of TTF, OTF and TTC fonts for this request alone, at most 200 of
+            them, as an upload to `/v1/fonts`. LibreOffice and HTML layout draw with
+            them, and validation counts them as loaded. Cannot be sent with `fonts`.
+          format: binary
+          type: string
+        fontLibraryHash:
+          description: |-
+            The hex SHA-256 of a `fontLibrary` this caller sent recently, in place of
+            the file.
+          nullable: true
+          type: string
+        fonts:
+          description: |-
+            Fonts for this request only, at most 8, each on a LibreOffice worker of
+            its own. A `fontLibrary` is faster.
+          items:
+            format: binary
+            type: string
+          type: array
+          default: null
+        htmlEngine:
+          description: |-
+            What turns HTML into PDF: `fagus` (default), a layout engine with
+            no browser and no network, or `libreoffice`.
+          example: fagus
+          nullable: true
+          type: string
+        keep:
+          description: |-
+            What an Office template's result may keep of what rendering takes
+            out, comma-separated: `macros`, `objects` (OLE objects and ActiveX
+            controls), `externalLinks`, `privateLinks` (hyperlinks to private
+            addresses), or `all`. Default: none of them.
+          example: privateLinks
+          nullable: true
+          type: string
+        lang:
+          description: |-
+            The language, such as `fr`, `fr-CA` or `en-us`, in any case. It wins
+            over the template's `lang`: it picks translations for `t`, and when CLDR
+            has data for it, how `number`, `currency` and `date` write numbers,
+            money and month names.
+          example: fr-CA
+          nullable: true
+          type: string
+        level:
+          description: "For `sign`: `b-b`, `b-t`, `b-lt` or `b-lta`, as on `/v1/pdf/sign`."
+          nullable: true
+          type: string
+        location:
+          description: "For `sign`: where it was signed."
+          nullable: true
+          type: string
+        metadata:
+          description: "JSON object of metadata fields for `metadata`, sent as text."
+          nullable: true
+          type: string
+        orderxDocumentType:
+          description: "For `order-x`: `ORDER` (default), `ORDER_CHANGE` or `ORDER_RESPONSE`."
+          nullable: true
+          type: string
+        orderxProfile:
+          description: "For `order-x`: `BASIC`, `COMFORT` (default) or `EXTENDED`."
+          nullable: true
+          type: string
+        orderxTemplate:
+          description: |-
+            For `order-x`, in place of `orderxXml`: the order XML as a `.xml`
+            template, filled with the same `data` as the document.
+          format: binary
+          type: string
+        orderxXml:
+          description: |-
+            For `order-x`: the order XML to embed, a UN/CEFACT Cross Industry
+            Order. A `convert` to PDF before `order-x` exports PDF/A-3b.
+          format: binary
+          type: string
+        outputFilename:
+          description: "File name of the result, without extension."
+          nullable: true
+          type: string
+        ownerPassword:
+          description: |-
+            For `encrypt`: the password that lifts its restrictions. Defaults to
+            `userPassword`.
+          nullable: true
+          type: string
+        page:
+          description: "For a visible `sign`: the 1-based page. Default 1."
+          format: int32
+          minimum: 0
+          nullable: true
+          type: integer
+        partials:
+          description: |-
+            Text templates this one may `include`, `import` or `extends`, each
+            found by its whole file name, folders included (`parts/footer.txt`). A
+            name no part answers is looked up as a stored template's alias or id.
+            Parts no template names are dropped. At most 64 partials and 4 MiB.
+          items:
+            format: binary
+            type: string
+          type: array
+          default: null
+        pdfa:
+          description: |-
+            PDF/A level for `pdfa`: `PDF/A-1b`, `PDF/A-2b`, `PDF/A-2u`,
+            `PDF/A-3b`, `PDF/A-3u`, `PDF/A-4`.
+          nullable: true
+          type: string
+        pdfua:
+          description: "PDF/UA level for `pdfua`: `PDF/UA-1` (the default) or `PDF/UA-2`."
+          nullable: true
+          type: string
+        reason:
+          description: "For `sign`: why the document was signed."
+          nullable: true
+          type: string
+        rotateAngle:
+          description: "For `rotate`: `90` (default), `180`, `270` or `-90`."
+          nullable: true
+          type: string
+        rotatePages:
+          description: "For `rotate`: the pages to turn, such as `1-3`. Default all."
+          nullable: true
+          type: string
+        signatureImage:
+          description: |-
+            For `sign`: a PNG or JPEG to show the signature with, at `page`, `x`,
+            `y` and `width`. With `x` and `y` and no image, the signature is shown
+            as text: the signer, the date and the reason.
+          format: binary
+          type: string
+        signerName:
+          description: "For `sign`: the signer's name as shown."
+          nullable: true
+          type: string
+        signingKey:
+          description: "For `sign`: a named key instead of the default one."
+          nullable: true
+          type: string
+        splitBy:
+          description: "For `/v1/render/batch`: the array to render once per element."
+          nullable: true
+          type: string
+        splitMode:
+          description: "For `split`: `pages` (default) or `intervals`."
+          nullable: true
+          type: string
+        splitSpan:
+          description: |-
+            For `split`: page ranges such as `1-3,5` with `pages`, or a page count
+            with `intervals`. Required by the step.
+          nullable: true
+          type: string
+        splitUnify:
+          description: |-
+            For `split` with `pages`: `true` gives one document holding the pages
+            instead of one per range.
+          nullable: true
+          type: boolean
+        stamp:
+          description: |-
+            For `stamp` with an `image` or `pdf` source: the files to draw. At
+            most five marks a request.
+          items:
+            format: binary
+            type: string
+          type: array
+          default: null
+        stampExpression:
+          description: "For `stamp` with a `text` source: the text to draw."
+          nullable: true
+          type: string
+        stampOptions:
+          description: |-
+            For `stamp`: a JSON object of `pos`, `op`, `rot`, `sc`, `fontsize` and
+            `fillc`, each value a string, sent as text.
+          nullable: true
+          type: object
+        stampPages:
+          description: "For `stamp`: the pages to mark, such as `1-3`. Default all."
+          nullable: true
+          type: string
+        stampSource:
+          description: |-
+            For `stamp`: what to draw over the page content, `text`, `image` or
+            `pdf`.
+          nullable: true
+          type: string
+        steps:
+          description: |-
+            Comma-separated steps, run in the order given: `convert`, `pdfa`,
+            `pdfua`, `merge`, `split`, `watermark`, `stamp`, `underlay`, `rotate`,
+            `flatten`, `optimize`, `bookmarks`, `metadata`, `embed`, `factur-x`,
+            `order-x`, `ubl`, `encrypt`, `sign`. Each reads the fields described
+            as its own. `sign` signs cryptographically with the service's key; it
+            must be last and cannot be combined with `encrypt`. `factur-x` and
+            `order-x` need PDF/A-3b, so `convert`, `pdfa`, `pdfua` and `encrypt`
+            cannot follow them. `ubl` returns the UBL document with the PDF inside,
+            so only `sign` may follow it.
+          example: "convert,pdfa,encrypt"
+          nullable: true
+          type: string
+        stripAnnotations:
+          description: |-
+            With a PDF template and data, `false` keeps the annotations that held
+            tags. They are removed by default.
+          nullable: true
+          type: boolean
+        template:
+          description: The template file. Send this or `templateId`.
+          format: binary
+          type: string
+        templateHash:
+          description: |-
+            The hex SHA-256 of a template this caller sent recently, in place of
+            the file.
+          nullable: true
+          type: string
+        templateId:
+          description: |-
+            The id of a stored template, from `POST /v1/templates`, or an alias as
+            `name` or `name@version`. Send this or `template`. Files in the form are
+            then only further inputs, for `merge`.
+          nullable: true
+          type: string
+        timezone:
+          description: |-
+            The time zone `date` shows moments in: an offset such as `+02:00`, or an
+            IANA zone such as `Europe/Paris`. Wins over the template's.
+          example: Europe/Paris
+          nullable: true
+          type: string
+        to:
+          description: |-
+            Output format for `convert`: `pdf`, `docx`, `xlsx`, `pptx`, `odt`,
+            `ods`, `odp`, `html` (images inside), `txt` or `eml` (an email ready
+            to send). Default `pdf`.
+          nullable: true
+          type: string
+        translations:
+          description: |-
+            Translations for `t`, by language, each a flat object of keys and texts.
+            They win over the service's dictionaries and the template's own. At most
+            10,000 entries, keys of 256 bytes and texts of 16 KiB.
+          nullable: true
+          type: object
+        ublTemplate:
+          description: |-
+            For `ubl`, in place of `ublXml`: the UBL document as a `.xml`
+            template, filled with the same `data` as the document.
+          format: binary
+          type: string
+        ublXml:
+          description: |-
+            For `ubl`: a UBL 2.1 Invoice or CreditNote, such as a Peppol BIS
+            Billing 3.0 invoice. The step attaches the PDF to it, and the UBL
+            document is the result.
+          format: binary
+          type: string
+        undefinedAsEmpty:
+          description: |-
+            `true` prints a value missing from the data as nothing instead of
+            failing the render. Default `false`, so a misspelt name is an error.
+          nullable: true
+          type: boolean
+        underlay:
+          description: |-
+            For `underlay`: the PDF the document is laid over, page by page, such
+            as letterhead or a pre-printed form.
+          format: binary
+          type: string
+        userPassword:
+          description: "For `encrypt`: the password that opens the document."
+          nullable: true
+          type: string
+        validateXml:
+          description: |-
+            `true` checks the XML that `factur-x`, `order-x` and `ubl` embed
+            with the service's EN 16931 validator first, and refuses it with a
+            `422` and the validator's report when it fails. A `400` when the
+            service has no validator.
+          nullable: true
+          type: boolean
+        watermark:
+          description: |-
+            For `watermark` with an `image` or `pdf` source: the files to draw. At
+            most five marks a request.
+          items:
+            format: binary
+            type: string
+          type: array
+          default: null
+        watermarkExpression:
+          description: "For `watermark` with a `text` source: the text to draw."
+          nullable: true
+          type: string
+        watermarkOptions:
+          description: |-
+            For `watermark`: a JSON object of `pos`, `op`, `rot`, `sc`, `fontsize`
+            and `fillc`, each value a string, sent as text.
+          nullable: true
+          type: object
+        watermarkPages:
+          description: "For `watermark`: the pages to mark, such as `1-3`. Default\
+            \ all."
+          nullable: true
+          type: string
+        watermarkSource:
+          description: |-
+            For `watermark`: what to draw under the page content, `text`, `image`
+            or `pdf`.
+          nullable: true
+          type: string
+        width:
+          description: |-
+            For a visible `sign`: width in points. Default the image's natural
+            size, or 200 for text.
+          format: float
+          nullable: true
+          type: number
+        x:
+          description: "For a visible `sign`: points from the page's left edge."
+          format: float
+          nullable: true
+          type: number
+        "y":
+          description: "For a visible `sign`: points from the page's bottom edge."
+          format: float
+          nullable: true
+          type: number
+    RenderJson:
+      description: |-
+        The JSON body `/v1/render`, `/v1/render/batch` and
+        `/v1/templates/validate` accept with `Content-Type: application/json`, for a
+        stored template: there are no files to send. Every text field of the
+        multipart form is accepted under the same name, with the same meaning and
+        limits; objects such as `data` and `metadata` are sent as JSON rather than as
+        text, and `steps` may be a list. Fields that carry files cannot be sent.
+      example:
+        assetLibraryHash: assetLibraryHash
+        batchName: batchName
+        ctx: ""
+        currency: currency
+        data: ""
+        downloadFrom:
+        - {}
+        - {}
+        fontLibraryHash: fontLibraryHash
+        htmlEngine: htmlEngine
+        keep: privateLinks
+        lang: fr-CA
+        metadata: ""
+        outputFilename: outputFilename
+        ownerPassword: ownerPassword
+        pdfa: pdfa
+        splitBy: splitBy
+        steps:
+        - convert
+        - pdfa
+        templateId: invoice
+        timezone: Europe/Paris
+        to: to
+        translations: {}
+        undefinedAsEmpty: true
+        userPassword: userPassword
+      properties:
+        assetLibraryHash:
+          description: |-
+            The hex SHA-256 of an `assetLibrary` this caller sent recently in a
+            multipart form.
+          nullable: true
+          type: string
+        batchName:
+          description: "For `/v1/render/batch`: each file's name, as a template."
+          nullable: true
+          type: string
+        ctx:
+          description: The object visible as `ctx`.
+        currency:
+          description: |-
+            The currency `currency` uses when given none, such as `EUR`. Wins over
+            the template's.
+          nullable: true
+          type: string
+        data:
+          description: The object the template sees as its root.
+        downloadFrom:
+          description: "URLs to fetch as further inputs, as on the multipart form."
+          items:
+            type: object
+          nullable: true
+          type: array
+          default: null
+        fontLibraryHash:
+          description: |-
+            The hex SHA-256 of a `fontLibrary` this caller sent recently in a
+            multipart form.
+          nullable: true
+          type: string
+        htmlEngine:
+          description: "`fagus` (default) or `libreoffice`, for HTML."
+          nullable: true
+          type: string
+        keep:
+          description: |-
+            What an Office template's result may keep of what rendering takes
+            out, comma-separated: `macros`, `objects` (OLE objects and ActiveX
+            controls), `externalLinks`, `privateLinks` (hyperlinks to private
+            addresses), or `all`. Default: none of them.
+          example: privateLinks
+          nullable: true
+          type: string
+        lang:
+          description: |-
+            The language, such as `fr`, `fr-CA` or `en-us`, in any case. It wins
+            over the template's `lang`: it picks translations for `t`, and when CLDR
+            has data for it, how `number`, `currency` and `date` write numbers,
+            money and month names.
+          example: fr-CA
+          nullable: true
+          type: string
+        metadata:
+          description: Metadata fields for `metadata`.
+        outputFilename:
+          description: "File name of the result, without extension."
+          nullable: true
+          type: string
+        ownerPassword:
+          nullable: true
+          type: string
+        pdfa:
+          description: PDF/A level for `pdfa`.
+          nullable: true
+          type: string
+        splitBy:
+          description: "For `/v1/render/batch`: the array to render once per element."
+          nullable: true
+          type: string
+        steps:
+          description: "The steps in order, as a list or as comma-separated text."
+          example:
+          - convert
+          - pdfa
+          items:
+            type: string
+          nullable: true
+          type: array
+          default: null
+        templateId:
+          description: "The stored template: its id, or an alias as `name` or `name@version`."
+          example: invoice
+          type: string
+        timezone:
+          description: |-
+            The time zone `date` shows moments in: an offset such as `+02:00`, or an
+            IANA zone such as `Europe/Paris`. Wins over the template's.
+          example: Europe/Paris
+          nullable: true
+          type: string
+        to:
+          description: |-
+            Output format for `convert`: `pdf`, `docx`, `xlsx`, `pptx`, `odt`,
+            `ods`, `odp`, `html` (images inside), `txt` or `eml` (an email ready
+            to send). Default `pdf`.
+          nullable: true
+          type: string
+        translations:
+          description: |-
+            Translations for `t`, by language, each a flat object of keys and texts.
+            They win over the service's dictionaries and the template's own. At most
+            10,000 entries, keys of 256 bytes and texts of 16 KiB.
+          nullable: true
+          type: object
+        undefinedAsEmpty:
+          description: '`true` prints a value missing from the data as nothing.'
+          nullable: true
+          type: boolean
+        userPassword:
+          nullable: true
+          type: string
+      required:
+      - templateId
+    RotateForm:
+      properties:
+        files:
+          format: binary
+          type: string
+        outputFilename:
+          nullable: true
+          type: string
+        pages:
+          description: "Page selection such as `1-3,5`; all when empty."
+          nullable: true
+          type: string
+        rotation:
+          description: "90, 180 or 270."
+          example: "90"
+          type: string
+      required:
+      - files
+      - rotation
+    SignForm:
+      properties:
+        certify:
+          description: |-
+            With `signature=certificate`: certify rather than approve, with this
+            DocMDP permission: `1` no changes, `2` form filling and signing, `3`
+            also annotations. Only the document's first signature can certify.
+          format: int32
+          minimum: 0
+          nullable: true
+          type: integer
+        contactInfo:
+          description: "With `signature=certificate`: how to reach the signer."
+          nullable: true
+          type: string
+        files:
+          description: |-
+            The PDF first, then one PNG or JPEG per placement. With
+            `signature=certificate`, at most one image: the visible appearance.
+            With `signature=renew`, the PDF alone.
+          items:
+            format: binary
+            type: string
+          type: array
+          default: null
+        level:
+          description: |-
+            With `signature=certificate`: the PAdES level, `b-b`, `b-t` (with an
+            RFC 3161 timestamp), `b-lt` (and validation data in a DSS) or `b-lta`
+            (and a document timestamp). Default the service's
+            `RUSTICDOC_SIGNING_LEVEL`, `b-b` unless set.
+          example: b-lt
+          nullable: true
+          type: string
+        location:
+          description: "With `signature=certificate`: where it was signed."
+          nullable: true
+          type: string
+        outputFilename:
+          nullable: true
+          type: string
+        page:
+          description: 1-based page of each image; repeat the field for several.
+          format: int32
+          minimum: 0
+          nullable: true
+          type: integer
+        reason:
+          description: "With `signature=certificate`: why the document was signed."
+          nullable: true
+          type: string
+        signature:
+          description: |-
+            `image` (default) draws the images and is not a cryptographic
+            signature. `certificate` signs with the service's key (PAdES,
+            `/ETSI.CAdES.detached`), invisibly unless an image or a position is
+            sent. `renew` takes a file signed at `b-lta` and adds validation data
+            for its last document timestamp and a new document timestamp, which
+            keeps the signature verifiable after the old timestamp's certificate
+            expires; it takes no other field than `outputFilename`.
+          example: certificate
+          nullable: true
+          type: string
+        signerName:
+          description: |-
+            With `signature=certificate`: the signer's name as shown. Validators
+            identify the signer by the certificate, not by this.
+          nullable: true
+          type: string
+        signingKey:
+          description: |-
+            With `signature=certificate`: a named key from `RUSTICDOC_SIGNING_KEYS`
+            instead of the default one.
+          nullable: true
+          type: string
+        width:
+          description: |-
+            Width in points. Default the image's natural size, or 200 for a text
+            appearance.
+          format: float
+          nullable: true
+          type: number
+        x:
+          description: Points from the page's left edge to the image's left edge.
+          format: float
+          nullable: true
+          type: number
+        "y":
+          description: Points from the page's bottom edge to the image's bottom edge.
+          format: float
+          nullable: true
+          type: number
+      required:
+      - files
+    SkippedSchema:
+      example:
+        file: file
+        reason: reason
+      properties:
+        file:
+          type: string
+        reason:
+          type: string
+      required:
+      - file
+      - reason
+    SplitForm:
+      properties:
+        files:
+          format: binary
+          type: string
+        outputFilename:
+          nullable: true
+          type: string
+        splitMode:
+          description: '`pages` or `intervals`.'
+          example: pages
+          type: string
+        splitSpan:
+          description: "For `pages`: ranges such as `1-3,5`. For `intervals`: pages\
+            \ per file."
+          example: 1-2
+          type: string
+        splitUnify:
+          description: "For `pages`: one file holding every range instead of one per\
+            \ range."
+          nullable: true
+          type: boolean
+      required:
+      - files
+      - splitMode
+      - splitSpan
+    StoredFontSchema:
+      description: A stored font.
+      example:
+        faces:
+        - family: family
+          style: style
+          weight: 0
+        - family: family
+          style: style
+          weight: 0
+        file: file
+        id: id
+        size: 0
+        uploadedAt: uploadedAt
+      properties:
+        faces:
+          items:
+            $ref: "#/components/schemas/FaceSchema"
+          type: array
+          default: null
+        file:
+          type: string
+        id:
+          description: "The hex SHA-256 of the file, so storing it twice changes nothing."
+          type: string
+        size:
+          format: int64
+          minimum: 0
+          type: integer
+        uploadedAt:
+          description: RFC 3339.
+          type: string
+      required:
+      - faces
+      - file
+      - id
+      - size
+      - uploadedAt
+    TemplateList:
+      description: One page of templates.
+      example:
+        nextCursor: nextCursor
+        templates:
+        - createdAt: createdAt
+          format: docx
+          id: 01966f3e-7c1a-7d3c-9a44-1d2f5a6b7c8d
+          name: invoice.docx
+          sha256: sha256
+          size: 0
+        - createdAt: createdAt
+          format: docx
+          id: 01966f3e-7c1a-7d3c-9a44-1d2f5a6b7c8d
+          name: invoice.docx
+          sha256: sha256
+          size: 0
+      properties:
+        nextCursor:
+          description: Pass as `cursor` for the next page. Absent on the last.
+          nullable: true
+          type: string
+        templates:
+          items:
+            $ref: "#/components/schemas/TemplateSchema"
+          type: array
+          default: null
+      required:
+      - templates
+    TemplateSchema:
+      description: A stored template.
+      example:
+        createdAt: createdAt
+        format: docx
+        id: 01966f3e-7c1a-7d3c-9a44-1d2f5a6b7c8d
+        name: invoice.docx
+        sha256: sha256
+        size: 0
+      properties:
+        createdAt:
+          description: RFC 3339.
+          type: string
+        format:
+          example: docx
+          type: string
+        id:
+          description: |-
+            Pass as `templateId` to `/v1/render`, `/v1/render/batch` or `/v1/templates/validate`,
+            or point an alias at it with `PUT /v1/aliases/{name}`.
+          example: 01966f3e-7c1a-7d3c-9a44-1d2f5a6b7c8d
+          type: string
+        name:
+          example: invoice.docx
+          type: string
+        sha256:
+          description: Hex SHA-256 of the content.
+          type: string
+        size:
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+      - createdAt
+      - format
+      - id
+      - name
+      - sha256
+      - size
+    TemplateUploadForm:
+      description: The multipart form `POST /v1/templates` accepts.
+      properties:
+        name:
+          description: "A name for it, in place of the file's. The extension stays\
+            \ the file's."
+          nullable: true
+          type: string
+        template:
+          description: "The template: DOCX, XLSX, PPTX, ODT, ODS, ODP, PDF or a text\
+            \ format."
+          format: binary
+          type: string
+      required:
+      - template
+    TemplateVariables:
+      description: What a stored template reads from its data.
+      example:
+        example: {}
+        format: docx
+        partials:
+        - name: money
+          optional: true
+        - name: money
+          optional: true
+        partialsByVariable: true
+        templateId: templateId
+        variables:
+        - path: "items[].price"
+          type: value
+        - path: "items[].price"
+          type: value
+      properties:
+        example:
+          description: "Data of the right shape, with empty strings where values go."
+          type: object
+        format:
+          example: docx
+          type: string
+        partials:
+          description: |-
+            The other templates its tags name, which a render looks up as
+            `partials` parts or stored templates. Not those they name in turn.
+          items:
+            $ref: "#/components/schemas/PartialUse"
+          type: array
+          default: null
+        partialsByVariable:
+          description: "A tag picks its partial from a variable, as in `{% include\
+            \ page %}`."
+          type: boolean
+        templateId:
+          description: "The template's id, also when it was asked for by alias."
+          type: string
+        variables:
+          description: |-
+            Every path the template reads, parents first: `customer.name`, `items`
+            (an array), `items[].price`. For a PDF form, its fields' names and the
+            tags in their values; tags in annotations are not listed.
+          items:
+            $ref: "#/components/schemas/Variable"
+          type: array
+          default: null
+      required:
+      - example
+      - format
+      - partials
+      - partialsByVariable
+      - templateId
+      - variables
+    Validation:
+      example:
+        diagnostics:
+        - {}
+        - {}
+        engine: engine
+        error: error
+        font_substitutes:
+        - drawn_with: drawn_with
+          family: family
+          metric_compatible: true
+          source: image
+        - drawn_with: drawn_with
+          family: family
+          metric_compatible: true
+          source: image
+        format: format
+        missing_fonts:
+        - missing_fonts
+        - missing_fonts
+        ok: true
+        template_hash: template_hash
+      properties:
+        diagnostics:
+          description: |-
+            Every problem found: `severity`, `message`, and a `location` with
+            `part`, `place` and `snippet` where known.
+          items:
+            type: object
+          type: array
+          default: null
+        engine:
+          description: "The engine that would handle it: `office`, `text` or `none`."
+          type: string
+        error:
+          description: "The first error, when `ok` is false."
+          nullable: true
+          type: string
+        font_substitutes:
+          description: |-
+            Every font the template names that the service has not loaded, and
+            what draws it instead: a stand-in from the image's or the operator's
+            rules, or LibreOffice's own fallback. A font in the request's
+            `fontLibrary` counts as loaded, so it is in neither list.
+          items:
+            $ref: "#/components/schemas/FontSubstituteSchema"
+          type: array
+          default: null
+        format:
+          type: string
+        missing_fonts:
+          description: |-
+            Fonts the template names that the service has neither loaded nor
+            mapped to a substitute with the same metrics. Text set in them renders
+            in a fallback font, which moves line and page breaks. Each also appears
+            in `diagnostics` as a warning.
+          items:
+            type: string
+          type: array
+          default: null
+        ok:
+          description: True when the template renders with the sample data.
+          type: boolean
+        template_hash:
+          description: "SHA-256 of the template, the cache key."
+          type: string
+      required:
+      - diagnostics
+      - engine
+      - font_substitutes
+      - format
+      - missing_fonts
+      - ok
+      - template_hash
+    Variable:
+      description: One path the template reads.
+      example:
+        path: "items[].price"
+        type: value
+      properties:
+        path:
+          description: |-
+            Dotted, with `[]` for each item of an array: `items[].price`. `items[]`
+            itself says what each item is.
+          example: "items[].price"
+          type: string
+        type:
+          $ref: "#/components/schemas/VariableKind"
+      required:
+      - path
+      - type
+    VariableKind:
+      description: What a template does with a path.
+      enum:
+      - value
+      - object
+      - array
+      type: string
+    Version:
+      example:
+        engines: ""
+        version: 0.10.3
+      properties:
+        engines:
+          description: "Paths of the engines in use, or null when absent."
+        version:
+          example: 0.10.3
+          type: string
+      required:
+      - engines
+      - version
+    XmlSignForm:
+      description: Multipart body of `/v1/xml/sign`.
+      properties:
+        files:
+          description: |-
+            One XML document. A UBL invoice or credit note takes the signature
+            in its signature extension; other XML, as the root's last child. A
+            CII invoice or Order-X order has no place for one: put it in an ASiC-E
+            container with `/v1/xml/asic`.
+          format: binary
+          type: string
+        level:
+          description: |-
+            `b-b` or `b-t` (with an RFC 3161 timestamp). Default the service's
+            `RUSTICDOC_SIGNING_LEVEL`, and `b-t` when that goes further.
+          example: b-t
+          nullable: true
+          type: string
+        outputFilename:
+          nullable: true
+          type: string
+        signingKey:
+          description: A named key instead of the default one.
+          nullable: true
+          type: string
+      required:
+      - files
+    XmlValidateForm:
+      description: Multipart body of `/v1/xml/validate`.
+      properties:
+        files:
+          description: |-
+            One invoice or order XML, in CII or UBL syntax. A hybrid PDF is sent
+            on when the validator reads PDFs, as the Mustang one does.
+          format: binary
+          type: string
+      required:
+      - files
+    XmlVerdict:
+      description: What the validator said.
+      example:
+        report: report
+        valid: true
+      properties:
+        report:
+          description: "The validator's report, as it sent it."
+          type: string
+        valid:
+          description: True when the document passes.
+          type: boolean
+      required:
+      - report
+      - valid
+  securitySchemes:
+    api_key:
+      in: header
+      name: x-api-key
+      type: apiKey
+    bearer:
+      scheme: bearer
+      type: http
