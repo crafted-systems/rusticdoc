@@ -1,0 +1,81 @@
+name: docker hub
+
+# Copies an image that is already released on GHCR to Docker Hub, under the
+# same version tag, and under latest when it is the highest version. For a
+# release made before the Docker Hub copy was switched on, or one whose copy
+# failed; `release.yml` does the same for each new release. Run it by hand,
+# from main only. The index is copied, not rebuilt, so both registries serve
+# one digest.
+#
+# Needs the repository variables DOCKERHUB_IMAGE (the repository there, such
+# as `craftedsystems/rusticdoc`) and DOCKERHUB_USERNAME, and the secret
+# DOCKERHUB_TOKEN in the environment `publish`. The text for the repository's
+# page on Docker Hub is deploy/dockerhub.md; Docker Hub documents no way to
+# set it from here, so it is pasted in by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: A released tag, such as v0.10.2
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/crafted-systems/rusticdoc
+  TAG: ${{ inputs.tag }}
+
+jobs:
+  copy:
+    name: copy to Docker Hub
+    runs-on: ubuntu-latest
+    # Holds DOCKERHUB_TOKEN, and is limited to main and v0.* tags.
+    environment: publish
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Check the tag and where this runs from
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HUB_IMAGE: ${{ vars.DOCKERHUB_IMAGE }}
+        run: |
+          [[ "$TAG" =~ ^v0\.[0-9]+\.[0-9]+$ ]] || { echo "not a version tag such as v0.1.0: $TAG"; exit 1; }
+          [[ "$GITHUB_REF" == "refs/heads/main" ]] || { echo "run this from main, not $GITHUB_REF"; exit 1; }
+          [[ -n "$HUB_IMAGE" ]] || { echo "the repository variable DOCKERHUB_IMAGE is not set"; exit 1; }
+          draft="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"
+          [[ "$draft" == "false" ]] || { echo "$TAG has no published release"; exit 1; }
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: copy the index
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HUB: docker.io/${{ vars.DOCKERHUB_IMAGE }}
+        run: |
+          version="${TAG#v}"
+          digest="$(docker buildx imagetools inspect "${IMAGE}:${version}" --format '{{json .Manifest}}' | jq -r .digest)"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no digest for ${IMAGE}:${version}"; exit 1; }
+          tags=(-t "${HUB}:${version}")
+          # latest follows the highest version, as in release.yml.
+          newest="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v0." --jq '.[].ref' \
+            | sed 's#^refs/tags/##' | grep -E '^v0\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
+          if [[ "$TAG" == "$newest" ]]; then
+            tags+=(-t "${HUB}:latest")
+          else
+            echo "$TAG is older than $newest, so latest is not moved"
+          fi
+          docker buildx imagetools create "${tags[@]}" "${IMAGE}@${digest}"
+          copied="$(docker buildx imagetools inspect "${HUB}:${version}" --format '{{json .Manifest}}' | jq -r .digest)"
+          [[ "$copied" == "$digest" ]] || { echo "Docker Hub has $copied, GHCR has $digest"; exit 1; }
+          echo "${HUB}:${version} is ${digest}" >> "$GITHUB_STEP_SUMMARY"
