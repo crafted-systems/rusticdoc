@@ -567,7 +567,7 @@ In XLSX the chart is anchored at the tag's cell, and a hidden sheet named `RichC
 
 In ODT, ODS and ODP the chart is an embedded chart object (`Object N/` in the package), the way LibreOffice writes one. It carries its values in its own table and doesn't read a sheet, so in ODS it doesn't follow the cells around it. LibreOffice opens it as a chart whose data can be edited. In ODT it sits in the line where the tag is, in ODS it's a frame on the tag's cell, and in ODP it goes at the position of the shape that held the tag. Two charts or pictures for the same cell or shape are stacked, the second below the first.
 
-Every format draws the series, or a pie's slices, in the same colours in turn: blue, orange, grey, gold, light blue and green, which are Office's default accents. DOCX, XLSX and PPTX take them from the document's theme, so a template with a different theme shows its own colours there. ODF charts have the colours written in.
+Every format draws the series, or a pie's slices, in the same colours in turn: blue, orange, grey, gold, light blue and green, which are Office's default accents. DOCX, XLSX and PPTX take them from the document's theme, so a template with a different theme shows its own colours there. A DOCX or XLSX that has no theme, as some libraries write them, gets the colours written into the chart, and so do ODF charts.
 
 ## pagebreak
 

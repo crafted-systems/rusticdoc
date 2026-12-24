@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 
 use crate::package::{self, Entry, MAX_TOTAL_BYTES};
+use crate::rich::chart::Colours;
 use crate::rich::Media;
 use crate::xml::{self, Elem, Node};
 use crate::TemplateError;
@@ -47,6 +48,8 @@ pub struct Pkg<'a> {
     generated: u64,
     /// Chart parts written, per placement rather than per filter call.
     charts: usize,
+    /// Whether a part of the package links to a theme, once looked up.
+    themed: Option<bool>,
 }
 
 /// The path of `to` as seen from the directory of `from`.
@@ -72,6 +75,29 @@ impl<'a> Pkg<'a> {
             next_part: HashMap::new(),
             generated: 0,
             charts: 0,
+            themed: None,
+        }
+    }
+
+    /// Where a chart written into this package gets its colours: from the
+    /// theme when a part links to one, as the main part of a document made in
+    /// Word, Excel or PowerPoint does, and otherwise from the chart itself.
+    /// A package written by a library may have no theme.
+    pub fn chart_colours(&mut self) -> Colours {
+        let entries = &*self.entries;
+        let themed = *self.themed.get_or_insert_with(|| {
+            entries.iter().any(|e| {
+                e.name.ends_with(".rels")
+                    && std::str::from_utf8(&e.data).is_ok_and(|rels| {
+                        rels.contains("/relationships/theme\"")
+                            || rels.contains("/relationships/theme'")
+                    })
+            })
+        });
+        if themed {
+            Colours::Theme
+        } else {
+            Colours::Written
         }
     }
 

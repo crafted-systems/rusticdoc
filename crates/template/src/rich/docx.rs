@@ -475,9 +475,8 @@ impl Docx<'_, '_> {
                 self.picture(picture)?
             ),
             Rich::Chart(chart) => {
-                let part =
-                    self.pkg
-                        .new_part("word/charts", "chart", chart.xml("Sheet1", 1), CHART_CT)?;
+                let xml = chart.xml("Sheet1", 1, self.pkg.chart_colours());
+                let part = self.pkg.new_part("word/charts", "chart", xml, CHART_CT)?;
                 let rid = self.pkg.rel_to(self.part, REL_CHART, &part)?;
                 format!(
                     "<w:r>{base}<w:drawing>{}</w:drawing></w:r>",

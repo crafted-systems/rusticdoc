@@ -253,7 +253,7 @@ impl Book {
     /// Writes the chart's values to the hidden data sheet and returns the
     /// chart part's XML, whose references point at them. Excel reads a chart
     /// from its cells rather than its caches, so in a workbook they must exist.
-    fn chart_xml(&mut self, pkg: &Pkg, chart: &crate::rich::Chart) -> String {
+    fn chart_xml(&mut self, pkg: &mut Pkg, chart: &crate::rich::Chart) -> String {
         if self.data_sheet.is_none() {
             let workbook = package::text_of(pkg.entries, "xl/workbook.xml").unwrap_or_default();
             let mut name = "RichChartData".to_string();
@@ -269,7 +269,7 @@ impl Book {
         self.chart_rows.push_str(&chart.sheet_rows(first));
         self.next_row += chart.row_count();
         let sheet = self.data_sheet.clone().unwrap_or_default();
-        chart.xml(&format!("'{sheet}'"), first)
+        chart.xml(&format!("'{sheet}'"), first, pkg.chart_colours())
     }
 
     /// Adds the hidden data sheet, and writes the styles, once all sheets are

@@ -1427,7 +1427,7 @@ fn charts_refuse_bad_values() {
 
 #[test]
 fn area_charts_are_see_through_in_the_theme_colours() {
-    let doc = docx(&p(
+    let doc = themed_docx(&p(
         "{{ rows | chart(type=\"area\", x=\"month\", y=[\"sales\", \"costs\"]) }}",
     ));
     let chart = part(
@@ -1451,6 +1451,109 @@ fn area_charts_are_see_through_in_the_theme_colours() {
     assert!(chart.contains("<c:catAx>"), "{chart}");
 }
 
+/// The chart part a DOCX gets for a chart of `kind` over two series.
+fn chart_of(kind: &str, doc: fn(&str) -> Vec<u8>) -> String {
+    let y = if kind == "pie" {
+        "\"sales\""
+    } else {
+        "[\"sales\", \"costs\"]"
+    };
+    let x = if kind == "scatter" { "sales" } else { "month" };
+    let tag = format!("{{{{ rows | chart(type=\"{kind}\", x=\"{x}\", y={y}) }}}}");
+    part(
+        &render(Format::Docx, &doc(&p(&tag)), sales()),
+        "word/charts/chart1.xml",
+    )
+}
+
+#[test]
+fn a_chart_in_a_package_with_no_theme_has_its_colours_written_in() {
+    // LibreOffice draws a colour left to a theme that is not there as nothing:
+    // labels and a legend, but no bars, lines or axes.
+    let fill = |rgb: &str| format!("<a:solidFill><a:srgbClr val=\"{rgb}\"/></a:solidFill>");
+    let grey =
+        "<c:spPr><a:ln><a:solidFill><a:srgbClr val=\"868686\"/></a:solidFill></a:ln></c:spPr>";
+    for kind in ["column", "bar", "line", "area", "pie", "scatter"] {
+        let chart = chart_of(kind, docx);
+        assert!(!chart.contains("schemeClr"), "{kind}: {chart}");
+        // Office's first two accents, in turn.
+        for rgb in ["4472C4", "ED7D31"] {
+            let colour = match kind {
+                "area" => format!(
+                    "<a:solidFill><a:srgbClr val=\"{rgb}\"><a:alpha val=\"75000\"/></a:srgbClr>"
+                ),
+                _ => fill(rgb),
+            };
+            assert!(chart.contains(&colour), "{kind} {rgb}: {chart}");
+        }
+        // Both axes and the grid lines, which a pie has none of.
+        let lines = if kind == "pie" { 0 } else { 3 };
+        assert_eq!(chart.matches(grey).count(), lines, "{kind}: {chart}");
+    }
+    let bars = chart_of("column", docx);
+    assert!(
+        bars.contains(&format!(
+            "</c:tx><c:spPr>{}</c:spPr><c:cat>",
+            fill("4472C4")
+        )),
+        "{bars}"
+    );
+    let line = chart_of("line", docx);
+    assert!(
+        line.contains(&format!(
+            "<c:spPr><a:ln w=\"28575\" cap=\"rnd\">{}<a:round/></a:ln></c:spPr><c:marker>",
+            fill("ED7D31")
+        )),
+        "{line}"
+    );
+    // A pie's slices each take the next colour.
+    let pie = chart_of("pie", docx);
+    assert!(
+        pie.contains(&format!(
+            "<c:dPt><c:idx val=\"1\"/><c:bubble3D val=\"0\"/><c:spPr>{}</c:spPr></c:dPt><c:cat>",
+            fill("ED7D31")
+        )),
+        "{pie}"
+    );
+
+    // A workbook is no different.
+    let book = xlsx(&[row(3, &[cell("B3", "inlineStr", CHART_TAG)])], &[]);
+    let chart = part(
+        &render(Format::Xlsx, &book, sales()),
+        "xl/charts/chart1.xml",
+    );
+    assert!(chart.contains(&fill("4472C4")), "{chart}");
+    assert_eq!(chart.matches(grey).count(), 3, "{chart}");
+}
+
+#[test]
+fn a_chart_in_a_package_with_a_theme_leaves_its_colours_to_it() {
+    for kind in ["column", "bar", "line", "area", "pie", "scatter"] {
+        let chart = chart_of(kind, themed_docx);
+        assert!(!chart.contains("srgbClr"), "{kind}: {chart}");
+        assert!(!chart.contains("<c:dPt>"), "{kind}: {chart}");
+        assert_eq!(
+            chart.contains("<c:majorGridlines/>"),
+            kind != "pie",
+            "{kind}: {chart}"
+        );
+    }
+    // Bars take the theme's accents with nothing said.
+    let bars = chart_of("column", themed_docx);
+    assert!(bars.contains("</c:tx><c:cat>"), "{bars}");
+
+    let book = themed(
+        &xlsx(&[row(3, &[cell("B3", "inlineStr", CHART_TAG)])], &[]),
+        "xl/_rels/workbook.xml.rels",
+        "xl/theme/theme1.xml",
+    );
+    let chart = part(
+        &render(Format::Xlsx, &book, sales()),
+        "xl/charts/chart1.xml",
+    );
+    assert!(!chart.contains("srgbClr"), "{chart}");
+}
+
 fn points() -> Value {
     json!({"rows": [
         {"height": 1.6, "weight": 55, "age": 30},
@@ -1464,7 +1567,7 @@ const SCATTER_TAG: &str =
 
 #[test]
 fn scatter_charts_place_points_by_x_on_two_value_axes() {
-    let out = render(Format::Docx, &docx(&p(SCATTER_TAG)), points());
+    let out = render(Format::Docx, &themed_docx(&p(SCATTER_TAG)), points());
     let chart = part(&out, "word/charts/chart1.xml");
     assert!(
         chart.contains("<c:scatterChart><c:scatterStyle val=\"lineMarker\"/>"),

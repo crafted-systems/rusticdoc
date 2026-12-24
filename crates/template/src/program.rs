@@ -1659,18 +1659,22 @@ pub fn split_output(rendered: &str) -> Vec<(String, String)> {
     out
 }
 
-/// A tag's own (statement-level) source, for checking it alone.
+/// A tag's own (statement-level) source, for checking it alone. A tag that
+/// opens a block is closed at once, so that only what the tag itself says is
+/// checked: whether its closing tag is there is for [`match_blocks`] to say.
 pub fn standalone_source(tag: &Tag) -> Option<String> {
     match &tag.kind {
         TagKind::Expr(inner) => Some(format!("{{{{ {inner} }}}}")),
         TagKind::Stmt { name, rest } => Some(match name.as_str() {
-            "for" => format!("{{% for {rest} %}}{{% endfor %}}"),
-            "if" | "elif" => format!("{{% if {rest} %}}{{% endif %}}"),
+            "elif" => format!("{{% if {rest} %}}{{% endif %}}"),
             "else" | "endif" | "endfor" | "endset" | "endwith" | "endmacro" | "endblock"
             | "endfilter" | "endcall" | "endraw" | "endautoescape" => return None,
             // Only valid inside a loop, which the whole template checks.
             "break" | "continue" => return None,
-            _ => format!("{{% {name} {rest} %}}"),
+            _ => match tag.opener() {
+                Some(block) => format!("{{% {name} {rest} %}}{{% end{block} %}}"),
+                None => format!("{{% {name} {rest} %}}"),
+            },
         }),
         TagKind::SheetLoop(_) => Some(format!("{{% for {} %}}{{% endfor %}}", tag.sheet_loop()?)),
         TagKind::ColLoop(_) => Some(format!("{{% for {} %}}{{% endfor %}}", tag.col_loop()?)),
@@ -1720,6 +1724,28 @@ mod tests {
         assert_eq!(s.tag_at_line(2), Some(0));
         assert_eq!(s.tag_at_line(7), Some(1));
         assert_eq!(s.tag_at_line(40), Some(2));
+    }
+
+    #[test]
+    fn a_tag_that_opens_a_block_is_checked_closed() {
+        let alone = |raw: &str| standalone_source(&Tag::parse(raw, Location::default()));
+        for (raw, source) in [
+            ("{% for i in items %}", "{% for i in items %}{% endfor %}"),
+            ("{% if a %}", "{% if a %}{% endif %}"),
+            ("{% elif b %}", "{% if b %}{% endif %}"),
+            ("{% macro eur(x) %}", "{% macro eur(x) %}{% endmacro %}"),
+            ("{% with t = a * 2 %}", "{% with t = a * 2 %}{% endwith %}"),
+            ("{% filter upper %}", "{% filter upper %}{% endfilter %}"),
+            ("{% call card() %}", "{% call card() %}{% endcall %}"),
+            ("{% set note %}", "{% set note %}{% endset %}"),
+            ("{% set x = 1 %}", "{% set x = 1 %}"),
+        ] {
+            assert_eq!(alone(raw).as_deref(), Some(source), "{raw}");
+            let env = minijinja::Environment::new();
+            assert!(env.template_from_str(source).is_ok(), "{source}");
+        }
+        assert_eq!(alone("{% endmacro %}"), None);
+        assert_eq!(alone("{% else %}"), None);
     }
 
     #[test]
