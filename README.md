@@ -23,6 +23,7 @@
   <a href="https://github.com/crafted-systems/rusticdoc/releases"><img alt="Release" src="https://img.shields.io/github/v/release/crafted-systems/rusticdoc?color=1668f5&label=release"></a>
   <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/github/license/crafted-systems/rusticdoc?color=blue"></a>
   <a href="https://github.com/crafted-systems/rusticdoc/pkgs/container/rusticdoc"><img alt="Image" src="https://img.shields.io/badge/ghcr.io-amd64%20%7C%20arm64-2496ED?logo=docker&logoColor=white"></a>
+  <a href="https://hub.docker.com/r/craftedsystems/rusticdoc"><img alt="Docker Hub" src="https://img.shields.io/badge/docker%20hub-craftedsystems%2Frusticdoc-2496ED?logo=docker&logoColor=white"></a>
   <a href="https://github.com/crafted-systems/rusticdoc/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/crafted-systems/rusticdoc/total?color=4c1&label=downloads"></a>
   <a href="https://www.rust-lang.org"><img alt="Rust 1.97+" src="https://img.shields.io/badge/rust-1.97%2B-orange?logo=rust"></a>
 </p>
