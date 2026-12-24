@@ -13,6 +13,7 @@ rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. 
 
 - `/v1/templates/validate` and `rusticdoc validate` accept what a render accepts in two more cases. An inline `if` with no `else`, like `{{ drop("column") if not discount }}`, was reported as `value is undefined` when its condition was false. And `{% macro %}`, `{% with %}`, `{% filter %}`, `{% call %}` and a `{% set %}...{% endset %}` block in an Office template were reported as `unexpected end of input, expected end of block`. A value the data doesn't have, and a block left open, are reported as before.
 - A chart in a DOCX or XLSX that has no theme part is drawn in full. LibreOffice showed its labels and legend with no bars, lines, slices or axes, because the chart left its colours to the theme. Such a chart now has Office's default colours written in. A template with a theme is unchanged. See [chart](/docs/templates/rich-content/#chart).
+- The image leaves out GStreamer, which LibreOffice uses to play video and sound in a slide show. A conversion plays nothing, so a slide with a video or a sound converts as before, with its picture in place. An empty package, `rusticdoc-no-gstreamer`, provides the two package names, so `apt-get install` still works in an image built on this one.
 
 ## 0.10.2
 
