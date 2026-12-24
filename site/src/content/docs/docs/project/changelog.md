@@ -11,7 +11,7 @@ rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. 
 
 ## 0.10.3
 
-Released on 24 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.10.3`, for amd64 and arm64, and the same image is on Docker Hub as `craftedsystems/rusticdoc:0.10.3`.
+Released on 25 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.10.3`, for amd64 and arm64, and the same image is on Docker Hub as `craftedsystems/rusticdoc:0.10.3`.
 
 - `/v1/templates/validate` and `rusticdoc validate` accept what a render accepts in two more cases. An inline `if` with no `else`, like `{{ drop("column") if not discount }}`, was reported as `value is undefined` when its condition was false. And `{% macro %}`, `{% with %}`, `{% filter %}`, `{% call %}` and a `{% set %}...{% endset %}` block in an Office template were reported as `unexpected end of input, expected end of block`. A value the data doesn't have, and a block left open, are reported as before.
 - A chart in a DOCX or XLSX that has no theme part is drawn in full. LibreOffice showed its labels and legend with no bars, lines, slices or axes, because the chart left its colours to the theme. Such a chart now has Office's default colours written in. A template with a theme is unchanged. See [chart](/docs/templates/rich-content/#chart).
