@@ -420,12 +420,8 @@ impl Pptx<'_, '_> {
                     *y += cy;
                 }
                 Rich::Chart(chart) => {
-                    let part = self.pkg.new_part(
-                        "ppt/charts",
-                        "chart",
-                        chart.xml("Sheet1", 1),
-                        CHART_CT,
-                    )?;
+                    let xml = chart.xml("Sheet1", 1, self.pkg.chart_colours());
+                    let part = self.pkg.new_part("ppt/charts", "chart", xml, CHART_CT)?;
                     let rid = self.pkg.rel_to(self.part, REL_CHART, &part)?;
                     let (cx, cy) = (emu(chart.width_pt), emu(chart.height_pt));
                     added.push(Node::Raw(self.chart_xml(&rid, x, *y, cx, cy)));

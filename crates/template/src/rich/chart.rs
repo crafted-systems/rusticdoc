@@ -23,8 +23,51 @@ const DEFAULT_HEIGHT_PT: f64 = 270.0;
 
 /// The colours of the series, or of a pie's slices, in turn: Office's default
 /// accents, so that a chart looks alike whichever format it was written in.
-/// OOXML charts take them from the theme; ODF charts must spell them out.
+/// OOXML charts take them from the theme when the package has one; ODF charts
+/// must spell them out.
 const PALETTE: [&str; 6] = ["4472c4", "ed7d31", "a5a5a5", "ffc000", "5b9bd5", "70ad47"];
+
+/// The grey of an axis line and of a grid line, where the chart has to say it.
+const LINE_GREY: &str = "868686";
+
+/// Where an OOXML chart's colours come from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Colours {
+    /// The package's theme: each series takes the next accent, and the axis
+    /// and grid lines are left to the application.
+    Theme,
+    /// Written into the chart: [`PALETTE`] for the series and [`LINE_GREY`]
+    /// for the lines. For a package with no theme part, where LibreOffice
+    /// draws a colour left to the theme as nothing, so that the chart keeps
+    /// its labels and legend but loses its bars, lines, slices and axes.
+    Written,
+}
+
+impl Colours {
+    /// The colour of series `k`, or of a pie's slice `k`, holding `inner`.
+    fn of(self, k: usize, inner: &str) -> String {
+        let (name, value) = match self {
+            Colours::Theme => ("schemeClr", format!("accent{}", k % PALETTE.len() + 1)),
+            Colours::Written => ("srgbClr", PALETTE[k % PALETTE.len()].to_uppercase()),
+        };
+        if inner.is_empty() {
+            format!("<a:{name} val=\"{value}\"/>")
+        } else {
+            format!("<a:{name} val=\"{value}\">{inner}</a:{name}>")
+        }
+    }
+
+    /// The `c:spPr` of an axis or of its grid lines: nothing with a theme.
+    fn line(self) -> String {
+        match self {
+            Colours::Theme => String::new(),
+            Colours::Written => format!(
+                "<c:spPr><a:ln><a:solidFill><a:srgbClr val=\"{LINE_GREY}\"/></a:solidFill></a:ln>\
+                 </c:spPr>"
+            ),
+        }
+    }
+}
 
 const ODF_NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" \
      xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" \
@@ -277,15 +320,16 @@ impl Chart {
     }
 
     /// The chart part. References name `sheet`, starting at `first_row`, where
-    /// the data is laid out as in [`Chart::sheet_rows`].
-    pub fn xml(&self, sheet: &str, first_row: u32) -> String {
+    /// the data is laid out as in [`Chart::sheet_rows`]. `colours` says whether
+    /// the package has a theme to take them from.
+    pub fn xml(&self, sheet: &str, first_row: u32, colours: Colours) -> String {
         let last = first_row + self.categories.len() as u32;
         let mut plot = String::new();
         let series: String = self
             .series
             .iter()
             .enumerate()
-            .map(|(k, s)| self.series_xml(k, s, sheet, first_row, last))
+            .map(|(k, s)| self.series_xml(k, s, sheet, first_row, last, colours))
             .collect();
         match self.kind {
             Kind::Bar | Kind::Column => {
@@ -295,7 +339,7 @@ impl Chart {
                     "<c:barChart><c:barDir val=\"{dir}\"/><c:grouping val=\"clustered\"/>\
                      <c:varyColors val=\"0\"/>{series}<c:gapWidth val=\"100\"/>{AX_IDS}\
                      </c:barChart>{}",
-                    axes(self.kind == Kind::Bar)
+                    axes(self.kind == Kind::Bar, colours)
                 );
             }
             Kind::Line => {
@@ -303,7 +347,7 @@ impl Chart {
                     plot,
                     "<c:lineChart><c:grouping val=\"standard\"/><c:varyColors val=\"0\"/>\
                      {series}<c:marker val=\"1\"/>{AX_IDS}</c:lineChart>{}",
-                    axes(false)
+                    axes(false, colours)
                 );
             }
             Kind::Area => {
@@ -313,14 +357,15 @@ impl Chart {
                     plot,
                     "<c:areaChart><c:grouping val=\"standard\"/><c:varyColors val=\"0\"/>\
                      {series}{AX_IDS}</c:areaChart>{}",
-                    axes(false).replace("val=\"between\"", "val=\"midCat\"")
+                    axes(false, colours).replace("val=\"between\"", "val=\"midCat\"")
                 );
             }
             Kind::Scatter => {
                 let _ = write!(
                     plot,
                     "<c:scatterChart><c:scatterStyle val=\"lineMarker\"/>\
-                     <c:varyColors val=\"0\"/>{series}{AX_IDS}</c:scatterChart>{SCATTER_AXES}"
+                     <c:varyColors val=\"0\"/>{series}{AX_IDS}</c:scatterChart>{}",
+                    scatter_axes(colours)
                 );
             }
             Kind::Pie => {
@@ -564,7 +609,15 @@ impl Chart {
         )
     }
 
-    fn series_xml(&self, k: usize, s: &Series, sheet: &str, first: u32, last: u32) -> String {
+    fn series_xml(
+        &self,
+        k: usize,
+        s: &Series,
+        sheet: &str,
+        first: u32,
+        last: u32,
+        colours: Colours,
+    ) -> String {
         let col = num_to_col(k as u32 + 2);
         let (head, start) = (first, first + 1);
         let count = self.categories.len();
@@ -579,7 +632,7 @@ impl Chart {
              <c:formatCode>General</c:formatCode><c:ptCount val=\"{count}\"/>{vals}</c:numCache>\
              </c:numRef>"
         );
-        let accent = format!("accent{}", k % PALETTE.len() + 1);
+        let colour = colours.of(k, "");
         let (look, x, y, smooth) = match self.kind {
             Kind::Scatter => {
                 let mut xs = String::new();
@@ -588,13 +641,13 @@ impl Chart {
                 }
                 (
                     // Points only: the line joining them is not drawn, so the
-                    // marker is given the theme's accent itself, which it would
+                    // marker is given the series' colour itself, which it would
                     // otherwise take from the line.
                     format!(
                         "<c:spPr><a:ln w=\"19050\"><a:noFill/></a:ln></c:spPr>\
                          <c:marker><c:symbol val=\"circle\"/><c:size val=\"6\"/><c:spPr>\
-                         <a:solidFill><a:schemeClr val=\"{accent}\"/></a:solidFill><a:ln>\
-                         <a:solidFill><a:schemeClr val=\"{accent}\"/></a:solidFill></a:ln>\
+                         <a:solidFill>{colour}</a:solidFill><a:ln>\
+                         <a:solidFill>{colour}</a:solidFill></a:ln>\
                          </c:spPr></c:marker>"
                     ),
                     format!(
@@ -611,15 +664,41 @@ impl Chart {
                 for (i, c) in self.categories.iter().enumerate() {
                     let _ = write!(cats, "<c:pt idx=\"{i}\"><c:v>{}</c:v></c:pt>", esc(c));
                 }
-                let look = match kind {
-                    Kind::Line => "<c:marker><c:symbol val=\"circle\"/></c:marker>".to_string(),
-                    // The theme's accent, see-through so that an area behind
-                    // another still shows.
-                    Kind::Area => format!(
-                        "<c:spPr><a:solidFill><a:schemeClr val=\"{accent}\">\
-                         <a:alpha val=\"{AREA_ALPHA}000\"/></a:schemeClr></a:solidFill></c:spPr>"
+                let look = match (kind, colours) {
+                    (Kind::Line, Colours::Theme) => {
+                        "<c:marker><c:symbol val=\"circle\"/></c:marker>".to_string()
+                    }
+                    // 2.25 pt, the width a line has when the theme draws it.
+                    (Kind::Line, Colours::Written) => format!(
+                        "<c:spPr><a:ln w=\"28575\" cap=\"rnd\"><a:solidFill>{colour}</a:solidFill>\
+                         <a:round/></a:ln></c:spPr>\
+                         <c:marker><c:symbol val=\"circle\"/><c:spPr>\
+                         <a:solidFill>{colour}</a:solidFill><a:ln>\
+                         <a:solidFill>{colour}</a:solidFill></a:ln></c:spPr></c:marker>"
                     ),
-                    _ => String::new(),
+                    // The series' colour, see-through so that an area behind
+                    // another still shows.
+                    (Kind::Area, _) => format!(
+                        "<c:spPr><a:solidFill>{}</a:solidFill></c:spPr>",
+                        colours.of(k, &format!("<a:alpha val=\"{AREA_ALPHA}000\"/>"))
+                    ),
+                    (_, Colours::Theme) => String::new(),
+                    // A pie varies its colours by slice, so each slice is told
+                    // its own.
+                    (Kind::Pie, Colours::Written) => {
+                        (0..self.categories.len()).fold(String::new(), |mut points, i| {
+                            let _ = write!(
+                                points,
+                                "<c:dPt><c:idx val=\"{i}\"/><c:bubble3D val=\"0\"/><c:spPr>\
+                                 <a:solidFill>{}</a:solidFill></c:spPr></c:dPt>",
+                                colours.of(i, "")
+                            );
+                            points
+                        })
+                    }
+                    (_, Colours::Written) => {
+                        format!("<c:spPr><a:solidFill>{colour}</a:solidFill></c:spPr>")
+                    }
                 };
                 (
                     look,
@@ -651,34 +730,53 @@ const AREA_ALPHA: u32 = 75;
 const AX_IDS: &str = "<c:axId val=\"50010\"/><c:axId val=\"50020\"/>";
 
 /// The category and value axes; a horizontal bar chart swaps their sides.
-fn axes(horizontal: bool) -> String {
+fn axes(horizontal: bool, colours: Colours) -> String {
     let (cat_pos, val_pos) = if horizontal { ("l", "b") } else { ("b", "l") };
+    let line = colours.line();
+    let grid = grid_lines(colours);
     format!(
         "<c:catAx><c:axId val=\"50010\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling>\
          <c:delete val=\"0\"/><c:axPos val=\"{cat_pos}\"/><c:numFmt formatCode=\"General\" \
          sourceLinked=\"0\"/><c:majorTickMark val=\"out\"/><c:minorTickMark val=\"none\"/>\
-         <c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"50020\"/><c:crosses val=\"autoZero\"/>\
-         <c:auto val=\"1\"/><c:lblAlgn val=\"ctr\"/><c:lblOffset val=\"100\"/>\
+         <c:tickLblPos val=\"nextTo\"/>{line}<c:crossAx val=\"50020\"/>\
+         <c:crosses val=\"autoZero\"/><c:auto val=\"1\"/><c:lblAlgn val=\"ctr\"/><c:lblOffset val=\"100\"/>\
          <c:noMultiLvlLbl val=\"0\"/></c:catAx>\
          <c:valAx><c:axId val=\"50020\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling>\
-         <c:delete val=\"0\"/><c:axPos val=\"{val_pos}\"/><c:majorGridlines/>\
+         <c:delete val=\"0\"/><c:axPos val=\"{val_pos}\"/>{grid}\
          <c:numFmt formatCode=\"General\" sourceLinked=\"0\"/><c:majorTickMark val=\"out\"/>\
-         <c:minorTickMark val=\"none\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"50010\"/>\
-         <c:crosses val=\"autoZero\"/><c:crossBetween val=\"between\"/></c:valAx>"
+         <c:minorTickMark val=\"none\"/><c:tickLblPos val=\"nextTo\"/>{line}\
+         <c:crossAx val=\"50010\"/><c:crosses val=\"autoZero\"/>\
+         <c:crossBetween val=\"between\"/></c:valAx>"
     )
 }
 
+/// A value axis's grid lines.
+fn grid_lines(colours: Colours) -> String {
+    match colours {
+        Colours::Theme => "<c:majorGridlines/>".to_string(),
+        Colours::Written => format!("<c:majorGridlines>{}</c:majorGridlines>", colours.line()),
+    }
+}
+
 /// A scatter chart's two value axes: x along the bottom, y up the left.
-const SCATTER_AXES: &str = "<c:valAx><c:axId val=\"50010\"/><c:scaling>\
-     <c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"b\"/>\
-     <c:numFmt formatCode=\"General\" sourceLinked=\"0\"/><c:majorTickMark val=\"out\"/>\
-     <c:minorTickMark val=\"none\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"50020\"/>\
-     <c:crosses val=\"autoZero\"/><c:crossBetween val=\"midCat\"/></c:valAx>\
-     <c:valAx><c:axId val=\"50020\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling>\
-     <c:delete val=\"0\"/><c:axPos val=\"l\"/><c:majorGridlines/>\
-     <c:numFmt formatCode=\"General\" sourceLinked=\"0\"/><c:majorTickMark val=\"out\"/>\
-     <c:minorTickMark val=\"none\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"50010\"/>\
-     <c:crosses val=\"autoZero\"/><c:crossBetween val=\"midCat\"/></c:valAx>";
+fn scatter_axes(colours: Colours) -> String {
+    let line = colours.line();
+    let grid = grid_lines(colours);
+    format!(
+        "<c:valAx><c:axId val=\"50010\"/><c:scaling>\
+         <c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"b\"/>\
+         <c:numFmt formatCode=\"General\" sourceLinked=\"0\"/><c:majorTickMark val=\"out\"/>\
+         <c:minorTickMark val=\"none\"/><c:tickLblPos val=\"nextTo\"/>{line}\
+         <c:crossAx val=\"50020\"/><c:crosses val=\"autoZero\"/>\
+         <c:crossBetween val=\"midCat\"/></c:valAx>\
+         <c:valAx><c:axId val=\"50020\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling>\
+         <c:delete val=\"0\"/><c:axPos val=\"l\"/>{grid}\
+         <c:numFmt formatCode=\"General\" sourceLinked=\"0\"/><c:majorTickMark val=\"out\"/>\
+         <c:minorTickMark val=\"none\"/><c:tickLblPos val=\"nextTo\"/>{line}\
+         <c:crossAx val=\"50010\"/><c:crosses val=\"autoZero\"/>\
+         <c:crossBetween val=\"midCat\"/></c:valAx>"
+    )
+}
 
 fn odf_float_cell(v: f64) -> String {
     format!(

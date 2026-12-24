@@ -10,7 +10,7 @@
 //! See `README.md` for the tag syntax and the loop placement rules.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use minijinja::value::Value;
 use minijinja::State;
@@ -866,7 +866,7 @@ fn validate_within(
     let rec = records.clone();
     let tx = texts.clone();
     env.add_filter("__probe", move |state: &State, v: Value, id: usize| {
-        if v.is_undefined() {
+        if v.is_undefined() && !prints_as_nothing(&v) {
             let hint = tx.get(id).and_then(|t| suggest::case_hint(state, t));
             if let Ok(mut r) = rec.lock() {
                 r.push((id, Severity::Error, "value is undefined".to_string(), hint));
@@ -877,6 +877,10 @@ fn validate_within(
     let rec = records.clone();
     let tx = texts;
     env.add_filter("__probe_iter", move |state: &State, v: Value, id: usize| {
+        // A strict render loops over it no times.
+        if prints_as_nothing(&v) {
+            return Value::from(Vec::<Value>::new());
+        }
         if v.is_undefined() {
             let hint = tx.get(id).and_then(|t| suggest::case_hint(state, t));
             if let Ok(mut r) = rec.lock() {
@@ -958,6 +962,23 @@ fn validate_within(
         }
     }
     diags
+}
+
+/// True for the undefined value that an inline `if` without `else` gives when
+/// its condition is false, as `{{ drop("column") if hide }}` does. A strict
+/// render prints that one as nothing, so it is no finding, unlike a value the
+/// data does not have. minijinja keeps the two apart but does not say which
+/// one a value is, so a strict environment is asked to print it.
+fn prints_as_nothing(v: &Value) -> bool {
+    static STRICT: LazyLock<minijinja::Environment<'static>> = LazyLock::new(|| {
+        let mut env = minijinja::Environment::new();
+        env.set_undefined_behavior(minijinja::UndefinedBehavior::Strict);
+        env
+    });
+    v.is_undefined()
+        && STRICT
+            .render_str("{{ v }}", minijinja::context! { v => v })
+            .is_ok()
 }
 
 fn dedup(diags: &mut Vec<Diagnostic>) {

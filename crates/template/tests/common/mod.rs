@@ -170,6 +170,41 @@ pub fn docx(body: &str) -> Vec<u8> {
     docx_with(body, "Header text")
 }
 
+/// `package` with a theme part at `theme` that `rels`, the relationships of
+/// its main part, links to. A file saved by Word, Excel or PowerPoint has
+/// one; the builders here write none, as some libraries do.
+pub fn themed(package: &[u8], rels: &str, theme: &str) -> Vec<u8> {
+    let mut parts = entries(package);
+    let link = format!(
+        "<Relationship Id=\"rIdTheme\" Type=\"{R_NS}/theme\" Target=\"theme/theme1.xml\"/></Relationships>"
+    );
+    for (name, data) in &mut parts {
+        if name == rels {
+            *data = String::from_utf8_lossy(data)
+                .replace("</Relationships>", &link)
+                .into_bytes();
+        }
+    }
+    let xml = format!(
+        "{XML_DECL}<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Office\"/>"
+    );
+    parts.push((theme.to_string(), xml.into_bytes()));
+    let parts: Vec<(&str, &[u8])> = parts
+        .iter()
+        .map(|(name, data)| (name.as_str(), data.as_slice()))
+        .collect();
+    zip(&parts)
+}
+
+/// [`docx`] with a theme, as Word saves it.
+pub fn themed_docx(body: &str) -> Vec<u8> {
+    themed(
+        &docx(body),
+        "word/_rels/document.xml.rels",
+        "word/theme/theme1.xml",
+    )
+}
+
 /// The text of each paragraph-like element, in order.
 pub fn paragraphs(xml: &str, para: &str, text: &str) -> Vec<String> {
     let pre = Regex::new(&format!("(?s)<{para}[ >].*?</{para}>")).unwrap();

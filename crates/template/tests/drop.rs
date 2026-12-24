@@ -739,6 +739,40 @@ fn a_pptx_column_narrows_the_frame() {
 }
 
 #[test]
+fn a_docx_column_narrows_a_fixed_width_and_no_other() {
+    // A width in twips is a measure the author chose, like the widths of the
+    // columns that stay, so the table gives up the column's share of it. A
+    // width in percent, or none, is left for Word to share among them.
+    let table = tbl(&[&["a", "b{{ drop(\"column\") }}", "c"], &["1", "2", "3"]]);
+    for (width, after) in [
+        (
+            "<w:tblW w:w=\"9000\" w:type=\"dxa\"/>",
+            "<w:tblW w:w=\"6000\" w:type=\"dxa\"/>",
+        ),
+        (
+            "<w:tblW w:w=\"5000\" w:type=\"pct\"/>",
+            "<w:tblW w:w=\"5000\" w:type=\"pct\"/>",
+        ),
+        (
+            "<w:tblW w:w=\"0\" w:type=\"auto\"/>",
+            "<w:tblW w:w=\"0\" w:type=\"auto\"/>",
+        ),
+    ] {
+        let table = table.replace("<w:tblW w:w=\"0\" w:type=\"auto\"/>", width);
+        let out = render(Format::Docx, &docx(&table), &json!({}));
+        let xml = part(&out, "word/document.xml");
+        assert!(xml.contains(after), "{width}: {xml}");
+        assert_eq!(count("<w:gridCol ", &xml), 2, "{xml}");
+        // The cells that stay keep the widths they had.
+        assert_eq!(
+            count("<w:tcW w:w=\"3000\" w:type=\"dxa\"/>", &xml),
+            4,
+            "{xml}"
+        );
+    }
+}
+
+#[test]
 fn alt_text_can_hold_other_expressions() {
     let bytes = patch(
         PPTX,

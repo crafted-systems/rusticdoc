@@ -53,6 +53,8 @@ grep -o 'KES 28,800.00' out.xml
 
 An empty list removes the row. Tags in two rows repeat both rows as a group, which suits a line with a description under it.
 
+Everything in the row is inside the loop, whatever comes before the opening tag in its cell. A `{% set %}` written there runs once per row and doesn't last past the table, so a [namespace](/docs/templates/calculations/#store-values-with-set-and-namespace) for a total belongs above the row.
+
 ### Paragraphs
 
 Put the opening tag in the first paragraph you want repeated, and the closing tag in the last.
@@ -164,7 +166,9 @@ The file is kept valid after a drop:
 
 ### Columns
 
-`drop("column")` removes that column's cell from every row, and the column from the table's grid. A Word table with a fixed width, a PowerPoint table and an ODP table frame get narrower by the column's width. Everywhere else, the other columns share the width.
+`drop("column")` removes that column's cell from every row, and the column from the table's grid. The columns that stay keep the widths you gave them. So a Word table whose width is fixed, like 16 cm, or automatic gets narrower by the column's width, and so do a PowerPoint table and an ODP table frame. Everywhere else, the other columns share the width, and that includes a Word table whose width is a percentage.
+
+For a Word table that fills the line whichever columns go, set its preferred width to 100% in the table's properties. A fixed width isn't spread over the columns that stay, because that would change widths you set.
 
 A column that a merged cell spans can't be removed, and you get `drop("column") cannot remove column 3: a cell merged across columns spans it`. Either unmerge the cells or put the merged cell's text in a column that stays. The sample invoice's total row spans its first three columns, so its unit price column can't go:
 

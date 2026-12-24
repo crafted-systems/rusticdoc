@@ -1010,3 +1010,145 @@ fn undefined_values_suggest_a_name_that_differs_only_in_case() {
         "{messages:#?}"
     );
 }
+
+/// Asserts that `validate` finds nothing in `doc` and that it renders.
+fn validates_and_renders(doc: &[u8], data: &Value) -> Vec<String> {
+    let diags = validate(Format::Docx, doc, data);
+    assert!(diags.is_empty(), "{diags:#?}");
+    docx_text(&render(Format::Docx, doc, data.clone()))
+}
+
+#[test]
+fn an_inline_if_without_else_validates_as_it_renders() {
+    // The form the docs show for removing a column on a condition.
+    let table = tbl(&[
+        &["Item", "Discount{{ drop(\"column\") if not discount }}"],
+        &[
+            "{% for i in items %}{{ i.name }}",
+            "{{ i.price }}{% endfor %}",
+        ],
+    ]);
+    let doc = docx(&table);
+    for discount in [true, false] {
+        let mut data = items();
+        data["discount"] = json!(discount);
+        let text = validates_and_renders(&doc, &data);
+        assert_eq!(text.contains(&"Discount".to_string()), discount, "{text:?}");
+    }
+
+    // Printed, tested, stored and looped over, the value of a false condition
+    // is nothing.
+    let doc = docx(
+        &(p("[{{ customer.name if customer.gone }}]")
+            + &p("{% if (\"x\" if customer.gone) %}yes{% else %}no{% endif %}")
+            + &p("{% set note = \"vip\" if customer.gone %}[{{ note }}]")
+            + &p("[{% for i in (items if customer.gone) %}{{ i.name }}{% endfor %}]")),
+    );
+    let mut data = items();
+    data["customer"]["gone"] = json!(false);
+    assert_eq!(validates_and_renders(&doc, &data), ["[]", "no", "[]", "[]"]);
+
+    // A name the data does not have is still a finding where it is read.
+    let doc = docx(&p("{{ customer.phone if customer.vip }}"));
+    let diags = validate(Format::Docx, &doc, &items());
+    assert!(
+        diags
+            .iter()
+            .any(|d| d.severity == Severity::Error && d.message.contains("undefined")),
+        "{diags:#?}"
+    );
+    assert!(compile(Format::Docx, &doc)
+        .unwrap()
+        .render(&items())
+        .is_err());
+}
+
+#[test]
+fn blocks_other_than_for_and_if_validate_as_they_render() {
+    let data = json!({"total": 1200, "name": "Ada"});
+    for (body, expected) in [
+        // A whole block in one paragraph.
+        (
+            p("{% macro money(x) %}KES {{ x }}{% endmacro %}") + &p("{{ money(total) }}"),
+            vec!["", "KES 1200"],
+        ),
+        (
+            p("{% with t = total * 2 %}Twice {{ t }}{% endwith %}"),
+            vec!["Twice 2400"],
+        ),
+        (
+            p("{% filter upper %}dear {{ name }}{% endfilter %}"),
+            vec!["DEAR ADA"],
+        ),
+        (
+            p("{% set line %}To {{ name }}{% endset %}{{ line }}"),
+            vec!["To Ada"],
+        ),
+        (
+            p("{% macro box() %}[{{ caller() }}]{% endmacro %}")
+                + &p("{% call box() %}{{ name }}{% endcall %}"),
+            vec!["", "[Ada]"],
+        ),
+    ] {
+        assert_eq!(
+            validates_and_renders(&docx(&body), &data),
+            expected,
+            "{body}"
+        );
+    }
+
+    // One left open is still reported, by the tag that opens it.
+    let doc = docx(&p("{% macro money(x) %}KES {{ x }}"));
+    let diags = validate(Format::Docx, &doc, &data);
+    assert!(
+        diags
+            .iter()
+            .any(|d| d.message.contains("is never closed") && d.message.contains("macro")),
+        "{diags:#?}"
+    );
+    // And so is one whose own text does not parse.
+    let doc = docx(&p("{% with t = %}x{% endwith %}"));
+    let diags = validate(Format::Docx, &doc, &data);
+    assert!(
+        diags.iter().any(|d| d.message.contains("cannot parse tag")),
+        "{diags:#?}"
+    );
+}
+
+#[test]
+fn a_set_in_a_loop_row_belongs_to_the_loop() {
+    // A row loop repeats its whole row, so a `set` before the `for` in the
+    // first cell runs once per row and is out of scope after the table.
+    let total = p("Total {{ ns.total }}");
+    let rows = |header: &str, first: &str| {
+        tbl(&[
+            &[header, "Price"],
+            &[
+                first,
+                "{{ i.price }}{% set ns.total = ns.total + i.qty %}{% endfor %}",
+            ],
+        ])
+    };
+    let inside = docx(
+        &(rows(
+            "Item",
+            "{% set ns = namespace(total=0) %}{% for i in items %}{{ i.name }}",
+        ) + &total),
+    );
+    let err = compile(Format::Docx, &inside)
+        .unwrap()
+        .render(&items())
+        .unwrap_err();
+    assert!(err.message.contains("undefined"), "{err}");
+    assert_eq!(err.location.unwrap().snippet, "{{ ns.total }}");
+
+    // Made in the row above, the namespace carries the total out.
+    let above = docx(
+        &(rows(
+            "Item{% set ns = namespace(total=0) %}",
+            "{% for i in items %}{{ i.name }}",
+        ) + &total),
+    );
+    let text = validates_and_renders(&above, &items());
+    assert_eq!(text.last().map(String::as_str), Some("Total 4"), "{text:?}");
+}

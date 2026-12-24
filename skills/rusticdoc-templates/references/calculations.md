@@ -409,6 +409,14 @@ grep -x '0 3' out.txt
 
 To carry a value out of a loop, use `namespace()` and set its attributes, as the second counter does. A namespace can hold several values, like `namespace(total=0, count=0, last=none)`.
 
+Make the namespace before the loop starts. In an Office template, a loop whose tags sit in one table row [repeats the whole row](office.md#table-rows), so a `{% set %}` in that row is inside the loop even when it comes before the `{% for %}` in the first cell. A namespace made there starts again on every row and is gone after the table, and a total printed below fails with `undefined value`. That's how a row loop is meant to work, so put the `set` in a cell of the header row, or at the end of a paragraph above the table:
+
+| Item`{% set ns = namespace(total=0) %}` | Amount |
+|---|---|
+| `{% for l in lines %}{{ l.name }}` | `{{ l.amount }}{% set ns.total = ns.total + l.amount %}{% endfor %}` |
+
+`Total {{ ns.total }}` in a paragraph under the table then prints the sum. A paragraph that holds only the `set` works too, and stays in the document as an empty paragraph.
+
 A macro is a calculation you name and reuse:
 
 ```text
