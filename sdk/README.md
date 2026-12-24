@@ -42,7 +42,7 @@ A registry never takes the same version twice, and a Go version must never move,
 
 What the build trusts: the generator's image by digest, run without a network; the TypeScript compiler by the lock in `typescript.lock.json`; and Python's `build` 1.3.0 with the setuptools it fetches, which is not locked. The packages are packed and put away before the check installs any client's dependencies; the Rust and Go ones for the check are not locked either. The crate is published without building it again, so no dependency's build script runs beside the token.
 
-The image is copied to Docker Hub by `release.yml` once the variables `DOCKERHUB_IMAGE` (such as `rusticdoc/rusticdoc`) and `DOCKERHUB_USERNAME` and the secret `DOCKERHUB_TOKEN` are set.
+The image is copied to Docker Hub by `release.yml` at each release, with the variables `DOCKERHUB_IMAGE` (`craftedsystems/rusticdoc`) and `DOCKERHUB_USERNAME` and the secret `DOCKERHUB_TOKEN` in the environment `publish`. `dockerhub.yml`, run by hand from `main`, copies a release that is already out. The text for the repository's page there is `deploy/dockerhub.md`, pasted in by hand.
 
 ## Plain HTTP
 
