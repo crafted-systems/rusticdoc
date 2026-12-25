@@ -61,7 +61,7 @@ Before you leave a container running for others, give it credentials, limits and
 
 - [Documentation](https://rusticdoc.com/docs/) and [quickstart](https://rusticdoc.com/docs/start/quickstart/)
 - [API reference](https://rusticdoc.com/docs/reference/api/)
-- [Template gallery](https://rusticdoc.com/docs/gallery/): twelve ready templates with their data
+- [Template gallery](https://rusticdoc.com/docs/gallery/): nineteen ready templates with their data
 - [Source and issues](https://github.com/crafted-systems/rusticdoc)
 - [rusticdoc Cloud](https://rusticdoc.com/docs/cloud/), if you would rather not run it
 
