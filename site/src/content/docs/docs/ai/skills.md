@@ -49,6 +49,24 @@ npx skills add crafted-systems/rusticdoc
 
 This installs the three skills for the assistants it finds on your machine, and `npx skills update` updates them. It needs Node.js, and it installs from the default branch, which can run ahead of the latest release.
 
+### In Claude Code, as a plugin
+
+The repository is also a plugin marketplace for Claude Code, with the three skills as one plugin named `rusticdoc`. In Claude Code:
+
+```text
+/plugin marketplace add crafted-systems/rusticdoc
+/plugin install rusticdoc@crafted-systems
+```
+
+Or from a shell:
+
+```bash
+claude plugin marketplace add crafted-systems/rusticdoc
+claude plugin install rusticdoc@crafted-systems
+```
+
+The skills then show as `rusticdoc:rusticdoc-templates`, `rusticdoc:rusticdoc-api` and `rusticdoc:rusticdoc-cloud`. Like the skills CLI, the plugin follows the default branch. `claude plugin update rusticdoc@crafted-systems` fetches the latest, and you can turn on automatic updates for the marketplace under `/plugin`, Marketplaces.
+
 ### From a release
 
 Every [release](https://github.com/crafted-systems/rusticdoc/releases) from 0.1.4 on has `rusticdoc-templates.skill` and `rusticdoc-api.skill` attached, and releases from 0.10.0 on have `rusticdoc-cloud.skill` too, each listed in the release's `SHA256SUMS`. Each is a zip with one folder, so unzipping it gives `<folder>/rusticdoc-templates/SKILL.md`:
@@ -99,7 +117,7 @@ The repository has an eval set of 20 template requests in [`test/skills/`](https
 - **Render in chat apps against your own service.** claude.ai, Claude Desktop and ChatGPT can't reach a service on your network. With rusticdoc Cloud they can render through the [MCP server](/docs/mcp/).
 - **Guarantee the syntax.** A skill makes the right syntax likely, not certain. That's why the skill treats validation as a required step.
 - **Check Word's layout.** Previews come from LibreOffice, and Word can lay a page out slightly differently.
-- **Keep themselves current through a plugin manager.** Update with `npx skills update` or a newer release's zips.
+- **Keep themselves current when installed from a release.** Unzipped skills stay as they are until you unzip a newer release's. Installed with the skills CLI, `npx skills update` updates them, and the Claude Code plugin updates through `/plugin`.
 
 ## Security
 

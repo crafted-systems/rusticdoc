@@ -183,6 +183,13 @@ See the [CLI reference](https://rusticdoc.com/docs/reference/cli/).
 npx skills add crafted-systems/rusticdoc
 ```
 
+In Claude Code they also install as one plugin:
+
+```text
+/plugin marketplace add crafted-systems/rusticdoc
+/plugin install rusticdoc@crafted-systems
+```
+
 Clients generated from `openapi.json` are published with each release: `@crafted-systems/rusticdoc` on npm, `rusticdoc-client` on crates.io and the Go module `github.com/crafted-systems/rusticdoc/sdk/go`. The Python one is not on PyPI yet. See [agent skills](https://rusticdoc.com/docs/ai/skills/) and [SDKs](https://rusticdoc.com/docs/project/sdks/).
 
 ## ☁️ Rather not run it?
