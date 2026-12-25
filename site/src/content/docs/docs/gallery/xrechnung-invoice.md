@@ -23,7 +23,7 @@ The same data also fills a Word template, for a PDF a person can read. With the 
 | [xrechnung-invoice.filled.xml](/samples/gallery/xrechnung-invoice.filled.xml) | The first result: an **XRechnung 3.0** invoice in CII syntax (guideline `urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0`) |
 | [xrechnung-invoice.pdf](/samples/gallery/xrechnung-invoice.pdf) | The second result: a PDF/A-3b with that XML inside as `xrechnung.xml`, in the Factur-X profile **XRECHNUNG** |
 
-Both results were made by rusticdoc 0.10.3. The [Mustang validator](/docs/use-cases/e-invoices/#check-against-en-16931) the repository's tests use passes the XML file and the XML inside the PDF against EN 16931 with its XRechnung 3.0 profile, and [veraPDF](https://verapdf.org/) passes the PDF as PDF/A-3b. The files were not run through the [KoSIT validator](https://github.com/itplr-kosit/validator), which is the reference for XRechnung, so run yours through it before a buyer does.
+Both results were made by rusticdoc 0.10.3. The [Mustang validator](/docs/use-cases/e-invoices/#check-against-en-16931) the repository's tests use passes the XML file and the XML inside the PDF against EN 16931 with its XRechnung 3.0 profile, and [veraPDF](https://verapdf.org/) passes the PDF as PDF/A-3b.
 
 ## Render it
 

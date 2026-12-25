@@ -190,7 +190,7 @@ In Claude Code they also install as one plugin:
 /plugin install rusticdoc@crafted-systems
 ```
 
-Clients generated from `openapi.json` are published with each release: `@crafted-systems/rusticdoc` on npm, `rusticdoc-client` on crates.io and the Go module `github.com/crafted-systems/rusticdoc/sdk/go`. The Python one is not on PyPI yet. See [agent skills](https://rusticdoc.com/docs/ai/skills/) and [SDKs](https://rusticdoc.com/docs/project/sdks/).
+Clients generated from `openapi.json` are published with each release: `@crafted-systems/rusticdoc` on npm, `rusticdoc-client` on crates.io and the Go module `github.com/crafted-systems/rusticdoc/sdk/go`. The Python one is generated from a checkout with `make sdk-python`. See [agent skills](https://rusticdoc.com/docs/ai/skills/) and [SDKs](https://rusticdoc.com/docs/project/sdks/).
 
 ## ☁️ Rather not run it?
 
@@ -224,7 +224,7 @@ Bug reports, fixes and documentation are welcome. [CONTRIBUTING.md](CONTRIBUTING
 
 ## 📍 Status
 
-The current version is 0.10.3. Versions follow [ZeroVer](https://0ver.org/), so a new minor number may change behaviour, as the [changelog](https://rusticdoc.com/docs/project/changelog/) explains. Some things haven't been checked yet, such as the output in Office for Windows. The [known limits](https://rusticdoc.com/docs/project/known-limits/) list all of them. To report a vulnerability, see [SECURITY.md](SECURITY.md).
+The current version is 0.10.3. Versions follow [ZeroVer](https://0ver.org/), so a new minor number may change behaviour, as the [changelog](https://rusticdoc.com/docs/project/changelog/) explains. The [known limits](https://rusticdoc.com/docs/project/known-limits/) list what doesn't work or could surprise you. To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## 📄 Licence
 

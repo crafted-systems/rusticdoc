@@ -304,7 +304,7 @@
         },
         "sdk": {
           "q": "Gibt es ein SDK?",
-          "a": "Noch nicht. Jeder HTTP-Client funktioniert, weil jede Anfrage ein einzelnes Multipart-Formular ist. Wenn Sie einen Client generieren möchten, steht die OpenAPI-Beschreibung bereit."
+          "a": "Ja, für TypeScript, Rust und Go, veröffentlicht mit jedem Release. Jeder HTTP-Client funktioniert ebenfalls, weil jede Anfrage ein einzelnes Multipart-Formular ist."
         }
       }
     },

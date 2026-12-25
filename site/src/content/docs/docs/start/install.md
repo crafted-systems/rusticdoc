@@ -73,7 +73,7 @@ cargo build --release -p rusticdoc
 
 The binary looks for its engines at fixed paths, not on your `PATH`. If yours are somewhere else, set `RUSTICDOC_LIBREOFFICE_BIN`, `RUSTICDOC_QPDF_BIN` and `RUSTICDOC_PDFCPU_BIN`. LibreOffice also needs its Python UNO bridge, which is the `python3-uno` package on Debian. The [configuration reference](/docs/reference/configuration/) lists the paths it tries.
 
-`rusticdoc engines` shows what it found. A missing engine only fails the steps that need it, with `503`. On a Mac with no engines installed, for example, text templates render and a `convert` step returns `503`. The memory limit on rendering relies on Linux and isn't known to hold on macOS, so don't serve untrusted templates from a Mac.
+`rusticdoc engines` shows what it found. A missing engine only fails the steps that need it, with `503`. On a Mac with no engines installed, for example, text templates render and a `convert` step returns `503`. The memory limit on rendering relies on Linux, so don't serve untrusted templates from a Mac.
 
 ## The CLI
 

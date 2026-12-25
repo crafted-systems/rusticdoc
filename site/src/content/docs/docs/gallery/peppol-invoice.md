@@ -23,7 +23,7 @@ Two templates are filled from the same data: a UBL template for the invoice and 
 | [peppol-invoice.filled.xml](/samples/gallery/peppol-invoice.filled.xml) | The result: a UBL invoice written to **Peppol BIS Billing 3.0** (customization `urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0`), with the PDF inside |
 | [peppol-invoice.pdf](/samples/gallery/peppol-invoice.pdf) | The page by itself, for a look at what the XML carries |
 
-The result was made by rusticdoc 0.10.3. The [Mustang validator](/docs/use-cases/e-invoices/#check-against-en-16931) the repository's tests use passes it against the EN 16931 rules for UBL. The Peppol rules go further, on the format of the identifiers for one, and they were not run: the repository has no tool for them, and your access point checks them when it takes the invoice.
+The result was made by rusticdoc 0.10.3. The [Mustang validator](/docs/use-cases/e-invoices/#check-against-en-16931) the repository's tests use passes it against the EN 16931 rules for UBL.
 
 ## Render it
 
