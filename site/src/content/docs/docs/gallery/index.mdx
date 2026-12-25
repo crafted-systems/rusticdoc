@@ -1,7 +1,7 @@
 ---
 title: Template gallery
-seoTitle: "Template gallery: twelve Word templates with data and PDFs"
-description: Twelve ready Word templates, from an invoice to a tenancy agreement, each with the JSON that fills it, the PDF rusticdoc makes and the request that renders it.
+seoTitle: "Template gallery: Word, Excel, HTML and e-invoice templates with their data"
+description: Nineteen ready templates, from a Word invoice to a Factur-X invoice, an Excel timesheet and an HTML email, each with the JSON that fills it, the file rusticdoc makes and the request that renders it.
 sidebar:
   order: 0
   label: All templates
@@ -21,10 +21,29 @@ import offer_letter from '../../../../assets/gallery/offer-letter.png';
 import tenancy_agreement from '../../../../assets/gallery/tenancy-agreement.png';
 import school_fee_statement from '../../../../assets/gallery/school-fee-statement.png';
 import loan_repayment_schedule from '../../../../assets/gallery/loan-repayment-schedule.png';
+import gift_voucher from '../../../../assets/gallery/gift-voucher.png';
+import sales_report from '../../../../assets/gallery/sales-report.png';
+import factur_x_invoice from '../../../../assets/gallery/factur-x-invoice.png';
+import xrechnung_invoice from '../../../../assets/gallery/xrechnung-invoice.png';
+import peppol_invoice from '../../../../assets/gallery/peppol-invoice.png';
+import timesheet from '../../../../assets/gallery/timesheet.png';
+import order_confirmation from '../../../../assets/gallery/order-confirmation.png';
 
-Twelve documents a business sends, each as a Word template you can download, the JSON that fills it and the PDF rusticdoc makes of the two. Every page has the `curl` request that renders its template, on rusticdoc Cloud or on your own container, and the tags the template uses, each with what it does.
+Nineteen documents a business sends, each as a template you can download, the JSON that fills it and the file rusticdoc makes of the two. Every page has the `curl` request that renders its template, on rusticdoc Cloud or on your own container, and the tags the template uses, each with what it does.
 
-The templates are ordinary `.docx` files, so open one in Word or LibreOffice, change the layout and keep the tags. The people and companies in the sample data are invented. Six of the templates carry Kenyan data, in shillings and with M-PESA details, and six are from elsewhere, mostly in euros and pounds.
+The gallery has five parts:
+
+- [Word templates as PDFs](#word-templates-as-pdfs): twelve everyday documents, from an invoice to a tenancy agreement.
+- [Fonts of your own](#fonts-of-your-own): a template set in fonts the service doesn't have, which travel with the request.
+- [HTML and CSS with their own assets](#html-and-css-with-their-own-assets): a report whose stylesheet, pictures and fonts are sent as assets.
+- [E-invoices](#e-invoices-factur-x-zugferd-xrechnung-and-peppol): Factur-X and ZUGFeRD, XRechnung and Peppol.
+- [Results that aren't PDFs](#results-that-arent-pdfs): an Excel workbook, an email and XML.
+
+Every file a page links to was made by the released service, and none by hand. The people and companies in the sample data are invented.
+
+## Word templates as PDFs
+
+The templates are ordinary `.docx` files, so open one in Word or LibreOffice, change the layout and keep the tags. Six of them carry Kenyan data, in shillings and with M-PESA details, and six are from elsewhere, mostly in euros and pounds.
 
 <GalleryGrid>
   <GalleryCard title="Invoice" description="Line items, a total and a payment QR code, in Kenya shillings." href="/docs/gallery/invoice/" image={invoice} />
@@ -41,9 +60,9 @@ The templates are ordinary `.docx` files, so open one in Word or LibreOffice, ch
   <GalleryCard title="Loan repayment schedule" description="An amortisation table with totals and a chart of principal and interest." href="/docs/gallery/loan-repayment-schedule/" image={loan_repayment_schedule} />
 </GalleryGrid>
 
-## Render one
+### Render one
 
-Every template renders the same way: send the `.docx` in `template`, the JSON in `data`, and `steps=convert` for a PDF. This is the receipt, on a container started as the [quickstart](/docs/start/quickstart/) shows:
+Each of these twelve renders the same way: send the `.docx` in `template`, the JSON in `data`, and `steps=convert` for a PDF. This is the receipt, on a container started as the [quickstart](/docs/start/quickstart/) shows:
 
 ```bash
 curl -O https://rusticdoc.com/samples/gallery/receipt.docx
@@ -58,25 +77,69 @@ head -c 5 receipt.pdf
 
 On rusticdoc Cloud the address is `https://api.rusticdoc.com/v1/render` and the request carries your key, as each template's page shows.
 
+## Fonts of your own
+
+A document keeps its look only when the service has its fonts. This voucher is set in two families the service's image doesn't hold. They go with the request as a ZIP, its [font library](/docs/guides/fonts/#send-a-font-library), and its page shows the PDF with and without them. Both families are under the SIL Open Font License, and the ZIP carries the licence texts.
+
+<GalleryGrid>
+  <GalleryCard title="Gift voucher" description="A landscape A5 voucher in two fonts that travel with the request, with a QR code." href="/docs/gallery/gift-voucher/" image={gift_voucher} />
+</GalleryGrid>
+
+## HTML and CSS with their own assets
+
+An HTML template is laid out by [Fagus](/docs/guides/html/), the service's own HTML engine, and everything it uses comes with the request as [`assets`](/docs/guides/html/#assets): a stylesheet, two SVG pictures and three font files. The page has a running title, page numbers and a table whose heading repeats on each page.
+
+<GalleryGrid>
+  <GalleryCard title="Sales report" description="A three-page monthly report in HTML and CSS, with its own stylesheet, pictures and fonts." href="/docs/gallery/sales-report/" image={sales_report} />
+</GalleryGrid>
+
+## E-invoices: Factur-X, ZUGFeRD, XRechnung and Peppol
+
+An e-invoice is XML that software reads, with or without a PDF for people. Each of these fills a Word template and an XML template from one JSON file, and each page says which profile its result is and how it was checked.
+
+<GalleryGrid>
+  <GalleryCard title="Factur-X and ZUGFeRD invoice" description="A French invoice as a PDF/A-3b with factur-x.xml inside, in the EN 16931 profile." href="/docs/gallery/factur-x-invoice/" image={factur_x_invoice} />
+  <GalleryCard title="XRechnung invoice" description="A German invoice to a public buyer: XRechnung 3.0 XML, and a PDF that carries it." href="/docs/gallery/xrechnung-invoice/" image={xrechnung_invoice} />
+  <GalleryCard title="Peppol invoice" description="A Belgian invoice as Peppol BIS Billing 3.0 UBL, with the PDF inside the XML." href="/docs/gallery/peppol-invoice/" image={peppol_invoice} />
+</GalleryGrid>
+
+| Result | Standard and profile | Made with |
+|---|---|---|
+| [factur-x-invoice.pdf](/samples/gallery/factur-x-invoice.pdf) | Factur-X 1.0, which is also ZUGFeRD 2, profile EN 16931: a PDF/A-3b with CII XML inside | `steps=convert,factur-x` |
+| [xrechnung-invoice.filled.xml](/samples/gallery/xrechnung-invoice.filled.xml) | XRechnung 3.0 in CII syntax, XML alone | An XML template and no steps |
+| [xrechnung-invoice.pdf](/samples/gallery/xrechnung-invoice.pdf) | The same XML in a PDF/A-3b, profile XRECHNUNG | `steps=convert,factur-x` and `facturxConformanceLevel=XRECHNUNG` |
+| [peppol-invoice.filled.xml](/samples/gallery/peppol-invoice.filled.xml) | Peppol BIS Billing 3.0 in UBL 2.1, with the PDF inside | `steps=convert,ubl` |
+
+## Results that aren't PDFs
+
+Without a `convert` step, a template comes back filled in its own format, and `convert` can make more than PDFs. The Excel template returns a workbook with working formulas, and the HTML template returns an email ready to hand to a mail server. The [XRechnung](/docs/gallery/xrechnung-invoice/) and [Peppol](/docs/gallery/peppol-invoice/) invoices above return XML.
+
+<GalleryGrid>
+  <GalleryCard title="Timesheet" description="An Excel template in, an Excel workbook out: a column for each day and a sheet for each person." href="/docs/gallery/timesheet/" image={timesheet} />
+  <GalleryCard title="Order confirmation email" description="An HTML template in, an .eml out, with the subject set and the logo inside the message." href="/docs/gallery/order-confirmation/" image={order_confirmation} />
+</GalleryGrid>
+
+Any Word template here returns a filled `.docx` when you leave `steps=convert` out, so a person can edit the document before it goes anywhere.
+
 ## Find a template by what it uses
 
-Between them, the templates use every part of the [template language](/docs/templates/cheat-sheet/) that a Word document can use. Each row names one, links to where it is explained, and lists the templates to open for a working example. The table is made from the templates themselves, so it can't drift from them.
+Between them, the templates use every part of the [template language](/docs/templates/cheat-sheet/) that a Word document can use, and the parts that only a workbook or a text template has. Each row names one, links to where it is explained, and lists the templates to open for a working example. The table is made from the templates themselves, so it can't drift from them.
 
 ### Values
 
 | What | Where to see it |
 |---|---|
 | [A position in a list: `items[0]`, `items[-1]`](/docs/templates/syntax/#expressions) | [Certificate](/docs/gallery/certificate/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/) |
-| [Part of a list or of text: `[:3]`, `[:-1]`](/docs/templates/syntax/#expressions) | [Delivery note](/docs/gallery/delivery-note/), [Tenancy agreement](/docs/gallery/tenancy-agreement/) |
+| [Part of a list or of text: `[:3]`, `[:-1]`](/docs/templates/syntax/#expressions) | [Delivery note](/docs/gallery/delivery-note/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [Gift voucher](/docs/gallery/gift-voucher/) |
 | [Text joined with `~`](/docs/templates/syntax/#expressions) | [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Customer statement](/docs/gallery/customer-statement/), [Certificate](/docs/gallery/certificate/), [School fee statement](/docs/gallery/school-fee-statement/) |
-| [One of two values: `a if … else b`](/docs/templates/conditions/#inline-conditions) | [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Delivery note](/docs/gallery/delivery-note/), [Customer statement](/docs/gallery/customer-statement/), [Certificate](/docs/gallery/certificate/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/) |
+| [One of two values: `a if … else b`](/docs/templates/conditions/#inline-conditions) | [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Delivery note](/docs/gallery/delivery-note/), [Customer statement](/docs/gallery/customer-statement/), [Certificate](/docs/gallery/certificate/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/), [Sales report](/docs/gallery/sales-report/), [Order confirmation email](/docs/gallery/order-confirmation/) |
 | [The first value that is true: `a or b`](/docs/templates/conditions/#inline-conditions) | [Certificate](/docs/gallery/certificate/) |
 | [A code turned into a label: `{…}[code]`](/docs/templates/conditions/#choose-between-several-cases) | [Receipt](/docs/gallery/receipt/) |
-| [A comment: `{# … #}`](/docs/templates/syntax/#tags) | [Receipt](/docs/gallery/receipt/), [Payslip](/docs/gallery/payslip/) |
-| [A named value: `{% set %}`](/docs/templates/calculations/#store-values-with-set-and-namespace) | [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Payslip](/docs/gallery/payslip/), [Customer statement](/docs/gallery/customer-statement/), [Certificate](/docs/gallery/certificate/), [Offer letter](/docs/gallery/offer-letter/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/) |
-| [A value carried out of a loop: `namespace`](/docs/templates/calculations/#store-values-with-set-and-namespace) | [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Customer statement](/docs/gallery/customer-statement/) |
+| [A comment: `{# … #}`](/docs/templates/syntax/#tags) | [Receipt](/docs/gallery/receipt/), [Payslip](/docs/gallery/payslip/), [Factur-X and ZUGFeRD invoice](/docs/gallery/factur-x-invoice/), [XRechnung invoice](/docs/gallery/xrechnung-invoice/), [Peppol invoice](/docs/gallery/peppol-invoice/), [Sales report](/docs/gallery/sales-report/), [Order confirmation email](/docs/gallery/order-confirmation/) |
+| [A named value: `{% set %}`](/docs/templates/calculations/#store-values-with-set-and-namespace) | [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Payslip](/docs/gallery/payslip/), [Customer statement](/docs/gallery/customer-statement/), [Certificate](/docs/gallery/certificate/), [Offer letter](/docs/gallery/offer-letter/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/), [Factur-X and ZUGFeRD invoice](/docs/gallery/factur-x-invoice/), [XRechnung invoice](/docs/gallery/xrechnung-invoice/), [Peppol invoice](/docs/gallery/peppol-invoice/) |
+| [A value carried out of a loop: `namespace`](/docs/templates/calculations/#store-values-with-set-and-namespace) | [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Customer statement](/docs/gallery/customer-statement/), [Factur-X and ZUGFeRD invoice](/docs/gallery/factur-x-invoice/), [XRechnung invoice](/docs/gallery/xrechnung-invoice/), [Peppol invoice](/docs/gallery/peppol-invoice/), [Sales report](/docs/gallery/sales-report/), [Order confirmation email](/docs/gallery/order-confirmation/) |
 | [A macro from a partial: `{% import %}`](/docs/templates/syntax/#use-other-templates) | [Payslip](/docs/gallery/payslip/) |
-| [Python-style methods: `.split()`](/docs/templates/filters/#methods) | [Offer letter](/docs/gallery/offer-letter/) |
+| [Python-style methods: `.split()`](/docs/templates/filters/#methods) | [Offer letter](/docs/gallery/offer-letter/), [Order confirmation email](/docs/gallery/order-confirmation/) |
 | [An object made in the template: `dict()`](/docs/templates/filters/#functions) | [Customer statement](/docs/gallery/customer-statement/) |
 
 ### Missing values
@@ -85,24 +148,24 @@ Between them, the templates use every part of the [template language](/docs/temp
 |---|---|
 | [A stand-in for a missing value: `default`](/docs/templates/syntax/#missing-values-are-errors) | [Receipt](/docs/gallery/receipt/), [Delivery note](/docs/gallery/delivery-note/), [Offer letter](/docs/gallery/offer-letter/) |
 | [A stand-in for an empty one too: `default(…, true)`](/docs/templates/syntax/#null-isnt-missing) | [Delivery note](/docs/gallery/delivery-note/), [Offer letter](/docs/gallery/offer-letter/) |
-| [`is defined`](/docs/templates/conditions/#tests) | [Purchase order](/docs/gallery/purchase-order/), [Payslip](/docs/gallery/payslip/) |
-| [`is empty`, `is not empty`](/docs/templates/conditions/#empty) | [Delivery note](/docs/gallery/delivery-note/) |
+| [`is defined`](/docs/templates/conditions/#tests) | [Purchase order](/docs/gallery/purchase-order/), [Payslip](/docs/gallery/payslip/), [Factur-X and ZUGFeRD invoice](/docs/gallery/factur-x-invoice/), [XRechnung invoice](/docs/gallery/xrechnung-invoice/), [Peppol invoice](/docs/gallery/peppol-invoice/), [Order confirmation email](/docs/gallery/order-confirmation/) |
+| [`is empty`, `is not empty`](/docs/templates/conditions/#empty) | [Delivery note](/docs/gallery/delivery-note/), [Gift voucher](/docs/gallery/gift-voucher/), [Timesheet](/docs/gallery/timesheet/) |
 
 ### Loops
 
 | What | Where to see it |
 |---|---|
-| [A table row for each item](/docs/templates/office/#table-rows) | [Invoice](/docs/gallery/invoice/), [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Delivery note](/docs/gallery/delivery-note/), [Payslip](/docs/gallery/payslip/), [Customer statement](/docs/gallery/customer-statement/), [Offer letter](/docs/gallery/offer-letter/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/) |
+| [A table row for each item](/docs/templates/office/#table-rows) | [Invoice](/docs/gallery/invoice/), [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Delivery note](/docs/gallery/delivery-note/), [Payslip](/docs/gallery/payslip/), [Customer statement](/docs/gallery/customer-statement/), [Offer letter](/docs/gallery/offer-letter/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/), [Factur-X and ZUGFeRD invoice](/docs/gallery/factur-x-invoice/), [XRechnung invoice](/docs/gallery/xrechnung-invoice/), [Peppol invoice](/docs/gallery/peppol-invoice/) |
 | [Two rows for each item](/docs/templates/office/#table-rows) | [Quotation](/docs/gallery/quotation/) |
 | [Paragraphs for each item](/docs/templates/office/#paragraphs) | [Tenancy agreement](/docs/gallery/tenancy-agreement/) |
 | [A table for each item](/docs/templates/office/#a-loop-around-a-table) | [Tenancy agreement](/docs/gallery/tenancy-agreement/) |
-| [Items in one line of text](/docs/templates/office/#text-in-one-paragraph) | [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Delivery note](/docs/gallery/delivery-note/), [Certificate](/docs/gallery/certificate/) |
+| [Items in one line of text](/docs/templates/office/#text-in-one-paragraph) | [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Delivery note](/docs/gallery/delivery-note/), [Certificate](/docs/gallery/certificate/), [Factur-X and ZUGFeRD invoice](/docs/gallery/factur-x-invoice/), [XRechnung invoice](/docs/gallery/xrechnung-invoice/), [Peppol invoice](/docs/gallery/peppol-invoice/) |
 | [A loop inside a loop](/docs/templates/office/#else-and-elif) | [Purchase order](/docs/gallery/purchase-order/), [Tenancy agreement](/docs/gallery/tenancy-agreement/) |
 | [Only the items that pass a test: `for … if`](/docs/templates/syntax/#loops) | [Quotation](/docs/gallery/quotation/), [Delivery note](/docs/gallery/delivery-note/) |
 | [Words for an empty list: `{% else %}`](/docs/templates/syntax/#loops) | [Delivery note](/docs/gallery/delivery-note/) |
-| [The names and values of an object: `\| items`](/docs/templates/syntax/#loops) | [Payslip](/docs/gallery/payslip/) |
+| [The names and values of an object: `\| items`](/docs/templates/syntax/#loops) | [Payslip](/docs/gallery/payslip/), [Factur-X and ZUGFeRD invoice](/docs/gallery/factur-x-invoice/) |
 | [A run of numbers: `range()`](/docs/templates/filters/#functions) | [School fee statement](/docs/gallery/school-fee-statement/) |
-| [`loop.index`](/docs/templates/syntax/#loops) | [Quotation](/docs/gallery/quotation/), [Tenancy agreement](/docs/gallery/tenancy-agreement/) |
+| [`loop.index`](/docs/templates/syntax/#loops) | [Quotation](/docs/gallery/quotation/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [Factur-X and ZUGFeRD invoice](/docs/gallery/factur-x-invoice/), [XRechnung invoice](/docs/gallery/xrechnung-invoice/), [Peppol invoice](/docs/gallery/peppol-invoice/), [Sales report](/docs/gallery/sales-report/) |
 | [`loop.first`, `loop.last`](/docs/templates/syntax/#loops) | [Delivery note](/docs/gallery/delivery-note/), [Customer statement](/docs/gallery/customer-statement/), [Certificate](/docs/gallery/certificate/), [School fee statement](/docs/gallery/school-fee-statement/) |
 | [`loop.length`, `loop.revindex`](/docs/templates/syntax/#loops) | [Certificate](/docs/gallery/certificate/), [School fee statement](/docs/gallery/school-fee-statement/) |
 | [The item before: `loop.previtem`](/docs/templates/calculations/#running-totals) | [Customer statement](/docs/gallery/customer-statement/) |
@@ -113,17 +176,17 @@ Between them, the templates use every part of the [template language](/docs/temp
 
 | What | Where to see it |
 |---|---|
-| [Text kept or left out](/docs/templates/conditions/#blocks) | [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Delivery note](/docs/gallery/delivery-note/), [Payslip](/docs/gallery/payslip/), [Customer statement](/docs/gallery/customer-statement/), [Certificate](/docs/gallery/certificate/), [Offer letter](/docs/gallery/offer-letter/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/) |
+| [Text kept or left out](/docs/templates/conditions/#blocks) | [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Delivery note](/docs/gallery/delivery-note/), [Payslip](/docs/gallery/payslip/), [Customer statement](/docs/gallery/customer-statement/), [Certificate](/docs/gallery/certificate/), [Offer letter](/docs/gallery/offer-letter/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/), [Gift voucher](/docs/gallery/gift-voucher/), [Factur-X and ZUGFeRD invoice](/docs/gallery/factur-x-invoice/), [XRechnung invoice](/docs/gallery/xrechnung-invoice/), [Peppol invoice](/docs/gallery/peppol-invoice/) |
 | [A table row kept or removed](/docs/templates/conditions/#conditions-in-office-templates) | [Quotation](/docs/gallery/quotation/), [School fee statement](/docs/gallery/school-fee-statement/) |
 | [Paragraphs kept or removed](/docs/templates/conditions/#conditions-in-office-templates) | [Purchase order](/docs/gallery/purchase-order/), [Offer letter](/docs/gallery/offer-letter/) |
 | [A table kept or removed with the text around it](/docs/templates/office/#a-loop-around-a-table) | [Quotation](/docs/gallery/quotation/), [School fee statement](/docs/gallery/school-fee-statement/) |
 | [Several cases: `{% elif %}`](/docs/templates/conditions/#choose-between-several-cases) | [Receipt](/docs/gallery/receipt/), [Purchase order](/docs/gallery/purchase-order/), [Customer statement](/docs/gallery/customer-statement/), [Certificate](/docs/gallery/certificate/), [Offer letter](/docs/gallery/offer-letter/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/) |
-| [`and`, `or`, `not`](/docs/templates/conditions/#combine-conditions) | [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Delivery note](/docs/gallery/delivery-note/), [Offer letter](/docs/gallery/offer-letter/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [School fee statement](/docs/gallery/school-fee-statement/) |
+| [`and`, `or`, `not`](/docs/templates/conditions/#combine-conditions) | [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Delivery note](/docs/gallery/delivery-note/), [Offer letter](/docs/gallery/offer-letter/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [School fee statement](/docs/gallery/school-fee-statement/), [Gift voucher](/docs/gallery/gift-voucher/), [Timesheet](/docs/gallery/timesheet/) |
 | [A chained comparison: `0 < days <= 30`](/docs/templates/conditions/#combine-conditions) | [Customer statement](/docs/gallery/customer-statement/) |
 | [Membership: `in`, `not in`](/docs/templates/conditions/#membership) | [Tenancy agreement](/docs/gallery/tenancy-agreement/) |
 | [Tests: `is startingwith`, `is divisibleby`](/docs/templates/conditions/#tests) | [Customer statement](/docs/gallery/customer-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/) |
 | [`drop("row")`](/docs/templates/office/#remove-an-element) | [Quotation](/docs/gallery/quotation/) |
-| [`drop("paragraph")`](/docs/templates/office/#remove-an-element) | [Offer letter](/docs/gallery/offer-letter/), [Tenancy agreement](/docs/gallery/tenancy-agreement/) |
+| [`drop("paragraph")`](/docs/templates/office/#remove-an-element) | [Offer letter](/docs/gallery/offer-letter/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [Gift voucher](/docs/gallery/gift-voucher/), [Factur-X and ZUGFeRD invoice](/docs/gallery/factur-x-invoice/), [XRechnung invoice](/docs/gallery/xrechnung-invoice/), [Peppol invoice](/docs/gallery/peppol-invoice/) |
 | [`drop("column")`](/docs/templates/office/#columns) | [Delivery note](/docs/gallery/delivery-note/) |
 | [`drop("table")`](/docs/templates/office/#remove-an-element) | [School fee statement](/docs/gallery/school-fee-statement/) |
 
@@ -132,9 +195,9 @@ Between them, the templates use every part of the [template language](/docs/temp
 | What | Where to see it |
 |---|---|
 | [`currency` with a code](/docs/templates/filters/#currency) | [Invoice](/docs/gallery/invoice/), [Receipt](/docs/gallery/receipt/), [Payslip](/docs/gallery/payslip/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/) |
-| [`currency` from the template's settings](/docs/templates/filters/#currency) | [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Customer statement](/docs/gallery/customer-statement/), [Offer letter](/docs/gallery/offer-letter/) |
-| [`number`](/docs/templates/filters/#number) | [Receipt](/docs/gallery/receipt/), [Delivery note](/docs/gallery/delivery-note/), [Payslip](/docs/gallery/payslip/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/) |
-| [`date` with a format](/docs/templates/filters/#date) | [Invoice](/docs/gallery/invoice/), [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Delivery note](/docs/gallery/delivery-note/), [Payslip](/docs/gallery/payslip/), [Customer statement](/docs/gallery/customer-statement/), [Certificate](/docs/gallery/certificate/), [Offer letter](/docs/gallery/offer-letter/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/) |
+| [`currency` from the template's settings](/docs/templates/filters/#currency) | [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Customer statement](/docs/gallery/customer-statement/), [Offer letter](/docs/gallery/offer-letter/), [Factur-X and ZUGFeRD invoice](/docs/gallery/factur-x-invoice/), [XRechnung invoice](/docs/gallery/xrechnung-invoice/), [Peppol invoice](/docs/gallery/peppol-invoice/), [Sales report](/docs/gallery/sales-report/), [Order confirmation email](/docs/gallery/order-confirmation/) |
+| [`number`](/docs/templates/filters/#number) | [Receipt](/docs/gallery/receipt/), [Delivery note](/docs/gallery/delivery-note/), [Payslip](/docs/gallery/payslip/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/), [Gift voucher](/docs/gallery/gift-voucher/), [Factur-X and ZUGFeRD invoice](/docs/gallery/factur-x-invoice/), [XRechnung invoice](/docs/gallery/xrechnung-invoice/), [Peppol invoice](/docs/gallery/peppol-invoice/), [Sales report](/docs/gallery/sales-report/), [Order confirmation email](/docs/gallery/order-confirmation/) |
+| [`date` with a format](/docs/templates/filters/#date) | [Invoice](/docs/gallery/invoice/), [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Delivery note](/docs/gallery/delivery-note/), [Payslip](/docs/gallery/payslip/), [Customer statement](/docs/gallery/customer-statement/), [Certificate](/docs/gallery/certificate/), [Offer letter](/docs/gallery/offer-letter/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/), [Gift voucher](/docs/gallery/gift-voucher/), [Factur-X and ZUGFeRD invoice](/docs/gallery/factur-x-invoice/), [XRechnung invoice](/docs/gallery/xrechnung-invoice/), [Peppol invoice](/docs/gallery/peppol-invoice/), [Timesheet](/docs/gallery/timesheet/), [Sales report](/docs/gallery/sales-report/), [Order confirmation email](/docs/gallery/order-confirmation/) |
 | [A time printed in another zone: `timezone`](/docs/templates/filters/#time-zones) | [Receipt](/docs/gallery/receipt/) |
 | [A number in words: `words`](/docs/templates/filters/#words) | [Certificate](/docs/gallery/certificate/), [Tenancy agreement](/docs/gallery/tenancy-agreement/) |
 | [An amount in words: `words(currency=…)`](/docs/templates/filters/#words) | [Receipt](/docs/gallery/receipt/), [Payslip](/docs/gallery/payslip/), [Offer letter](/docs/gallery/offer-letter/), [Tenancy agreement](/docs/gallery/tenancy-agreement/) |
@@ -144,7 +207,7 @@ Between them, the templates use every part of the [template language](/docs/temp
 
 | What | Where to see it |
 |---|---|
-| [`{% settings %}` in the template](/docs/templates/translations/#settings-in-the-template) | [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Customer statement](/docs/gallery/customer-statement/), [Offer letter](/docs/gallery/offer-letter/) |
+| [`{% settings %}` in the template](/docs/templates/translations/#settings-in-the-template) | [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Customer statement](/docs/gallery/customer-statement/), [Offer letter](/docs/gallery/offer-letter/), [Factur-X and ZUGFeRD invoice](/docs/gallery/factur-x-invoice/), [XRechnung invoice](/docs/gallery/xrechnung-invoice/), [Peppol invoice](/docs/gallery/peppol-invoice/) |
 | [Settings in document properties](/docs/templates/translations/#settings-in-document-properties) | [Delivery note](/docs/gallery/delivery-note/) |
 | [A translated label: `t`](/docs/templates/filters/#t) | [Delivery note](/docs/gallery/delivery-note/) |
 | [A plural: `t(count=…)`](/docs/templates/translations/#plurals-and-values-in-a-translation) | [Delivery note](/docs/gallery/delivery-note/) |
@@ -154,10 +217,10 @@ Between them, the templates use every part of the [template language](/docs/temp
 
 | What | Where to see it |
 |---|---|
-| [`upper`, `lower`](/docs/templates/filters/#text) | [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Delivery note](/docs/gallery/delivery-note/), [Certificate](/docs/gallery/certificate/) |
+| [`upper`, `lower`](/docs/templates/filters/#text) | [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Delivery note](/docs/gallery/delivery-note/), [Certificate](/docs/gallery/certificate/), [Sales report](/docs/gallery/sales-report/) |
 | [`title`, `capitalize`](/docs/templates/filters/#text) | [Receipt](/docs/gallery/receipt/), [Payslip](/docs/gallery/payslip/), [Tenancy agreement](/docs/gallery/tenancy-agreement/) |
 | [`trim`](/docs/templates/filters/#text) | [Purchase order](/docs/gallery/purchase-order/) |
-| [`replace`](/docs/templates/filters/#text) | [Receipt](/docs/gallery/receipt/), [Payslip](/docs/gallery/payslip/), [Tenancy agreement](/docs/gallery/tenancy-agreement/) |
+| [`replace`](/docs/templates/filters/#text) | [Receipt](/docs/gallery/receipt/), [Payslip](/docs/gallery/payslip/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [Sales report](/docs/gallery/sales-report/) |
 | [`truncate`](/docs/templates/filters/#truncate) | [Receipt](/docs/gallery/receipt/) |
 | [`unaccent`](/docs/templates/filters/#unaccent) | [Delivery note](/docs/gallery/delivery-note/) |
 | [`pad_left`](/docs/templates/filters/#pad_left-and-pad_right) | [Receipt](/docs/gallery/receipt/) |
@@ -167,14 +230,14 @@ Between them, the templates use every part of the [template language](/docs/temp
 
 | What | Where to see it |
 |---|---|
-| [`length`](/docs/templates/filters/#lists) | [Receipt](/docs/gallery/receipt/), [Purchase order](/docs/gallery/purchase-order/), [Delivery note](/docs/gallery/delivery-note/), [Certificate](/docs/gallery/certificate/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/) |
-| [`sum(attribute=…)`](/docs/templates/calculations/#totals-averages-minimum-and-maximum) | [Purchase order](/docs/gallery/purchase-order/), [Delivery note](/docs/gallery/delivery-note/), [Payslip](/docs/gallery/payslip/), [Customer statement](/docs/gallery/customer-statement/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/) |
+| [`length`](/docs/templates/filters/#lists) | [Receipt](/docs/gallery/receipt/), [Purchase order](/docs/gallery/purchase-order/), [Delivery note](/docs/gallery/delivery-note/), [Certificate](/docs/gallery/certificate/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/), [Sales report](/docs/gallery/sales-report/) |
+| [`sum(attribute=…)`](/docs/templates/calculations/#totals-averages-minimum-and-maximum) | [Purchase order](/docs/gallery/purchase-order/), [Delivery note](/docs/gallery/delivery-note/), [Payslip](/docs/gallery/payslip/), [Customer statement](/docs/gallery/customer-statement/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/), [Timesheet](/docs/gallery/timesheet/), [Sales report](/docs/gallery/sales-report/) |
 | [`avg`](/docs/templates/filters/#avg) | [Certificate](/docs/gallery/certificate/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/) |
-| [`min`, `max`](/docs/templates/calculations/#totals-averages-minimum-and-maximum) | [Certificate](/docs/gallery/certificate/) |
-| [`first`, `last`](/docs/templates/filters/#lists) | [Purchase order](/docs/gallery/purchase-order/), [Customer statement](/docs/gallery/customer-statement/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/) |
-| [`map(attribute=…)`](/docs/templates/filters/#lists-of-objects) | [Purchase order](/docs/gallery/purchase-order/), [Certificate](/docs/gallery/certificate/), [Tenancy agreement](/docs/gallery/tenancy-agreement/) |
-| [`selectattr`, `rejectattr`](/docs/templates/calculations/#counts) | [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Delivery note](/docs/gallery/delivery-note/), [Payslip](/docs/gallery/payslip/), [Customer statement](/docs/gallery/customer-statement/), [School fee statement](/docs/gallery/school-fee-statement/) |
-| [`sort`](/docs/templates/calculations/#sorting) | [Purchase order](/docs/gallery/purchase-order/), [Customer statement](/docs/gallery/customer-statement/) |
+| [`min`, `max`](/docs/templates/calculations/#totals-averages-minimum-and-maximum) | [Certificate](/docs/gallery/certificate/), [Sales report](/docs/gallery/sales-report/) |
+| [`first`, `last`](/docs/templates/filters/#lists) | [Purchase order](/docs/gallery/purchase-order/), [Customer statement](/docs/gallery/customer-statement/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/), [Order confirmation email](/docs/gallery/order-confirmation/) |
+| [`map(attribute=…)`](/docs/templates/filters/#lists-of-objects) | [Purchase order](/docs/gallery/purchase-order/), [Certificate](/docs/gallery/certificate/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [Sales report](/docs/gallery/sales-report/) |
+| [`selectattr`, `rejectattr`](/docs/templates/calculations/#counts) | [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Delivery note](/docs/gallery/delivery-note/), [Payslip](/docs/gallery/payslip/), [Customer statement](/docs/gallery/customer-statement/), [School fee statement](/docs/gallery/school-fee-statement/), [Timesheet](/docs/gallery/timesheet/), [Sales report](/docs/gallery/sales-report/) |
+| [`sort`](/docs/templates/calculations/#sorting) | [Purchase order](/docs/gallery/purchase-order/), [Customer statement](/docs/gallery/customer-statement/), [Timesheet](/docs/gallery/timesheet/), [Sales report](/docs/gallery/sales-report/) |
 | [`unique`](/docs/templates/filters/#lists) | [Purchase order](/docs/gallery/purchase-order/), [Tenancy agreement](/docs/gallery/tenancy-agreement/) |
 | [`groupby`](/docs/templates/calculations/#filtered-and-per-group-totals) | [Purchase order](/docs/gallery/purchase-order/), [Tenancy agreement](/docs/gallery/tenancy-agreement/) |
 | [An item looked up in another list](/docs/templates/calculations/#lookups-and-joins-between-lists) | [Purchase order](/docs/gallery/purchase-order/) |
@@ -183,10 +246,10 @@ Between them, the templates use every part of the [template language](/docs/temp
 
 | What | Where to see it |
 |---|---|
-| [`+`, `-`, `*`, `/`](/docs/templates/calculations/#arithmetic) | [Invoice](/docs/gallery/invoice/), [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Payslip](/docs/gallery/payslip/), [Customer statement](/docs/gallery/customer-statement/), [Offer letter](/docs/gallery/offer-letter/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/) |
+| [`+`, `-`, `*`, `/`](/docs/templates/calculations/#arithmetic) | [Invoice](/docs/gallery/invoice/), [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Purchase order](/docs/gallery/purchase-order/), [Payslip](/docs/gallery/payslip/), [Customer statement](/docs/gallery/customer-statement/), [Offer letter](/docs/gallery/offer-letter/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/), [Factur-X and ZUGFeRD invoice](/docs/gallery/factur-x-invoice/), [XRechnung invoice](/docs/gallery/xrechnung-invoice/), [Peppol invoice](/docs/gallery/peppol-invoice/), [Sales report](/docs/gallery/sales-report/), [Order confirmation email](/docs/gallery/order-confirmation/) |
 | [Whole division and the remainder: `//`, `%`](/docs/templates/calculations/#arithmetic) | [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/) |
 | [A power: `**`](/docs/templates/calculations/#arithmetic) | [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/) |
-| [`round`](/docs/templates/calculations/#rounding) | [Receipt](/docs/gallery/receipt/), [Purchase order](/docs/gallery/purchase-order/), [Payslip](/docs/gallery/payslip/), [Customer statement](/docs/gallery/customer-statement/), [Certificate](/docs/gallery/certificate/), [Offer letter](/docs/gallery/offer-letter/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/) |
+| [`round`](/docs/templates/calculations/#rounding) | [Receipt](/docs/gallery/receipt/), [Purchase order](/docs/gallery/purchase-order/), [Payslip](/docs/gallery/payslip/), [Customer statement](/docs/gallery/customer-statement/), [Certificate](/docs/gallery/certificate/), [Offer letter](/docs/gallery/offer-letter/), [School fee statement](/docs/gallery/school-fee-statement/), [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/), [Factur-X and ZUGFeRD invoice](/docs/gallery/factur-x-invoice/), [XRechnung invoice](/docs/gallery/xrechnung-invoice/), [Peppol invoice](/docs/gallery/peppol-invoice/), [Sales report](/docs/gallery/sales-report/), [Order confirmation email](/docs/gallery/order-confirmation/) |
 | [`ceil`, `floor`](/docs/templates/filters/#ceil-and-floor) | [Payslip](/docs/gallery/payslip/), [School fee statement](/docs/gallery/school-fee-statement/) |
 | [`abs`](/docs/templates/calculations/#rounding) | [Payslip](/docs/gallery/payslip/), [Customer statement](/docs/gallery/customer-statement/) |
 | [`int`](/docs/templates/filters/#numbers-and-conversion) | [Customer statement](/docs/gallery/customer-statement/), [Certificate](/docs/gallery/certificate/), [School fee statement](/docs/gallery/school-fee-statement/) |
@@ -195,7 +258,7 @@ Between them, the templates use every part of the [template language](/docs/temp
 
 | What | Where to see it |
 |---|---|
-| [`date_add`, `date_sub`](/docs/templates/calculations/#dates) | [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Customer statement](/docs/gallery/customer-statement/), [Offer letter](/docs/gallery/offer-letter/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [School fee statement](/docs/gallery/school-fee-statement/) |
+| [`date_add`, `date_sub`](/docs/templates/calculations/#dates) | [Receipt](/docs/gallery/receipt/), [Quotation](/docs/gallery/quotation/), [Customer statement](/docs/gallery/customer-statement/), [Offer letter](/docs/gallery/offer-letter/), [Tenancy agreement](/docs/gallery/tenancy-agreement/), [School fee statement](/docs/gallery/school-fee-statement/), [Gift voucher](/docs/gallery/gift-voucher/), [Sales report](/docs/gallery/sales-report/), [Order confirmation email](/docs/gallery/order-confirmation/) |
 | [`start_of`, `end_of`](/docs/templates/filters/#date-helpers) | [Payslip](/docs/gallery/payslip/), [School fee statement](/docs/gallery/school-fee-statement/) |
 | [`date_diff`](/docs/templates/calculations/#dates) | [Customer statement](/docs/gallery/customer-statement/), [Certificate](/docs/gallery/certificate/) |
 | [`duration`](/docs/templates/calculations/#durations) | [Certificate](/docs/gallery/certificate/) |
@@ -205,7 +268,7 @@ Between them, the templates use every part of the [template language](/docs/temp
 | What | Where to see it |
 |---|---|
 | [A picture from the data: `image`](/docs/templates/rich-content/#image) | [Certificate](/docs/gallery/certificate/) |
-| [A QR code](/docs/templates/rich-content/#barcode) | [Invoice](/docs/gallery/invoice/), [Receipt](/docs/gallery/receipt/), [Delivery note](/docs/gallery/delivery-note/), [Customer statement](/docs/gallery/customer-statement/), [Certificate](/docs/gallery/certificate/), [School fee statement](/docs/gallery/school-fee-statement/) |
+| [A QR code](/docs/templates/rich-content/#barcode) | [Invoice](/docs/gallery/invoice/), [Receipt](/docs/gallery/receipt/), [Delivery note](/docs/gallery/delivery-note/), [Customer statement](/docs/gallery/customer-statement/), [Certificate](/docs/gallery/certificate/), [School fee statement](/docs/gallery/school-fee-statement/), [Gift voucher](/docs/gallery/gift-voucher/) |
 | [A QR code with a style, a logo or a label](/docs/templates/rich-content/#qr-code-styles) | [Certificate](/docs/gallery/certificate/), [School fee statement](/docs/gallery/school-fee-statement/) |
 | [A Code 128 barcode](/docs/templates/rich-content/#barcode) | [Purchase order](/docs/gallery/purchase-order/), [Delivery note](/docs/gallery/delivery-note/) |
 | [A payment QR code: `qrdata`](/docs/templates/filters/#qrdata) | [Customer statement](/docs/gallery/customer-statement/) |
@@ -215,16 +278,30 @@ Between them, the templates use every part of the [template language](/docs/temp
 | [Formatted text from HTML: `html`](/docs/templates/rich-content/#html) | [Quotation](/docs/gallery/quotation/) |
 | [A chart](/docs/templates/rich-content/#chart) | [Loan repayment schedule](/docs/gallery/loan-repayment-schedule/) |
 | [A page break](/docs/templates/rich-content/#pagebreak) | [Tenancy agreement](/docs/gallery/tenancy-agreement/) |
-| [Alt text for a picture or a code](/docs/templates/rich-content/#alt-text) | [Receipt](/docs/gallery/receipt/), [Customer statement](/docs/gallery/customer-statement/), [Certificate](/docs/gallery/certificate/), [School fee statement](/docs/gallery/school-fee-statement/) |
+| [Alt text for a picture or a code](/docs/templates/rich-content/#alt-text) | [Receipt](/docs/gallery/receipt/), [Customer statement](/docs/gallery/customer-statement/), [Certificate](/docs/gallery/certificate/), [School fee statement](/docs/gallery/school-fee-statement/), [Gift voucher](/docs/gallery/gift-voucher/) |
 | [Tags in the page footer](/docs/templates/office/#docx) | [Purchase order](/docs/gallery/purchase-order/), [Tenancy agreement](/docs/gallery/tenancy-agreement/) |
+
+### Workbooks and text templates
+
+| What | Where to see it |
+|---|---|
+| [A row for each item in a sheet](/docs/templates/office/#xlsx) | [Timesheet](/docs/gallery/timesheet/) |
+| [A column for each item: `{% col for %}`](/docs/templates/office/#repeating-columns) | [Timesheet](/docs/gallery/timesheet/) |
+| [A sheet for each item: `{% sheet for %}`](/docs/templates/office/#repeating-a-sheet) | [Timesheet](/docs/gallery/timesheet/) |
+| [A formula whose range grows with the rows](/docs/templates/office/#xlsx) | [Timesheet](/docs/gallery/timesheet/) |
+| [A real date in a cell: `excel_date`](/docs/templates/filters/#excel_date) | [Timesheet](/docs/gallery/timesheet/) |
+| [A macro written in the template: `{% macro %}`](/docs/templates/syntax/#tags) | [Payslip](/docs/gallery/payslip/), [Factur-X and ZUGFeRD invoice](/docs/gallery/factur-x-invoice/), [XRechnung invoice](/docs/gallery/xrechnung-invoice/), [Peppol invoice](/docs/gallery/peppol-invoice/), [Sales report](/docs/gallery/sales-report/) |
+| [`{% break %}`, `{% continue %}`](/docs/templates/syntax/#loops) | [Sales report](/docs/gallery/sales-report/) |
+| [Space trimmed around a tag: `{%- … -%}`](/docs/templates/syntax/#whitespace) | [Factur-X and ZUGFeRD invoice](/docs/gallery/factur-x-invoice/), [XRechnung invoice](/docs/gallery/xrechnung-invoice/), [Peppol invoice](/docs/gallery/peppol-invoice/), [Sales report](/docs/gallery/sales-report/), [Order confirmation email](/docs/gallery/order-confirmation/) |
 
 ## What isn't in the gallery
 
-Some parts of the template language belong to other kinds of file, or to a request with more than one document in it:
+Some parts of the service belong to other kinds of file, or to a request with more than one document in it:
 
-- Spreadsheets and slides: sheet and column loops, formulas that follow their rows, `excel_date`, slide loops and `shift`. See [Office formats](/docs/templates/office/#xlsx).
+- Slides and OpenDocument files: slide loops and `shift`, and templates in ODT, ODS and ODP. See [Office formats](/docs/templates/office/#pptx).
 - PDF forms: fields filled by name, `fill` and `check`. See [PDF templates](/docs/templates/pdf-templates/).
-- Text and HTML templates: `{% extends %}`, `{% break %}`, `{% continue %}` and whitespace control. See [template syntax](/docs/templates/syntax/#text-formats).
+- A base page that others fill: `{% extends %}` in a text or HTML template. See [use other templates](/docs/templates/syntax/#use-other-templates).
 - A file per record: `item`, `batch.index` and `batch.count`. Any template here becomes one with [batch rendering](/docs/templates/batch/).
 - Request fields: `ctx`, with `now()` pinned for a repeatable date, and `undefinedAsEmpty`. See [what a template can see](/docs/templates/syntax/#what-a-template-can-see).
-- Pictures and fonts the service holds: [`asset()`](/docs/guides/assets/) and [your own fonts](/docs/guides/fonts/). The gallery uses the fonts every engine has.
+- Pictures and fonts the service holds: [`asset()`](/docs/guides/assets/) and [stored fonts](/docs/guides/fonts/#upload-a-zip). The gallery sends its assets and fonts with each request.
+- Orders and signatures: [Order-X](/docs/use-cases/e-invoices/#orders-with-order-x) and a [signed invoice](/docs/use-cases/e-invoices/#sign-the-invoice).

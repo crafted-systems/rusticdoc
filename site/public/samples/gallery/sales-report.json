@@ -1,0 +1,58 @@
+{
+  "company": {
+    "name": "Sokoni Fresh Ltd"
+  },
+  "period": "2026-11-01",
+  "prepared_by": "Finance, head office",
+  "prepared_on": "2026-12-03",
+  "target": 42000000,
+  "floor": 150000,
+  "branches": [
+    { "name": "Westlands, Nairobi", "revenue": 9840500, "previous": 9120300, "orders": 18420 },
+    { "name": "Nairobi CBD", "revenue": 8215900, "previous": 8502100, "orders": 21110 },
+    { "name": "Nyali, Mombasa", "revenue": 7403250, "previous": 6688000, "orders": 13975 },
+    { "name": "Kisumu", "revenue": 6120800, "previous": 5894400, "orders": 12260 },
+    { "name": "Nakuru", "revenue": 5338100, "previous": 5410900, "orders": 10840 },
+    { "name": "Eldoret", "revenue": 4472450, "previous": 4015700, "orders": 8905 }
+  ],
+  "notes": [
+    "Revenue passed 41 million shillings for the first time, 1.5% short of the month's target.",
+    "Nyali and Eldoret each grew by more than a tenth after their fresh produce counters were extended.",
+    "Nairobi CBD served the most customers and had the smallest basket, as it has all year."
+  ],
+  "products": [
+    { "name": "Maize flour, 2 kg", "category": "Pantry", "units": 18560, "revenue": 3155600 },
+    { "name": "Fresh milk, 500 ml", "category": "Dairy", "units": 43380, "revenue": 2819700 },
+    { "name": "White bread, 400 g", "category": "Bakery", "units": 39650, "revenue": 2577500 },
+    { "name": "Cooking oil, 1 l", "category": "Pantry", "units": 6740, "revenue": 2190800 },
+    { "name": "Sugar, 1 kg", "category": "Pantry", "units": 10400, "revenue": 1871900 },
+    { "name": "Eggs, tray of 30", "category": "Dairy", "units": 3790, "revenue": 1780850 },
+    { "name": "Tomatoes, 1 kg", "category": "Fresh produce", "units": 13610, "revenue": 1497400 },
+    { "name": "Rice, pishori, 2 kg", "category": "Pantry", "units": 3250, "revenue": 1396100 },
+    { "name": "Onions, red, 1 kg", "category": "Fresh produce", "units": 9670, "revenue": 1159900 },
+    { "name": "Washing powder, 1 kg", "category": "Household", "units": 3100, "revenue": 1085200 },
+    { "name": "Potatoes, 2 kg", "category": "Fresh produce", "units": 5370, "revenue": 1020850 },
+    { "name": "Brown bread, 400 g", "category": "Bakery", "units": 13440, "revenue": 940900 },
+    { "name": "Tea leaves, 250 g", "category": "Pantry", "units": 4390, "revenue": 790550 },
+    { "name": "Yoghurt, vanilla, 500 ml", "category": "Dairy", "units": 4600, "revenue": 736550 },
+    { "name": "Bananas, bunch", "category": "Fresh produce", "units": 5690, "revenue": 682550 },
+    { "name": "Sukuma wiki, bunch", "category": "Fresh produce", "units": 22000, "revenue": 660150 },
+    { "name": "Bar soap, 800 g", "category": "Household", "units": 2750, "revenue": 578350 },
+    { "name": "Wheat flour, 2 kg", "category": "Pantry", "units": 2470, "revenue": 530200 },
+    { "name": "Avocados, each", "category": "Fresh produce", "units": 11840, "revenue": 473400 },
+    { "name": "Butter, 250 g", "category": "Dairy", "units": 1220, "revenue": 426800 },
+    { "name": "Mandazi, pack of 6", "category": "Bakery", "units": 4200, "revenue": 420300 },
+    { "name": "Tissue paper, pack of 10", "category": "Household", "units": 1020, "revenue": 396650 },
+    { "name": "Mangoes, 1 kg", "category": "Fresh produce", "units": 2530, "revenue": 380000 },
+    { "name": "Dish soap, 750 ml", "category": "Household", "units": 1530, "revenue": 352950 },
+    { "name": "Cabbage, each", "category": "Fresh produce", "units": 3650, "revenue": 292300 },
+    { "name": "Scones, pack of 4", "category": "Bakery", "units": 2240, "revenue": 268900 },
+    { "name": "Cheddar cheese, 250 g", "category": "Dairy", "units": 460, "revenue": 252450 },
+    { "name": "Beans, rosecoco, 1 kg", "category": "Pantry", "units": 1190, "revenue": 225700 },
+    { "name": "Pineapples, each", "category": "Fresh produce", "units": 1430, "revenue": 199700 },
+    { "name": "Bleach, 750 ml", "category": "Household", "units": 850, "revenue": 161600 },
+    { "name": "Queen cakes, pack of 6", "category": "Bakery", "units": 950, "revenue": 142400 },
+    { "name": "Ghee, 500 g", "category": "Dairy", "units": 110, "revenue": 102600 },
+    { "name": "Sponge scourers, pack of 3", "category": "Household", "units": 660, "revenue": 59550 }
+  ]
+}

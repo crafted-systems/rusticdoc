@@ -1,0 +1,74 @@
+{
+  "number": "FA-2026-0318",
+  "issued": "2026-11-18",
+  "delivered": "2026-11-16",
+  "due": "2026-12-18",
+  "currency": "EUR",
+  "vat_rate": 20,
+  "buyer_reference": "LDQ-ACHATS",
+  "order_reference": "BC-7741",
+  "payment_terms": "Paiement à 30 jours, au plus tard le 18 décembre 2026.",
+  "mentions": {
+    "PMT": "Indemnité forfaitaire pour frais de recouvrement en cas de retard de paiement : 40 €.",
+    "PMD": "En cas de retard de paiement, une pénalité égale à trois fois le taux d’intérêt légal est due.",
+    "AAB": "Pas d’escompte pour paiement anticipé."
+  },
+  "seller": {
+    "name": "Atelier Lumen SARL",
+    "street": "14 rue de l’Exemple",
+    "postcode": "69002",
+    "city": "Lyon",
+    "country": "FR",
+    "vat_id": "FR00000000000",
+    "legal_id": "000000000",
+    "iban": "FR7630006000011234567890189",
+    "contact": {
+      "name": "Camille Roux",
+      "phone": "+33 4 00 00 00 00",
+      "email": "facturation@atelier-lumen.example"
+    },
+    "endpoint": {
+      "scheme": "0225",
+      "id": "000000000"
+    }
+  },
+  "customer": {
+    "name": "Librairie des Quais SAS",
+    "street": "3 quai de l’Exemple",
+    "postcode": "33000",
+    "city": "Bordeaux",
+    "country": "FR",
+    "vat_id": "FR00000000001",
+    "legal_id": "000000001",
+    "endpoint": {
+      "scheme": "0225",
+      "id": "000000001"
+    }
+  },
+  "items": [
+    {
+      "name": "Suspension en laiton, modèle Halo",
+      "qty": 4,
+      "unit": "C62",
+      "price": 189.0
+    },
+    {
+      "name": "Applique murale, modèle Brise",
+      "qty": 6,
+      "unit": "C62",
+      "price": 74.5
+    },
+    {
+      "name": "Pose et raccordement, à l’heure",
+      "qty": 5,
+      "unit": "HUR",
+      "price": 58.0
+    },
+    {
+      "name": "Livraison à Bordeaux",
+      "qty": 1,
+      "unit": "C62",
+      "price": 42.0
+    }
+  ]
+}

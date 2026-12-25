@@ -53,14 +53,14 @@ One load check has been run, on 10 November 2026. It posted a one-page invoice t
 | DOCX, `pdfa` | 8 | 28.0 | 194 | 494 | 661 | 245 MiB |
 | DOCX, `pdfa` | 16 | 24.1 | 586 | 1,388 | 2,604 | 242 MiB |
 
-All 136,330 requests got a `200`. No `503` was seen, but 16 connections doesn't reach the limits, so the check doesn't show where they start.
+All 136,330 requests got a `200`.
 
 What the figures say:
 
 - **Conversion stops gaining at 4 connections.** Two LibreOffice workers convert about 28 of these invoices a second. More connections only wait longer. One more run with `RUSTICDOC_WORKERS=4` gave about 49 a second from 4 connections up, and peaked at 313 MiB.
 - **Worker restarts are part of that cost.** A worker restarts after 10 jobs, which is why the 95th percentile at one connection is three times the median. Two more runs with `RUSTICDOC_LIBREOFFICE_MAX_JOBS=1000`, so no worker restarted, gave 38 to 46 a second with the same two workers.
 - **`convert,pdfa` is half the speed of `pdfa`.** It runs LibreOffice twice. `steps=pdfa` alone gives PDF/A at the rate of a plain `convert`.
-- **Filling without LibreOffice levels off between 4 and 8 connections**, with four render workers. The check didn't try other values.
+- **Filling without LibreOffice levels off between 4 and 8 connections**, with four render workers.
 
 Read the figures with these limits in mind:
 
@@ -77,7 +77,7 @@ So use the numbers to compare one kind of request with another. They aren't a pr
 
 `data` counts against this limit once it's parsed. At the default, a list of 8 million small numbers rendered and a list of 16 million got a `413`, so raise the limit if your data is that size.
 
-The limit relies on Linux, and isn't confirmed to hold on macOS.
+The limit relies on Linux.
 
 ## The memory arithmetic
 

@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+{#- Each line is rounded to cents, the lines are added and the tax is rounded once, as EN 16931 asks. #}
+{%- set sum = namespace(net=0) %}
+{%- for item in items %}{% set sum.net = sum.net + (item.qty * item.price) | round(2) %}{% endfor %}
+{%- set tax = (sum.net * vat_rate / 100) | round(2) %}
+{%- macro money(amount) %}{{ "%.2f" | format(amount) }}{% endmacro %}
+{%- macro day(value) %}<udt:DateTimeString format="102">{{ value | date("%Y%m%d") }}</udt:DateTimeString>{% endmacro %}
+<rsm:CrossIndustryInvoice
+  xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+  xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+  xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+  <rsm:ExchangedDocumentContext>
+    <ram:GuidelineSpecifiedDocumentContextParameter>
+      <ram:ID>urn:cen.eu:en16931:2017</ram:ID>
+    </ram:GuidelineSpecifiedDocumentContextParameter>
+  </rsm:ExchangedDocumentContext>
+  <rsm:ExchangedDocument>
+    <ram:ID>{{ number }}</ram:ID>
+    <ram:TypeCode>380</ram:TypeCode>
+    <ram:IssueDateTime>{{ day(issued) }}</ram:IssueDateTime>
+{#- The mentions French law asks for, each under its code: PMT, PMD and AAB. #}
+{%- for code, text in mentions | items %}
+    <ram:IncludedNote>
+      <ram:Content>{{ text }}</ram:Content>
+      <ram:SubjectCode>{{ code }}</ram:SubjectCode>
+    </ram:IncludedNote>
+{%- endfor %}
+  </rsm:ExchangedDocument>
+  <rsm:SupplyChainTradeTransaction>
+{%- for item in items %}
+    <ram:IncludedSupplyChainTradeLineItem>
+      <ram:AssociatedDocumentLineDocument>
+        <ram:LineID>{{ loop.index }}</ram:LineID>
+      </ram:AssociatedDocumentLineDocument>
+      <ram:SpecifiedTradeProduct>
+        <ram:Name>{{ item.name }}</ram:Name>
+      </ram:SpecifiedTradeProduct>
+      <ram:SpecifiedLineTradeAgreement>
+        <ram:NetPriceProductTradePrice>
+          <ram:ChargeAmount>{{ money(item.price) }}</ram:ChargeAmount>
+        </ram:NetPriceProductTradePrice>
+      </ram:SpecifiedLineTradeAgreement>
+      <ram:SpecifiedLineTradeDelivery>
+        <ram:BilledQuantity unitCode="{{ item.unit }}">{{ item.qty }}</ram:BilledQuantity>
+      </ram:SpecifiedLineTradeDelivery>
+      <ram:SpecifiedLineTradeSettlement>
+        <ram:ApplicableTradeTax>
+          <ram:TypeCode>VAT</ram:TypeCode>
+          <ram:CategoryCode>S</ram:CategoryCode>
+          <ram:RateApplicablePercent>{{ vat_rate }}</ram:RateApplicablePercent>
+        </ram:ApplicableTradeTax>
+        <ram:SpecifiedTradeSettlementLineMonetarySummation>
+          <ram:LineTotalAmount>{{ money((item.qty * item.price) | round(2)) }}</ram:LineTotalAmount>
+        </ram:SpecifiedTradeSettlementLineMonetarySummation>
+      </ram:SpecifiedLineTradeSettlement>
+    </ram:IncludedSupplyChainTradeLineItem>
+{%- endfor %}
+    <ram:ApplicableHeaderTradeAgreement>
+      <ram:BuyerReference>{{ buyer_reference }}</ram:BuyerReference>
+      <ram:SellerTradeParty>
+        <ram:Name>{{ seller.name }}</ram:Name>
+        <ram:SpecifiedLegalOrganization>
+          <ram:ID schemeID="0002">{{ seller.legal_id }}</ram:ID>
+        </ram:SpecifiedLegalOrganization>
+        <ram:DefinedTradeContact>
+          <ram:PersonName>{{ seller.contact.name }}</ram:PersonName>
+          <ram:TelephoneUniversalCommunication>
+            <ram:CompleteNumber>{{ seller.contact.phone }}</ram:CompleteNumber>
+          </ram:TelephoneUniversalCommunication>
+          <ram:EmailURIUniversalCommunication>
+            <ram:URIID>{{ seller.contact.email }}</ram:URIID>
+          </ram:EmailURIUniversalCommunication>
+        </ram:DefinedTradeContact>
+        <ram:PostalTradeAddress>
+          <ram:PostcodeCode>{{ seller.postcode }}</ram:PostcodeCode>
+          <ram:LineOne>{{ seller.street }}</ram:LineOne>
+          <ram:CityName>{{ seller.city }}</ram:CityName>
+          <ram:CountryID>{{ seller.country }}</ram:CountryID>
+        </ram:PostalTradeAddress>
+        <ram:URIUniversalCommunication>
+          <ram:URIID schemeID="{{ seller.endpoint.scheme }}">{{ seller.endpoint.id }}</ram:URIID>
+        </ram:URIUniversalCommunication>
+        <ram:SpecifiedTaxRegistration>
+          <ram:ID schemeID="VA">{{ seller.vat_id }}</ram:ID>
+        </ram:SpecifiedTaxRegistration>
+      </ram:SellerTradeParty>
+      <ram:BuyerTradeParty>
+        <ram:Name>{{ customer.name }}</ram:Name>
+        <ram:SpecifiedLegalOrganization>
+          <ram:ID schemeID="0002">{{ customer.legal_id }}</ram:ID>
+        </ram:SpecifiedLegalOrganization>
+        <ram:PostalTradeAddress>
+          <ram:PostcodeCode>{{ customer.postcode }}</ram:PostcodeCode>
+          <ram:LineOne>{{ customer.street }}</ram:LineOne>
+          <ram:CityName>{{ customer.city }}</ram:CityName>
+          <ram:CountryID>{{ customer.country }}</ram:CountryID>
+        </ram:PostalTradeAddress>
+        <ram:URIUniversalCommunication>
+          <ram:URIID schemeID="{{ customer.endpoint.scheme }}">{{ customer.endpoint.id }}</ram:URIID>
+        </ram:URIUniversalCommunication>
+{%- if customer.vat_id is defined %}
+        <ram:SpecifiedTaxRegistration>
+          <ram:ID schemeID="VA">{{ customer.vat_id }}</ram:ID>
+        </ram:SpecifiedTaxRegistration>
+{%- endif %}
+      </ram:BuyerTradeParty>
+      <ram:BuyerOrderReferencedDocument>
+        <ram:IssuerAssignedID>{{ order_reference }}</ram:IssuerAssignedID>
+      </ram:BuyerOrderReferencedDocument>
+    </ram:ApplicableHeaderTradeAgreement>
+    <ram:ApplicableHeaderTradeDelivery>
+      <ram:ActualDeliverySupplyChainEvent>
+        <ram:OccurrenceDateTime>{{ day(delivered) }}</ram:OccurrenceDateTime>
+      </ram:ActualDeliverySupplyChainEvent>
+    </ram:ApplicableHeaderTradeDelivery>
+    <ram:ApplicableHeaderTradeSettlement>
+      <ram:PaymentReference>{{ number }}</ram:PaymentReference>
+      <ram:InvoiceCurrencyCode>{{ currency }}</ram:InvoiceCurrencyCode>
+      <ram:SpecifiedTradeSettlementPaymentMeans>
+        <ram:TypeCode>58</ram:TypeCode>
+        <ram:PayeePartyCreditorFinancialAccount>
+          <ram:IBANID>{{ seller.iban }}</ram:IBANID>
+        </ram:PayeePartyCreditorFinancialAccount>
+      </ram:SpecifiedTradeSettlementPaymentMeans>
+      <ram:ApplicableTradeTax>
+        <ram:CalculatedAmount>{{ money(tax) }}</ram:CalculatedAmount>
+        <ram:TypeCode>VAT</ram:TypeCode>
+        <ram:BasisAmount>{{ money(sum.net) }}</ram:BasisAmount>
+        <ram:CategoryCode>S</ram:CategoryCode>
+        <ram:RateApplicablePercent>{{ vat_rate }}</ram:RateApplicablePercent>
+      </ram:ApplicableTradeTax>
+      <ram:SpecifiedTradePaymentTerms>
+        <ram:Description>{{ payment_terms }}</ram:Description>
+        <ram:DueDateDateTime>{{ day(due) }}</ram:DueDateDateTime>
+      </ram:SpecifiedTradePaymentTerms>
+      <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+        <ram:LineTotalAmount>{{ money(sum.net) }}</ram:LineTotalAmount>
+        <ram:TaxBasisTotalAmount>{{ money(sum.net) }}</ram:TaxBasisTotalAmount>
+        <ram:TaxTotalAmount currencyID="{{ currency }}">{{ money(tax) }}</ram:TaxTotalAmount>
+        <ram:GrandTotalAmount>{{ money(sum.net + tax) }}</ram:GrandTotalAmount>
+        <ram:DuePayableAmount>{{ money(sum.net + tax) }}</ram:DuePayableAmount>
+      </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+    </ram:ApplicableHeaderTradeSettlement>
+  </rsm:SupplyChainTradeTransaction>
+</rsm:CrossIndustryInvoice>

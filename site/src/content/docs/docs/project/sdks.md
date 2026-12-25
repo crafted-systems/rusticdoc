@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-rusticdoc has client libraries for TypeScript, Rust and Go, published with every release. The Python one isn't on PyPI yet, so generate it from a checkout of the repository, or use plain HTTP.
+rusticdoc has client libraries for TypeScript, Rust and Go, published with every release. The Python one is generated from a checkout of the repository, and plain HTTP works from any language.
 
 ## Install a client
 
@@ -14,13 +14,13 @@ rusticdoc has client libraries for TypeScript, Rust and Go, published with every
 | TypeScript, `fetch`-based | [`@crafted-systems/rusticdoc`](https://www.npmjs.com/package/@crafted-systems/rusticdoc) on npm | `npm install @crafted-systems/rusticdoc` |
 | Rust, asynchronous, on `reqwest` | [`rusticdoc-client`](https://crates.io/crates/rusticdoc-client) on crates.io | `cargo add rusticdoc-client` |
 | Go | [`github.com/crafted-systems/rusticdoc/sdk/go`](https://pkg.go.dev/github.com/crafted-systems/rusticdoc/sdk/go) | `go get github.com/crafted-systems/rusticdoc/sdk/go` |
-| Python | `rusticdoc`, not on PyPI yet | `make sdk-python`, then `pip install ./sdk/python` |
+| Python | `rusticdoc`, generated from a checkout | `make sdk-python`, then `pip install ./sdk/python` |
 
 A client's version is the rusticdoc version it was generated from, so install the one that matches the service you run. Each package's README has an example that stores a template and renders it.
 
 ## What the clients cover
 
-The client libraries are generated from the service's own OpenAPI description. Every change to the project builds all four and runs each through five calls against the image, with a [store](/docs/guides/stored-templates/): read the version, upload a template, render it, write a PDF's metadata and read it back. That's a small part of the API, so treat a generated client as a starting point. `make sdk-check IMAGE=ghcr.io/crafted-systems/rusticdoc:0.10.3` runs the same test on your machine.
+The client libraries are generated from the service's own OpenAPI description. Every change to the project builds all four and runs each through five calls against the image, with a [store](/docs/guides/stored-templates/): read the version, upload a template, render it, write a PDF's metadata and read it back. `make sdk-check IMAGE=ghcr.io/crafted-systems/rusticdoc:0.10.3` runs the same test on your machine.
 
 The generated `render` sends a JSON body, so it renders a stored template by its `templateId`. To send the template file in the same request, use plain HTTP as shown below. In Go the form field `ctx` is `TemplateCtx`, because Go keeps `ctx` for the request context. In Rust the crate is `rusticdoc-client`, because `rusticdoc` is the command-line tool's own crate.
 

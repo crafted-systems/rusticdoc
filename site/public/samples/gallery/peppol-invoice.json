@@ -1,0 +1,67 @@
+{
+  "number": "F-2026-0907",
+  "issued": "2026-11-24",
+  "delivered": "2026-11-21",
+  "due": "2026-12-24",
+  "currency": "EUR",
+  "vat_rate": 21,
+  "buyer_reference": "AK-2026-114",
+  "order_reference": "PO-48817",
+  "payment_terms": "Te betalen binnen 30 dagen, uiterlijk op 24 december 2026.",
+  "seller": {
+    "name": "Drukkerij De Linde BV",
+    "street": "Voorbeeldstraat 27",
+    "postcode": "9000",
+    "city": "Gent",
+    "country": "BE",
+    "vat_id": "BE0000000097",
+    "iban": "BE68539007547034",
+    "peppol": {
+      "scheme": "0208",
+      "id": "0000000097"
+    },
+    "contact": {
+      "name": "Lotte Claes",
+      "phone": "+32 9 000 00 00",
+      "email": "facturatie@delinde.example"
+    }
+  },
+  "customer": {
+    "name": "Café Het Anker BV",
+    "street": "Voorbeeldkaai 4",
+    "postcode": "2000",
+    "city": "Antwerpen",
+    "country": "BE",
+    "vat_id": "BE0000000196",
+    "peppol": {
+      "scheme": "0208",
+      "id": "0000000196"
+    }
+  },
+  "items": [
+    {
+      "name": "Menukaarten A4, geplastificeerd",
+      "qty": 120,
+      "unit": "C62",
+      "price": 3.4
+    },
+    {
+      "name": "Bierviltjes bedrukt, per 1000",
+      "qty": 6,
+      "unit": "C62",
+      "price": 54.0
+    },
+    {
+      "name": "Ontwerp, per uur",
+      "qty": 4,
+      "unit": "HUR",
+      "price": 72.0
+    },
+    {
+      "name": "Levering in Antwerpen",
+      "qty": 1,
+      "unit": "C62",
+      "price": 35.0
+    }
+  ]
+}

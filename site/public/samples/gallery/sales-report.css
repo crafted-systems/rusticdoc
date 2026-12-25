@@ -1,0 +1,80 @@
+/* The sales report's stylesheet. It goes with the request as an asset, and
+   the page links to it by name. The fonts it names are assets too: the
+   service finds each by its family name. */
+
+@page {
+  size: A4;
+  margin: 22mm 18mm 20mm;
+  @top-left { content: string(report); font: 8pt "Atkinson Hyperlegible"; color: #6b7280; }
+  @bottom-left { content: "Sokoni Fresh Ltd · Confidential"; font: 8pt "Atkinson Hyperlegible"; color: #6b7280; }
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt "Atkinson Hyperlegible"; color: #6b7280; }
+}
+/* The first page has the cover band, so it needs no running title. */
+@page :first {
+  margin-top: 14mm;
+  @top-left { content: none; }
+}
+
+:root {
+  --ink: #1b2a22;
+  --soft: #5f6b64;
+  --line: #d9dfd6;
+  --leaf: #2f6b4f;
+  --leaf-wash: #eaf2ec;
+  --clay: #b4553e;
+}
+
+html { font: 10pt/1.45 "Atkinson Hyperlegible", sans-serif; color: var(--ink); }
+body { margin: 0; }
+h1, h2, h3, .value { font-family: "Arvo", serif; font-weight: 700; }
+h1 { margin: 0; font-size: 26pt; line-height: 1.1; string-set: report content(); }
+h2 { margin: 9mm 0 3mm; font-size: 13pt; color: var(--leaf); }
+h3 { margin: 0 0 2mm; font-size: 10.5pt; }
+p { margin: 0; }
+
+.cover {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 7mm 8mm;
+  border-radius: 3mm;
+  color: #fff;
+  background: var(--leaf) url(sales-report-leaves.svg) right center / auto 100% no-repeat;
+}
+.cover > div { text-align: right; }
+.kicker { font-size: 8.5pt; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.85; }
+
+.figures { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; margin-top: 6mm; }
+.figure { padding: 4mm; border: 0.3mm solid var(--line); border-radius: 2mm; break-inside: avoid; }
+.label { font-size: 8pt; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
+.value { margin: 1mm 0; font-size: 15pt; }
+.note { font-size: 8.5pt; color: var(--soft); }
+.up { color: var(--leaf); font-weight: 700; }
+.down { color: var(--clay); font-weight: 700; }
+
+table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+th { padding: 2mm 2mm 1.5mm; border-bottom: 0.4mm solid var(--ink); font-size: 8pt; letter-spacing: 0.06em;
+     text-align: left; text-transform: uppercase; color: var(--soft); }
+td { padding: 1.8mm 2mm; border-bottom: 0.2mm solid var(--line); }
+.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr { break-inside: avoid; }
+tfoot td { border-top: 0.4mm solid var(--ink); border-bottom: 0; font-weight: 700; }
+
+.chart { width: 34%; }
+.bar { display: block; height: 3.2mm; border-radius: 1.6mm; background: var(--leaf); }
+
+.summary { margin-top: 7mm; padding: 5mm 6mm; border-radius: 2mm; background: var(--leaf-wash); break-inside: avoid; }
+.summary ul { margin: 0; padding-left: 5mm; }
+.summary li { margin-bottom: 1mm; }
+.watch { margin-top: 2mm; font-size: 9pt; color: var(--clay); }
+
+.new-page { break-before: page; margin-top: 0; }
+.lead { margin-bottom: 4mm; color: var(--soft); }
+.products .top td { background: var(--leaf-wash); }
+.tag { padding: 0.4mm 2mm; border-radius: 3mm; font-size: 8pt; background: #eef0ee; }
+.tag.fresh-produce { background: #dcefdf; }
+.tag.bakery { background: #f6e7cf; }
+.tag.dairy { background: #e3ecf7; }
+.tag.household { background: #ece6f3; }
+
+.sign-off { margin-top: 6mm; font-size: 8.5pt; color: var(--soft); }

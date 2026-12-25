@@ -1,0 +1,17 @@
+{
+  "shop": {
+    "name": "Kurasa Mia Books",
+    "address": "Mvuli Court, Example Road, Nairobi",
+    "phone": "+254 700 000 118",
+    "web": "kurasamia.example"
+  },
+  "code": "KM7Q4T9XWB2D",
+  "currency": "KES",
+  "value": 5000,
+  "recipient": { "name": "Wanjiru Kamau" },
+  "from": "Achieng and Baraka",
+  "message": "Happy birthday! Choose something you would never buy for yourself.",
+  "issued": "2026-12-12",
+  "valid_months": 12,
+  "redeem_url": "https://kurasamia.example/redeem/KM7Q4T9XWB2D"
+}

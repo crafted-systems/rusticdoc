@@ -49,6 +49,8 @@ for (const page of pages) {
   for (const m of html.matchAll(/<(?:a|link)\s[^>]*href="([^"]+)"/g)) {
     const raw = m[1];
     if (/^(https?:|mailto:|data:)/.test(raw)) continue;
+    // A sample HTML template's link can be a tag that the data fills.
+    if (raw.includes('{{')) continue;
     checked++;
     const [pathPart, hash] = raw.split('#');
     const base = '/' + relative(dist, dirname(page)).replace(/\\/g, '/') + '/';

@@ -1,0 +1,114 @@
+<!doctype html>
+{#- A monthly sales report. The stylesheet, the two pictures and the three
+    fonts it names are sent with the request, as `assets`. -#}
+{%- settings lang="en-ke" currency="KES" -%}
+{%- set revenue = branches | sum(attribute="revenue") -%}
+{%- set previous = branches | sum(attribute="previous") -%}
+{%- set orders = branches | sum(attribute="orders") -%}
+{%- set best = branches | map(attribute="revenue") | max -%}
+{#- A change against last month, as a percentage with its sign and a class that colours it. -#}
+{%- macro change(now, before) -%}
+  {%- set percent = ((now - before) / before * 100) | round(1) -%}
+  <span class="{{ 'up' if percent >= 0 else 'down' }}">{{ "+" if percent >= 0 }}{{ percent | number(1) }}%</span>
+{%- endmacro -%}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{ company.name }} sales report, {{ period | date("%B %Y") }}</title>
+  <link rel="stylesheet" href="sales-report.css">
+</head>
+<body>
+  <header class="cover">
+    <img src="sales-report-logo.svg" alt="{{ company.name }}" width="168" height="48">
+    <div>
+      <p class="kicker">Monthly sales report</p>
+      <h1>{{ period | date("%B %Y") }}</h1>
+    </div>
+  </header>
+
+  <section class="figures">
+    <div class="figure">
+      <p class="label">Revenue</p>
+      <p class="value">{{ (revenue / 1000000) | number(2) }} m</p>
+      <p class="note">{{ change(revenue, previous) }} on {{ period | date_sub(1, "month") | date("%B") }}</p>
+    </div>
+    <div class="figure">
+      <p class="label">Orders</p>
+      <p class="value">{{ orders | number(0) }}</p>
+      <p class="note">across {{ branches | length }} branches</p>
+    </div>
+    <div class="figure">
+      <p class="label">Average basket</p>
+      <p class="value">{{ (revenue / orders) | round | currency }}</p>
+      <p class="note">revenue for each order</p>
+    </div>
+    <div class="figure">
+      <p class="label">Against target</p>
+      <p class="value">{{ (revenue / target * 100) | round(1) | number(1) }}%</p>
+      <p class="note">of {{ (target / 1000000) | number(0) }} m for the month</p>
+    </div>
+  </section>
+
+  <h2>Revenue by branch</h2>
+  <table class="branches">
+    <thead>
+      <tr><th>Branch</th><th class="chart">Share of the best branch</th><th class="n">Revenue</th><th class="n">Orders</th><th class="n">Change</th></tr>
+    </thead>
+    <tbody>
+      {%- for branch in branches | sort(attribute="revenue", reverse=true) %}
+      <tr>
+        <td>{{ branch.name }}</td>
+        <td class="chart"><span class="bar" style="width: {{ (branch.revenue / best * 100) | round(1) }}%"></span></td>
+        <td class="n">{{ branch.revenue | number(0) }}</td>
+        <td class="n">{{ branch.orders | number(0) }}</td>
+        <td class="n">{{ change(branch.revenue, branch.previous) }}</td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+    <tfoot>
+      <tr><td>All branches</td><td></td><td class="n">{{ revenue | number(0) }}</td><td class="n">{{ orders | number(0) }}</td><td class="n">{{ change(revenue, previous) }}</td></tr>
+    </tfoot>
+  </table>
+
+  <aside class="summary">
+    <h3>In short</h3>
+    <ul>
+      {%- for note in notes %}
+      <li>{{ note }}</li>
+      {%- endfor %}
+    </ul>
+    {#- The first three branches that fell, and no more. -#}
+    {%- set fell = namespace(count=0) -%}
+    {%- for branch in branches | sort(attribute="revenue", reverse=true) -%}
+      {%- if branch.revenue >= branch.previous %}{% continue %}{% endif -%}
+      {%- if fell.count == 3 %}{% break %}{% endif -%}
+      {%- set fell.count = fell.count + 1 %}
+    <p class="watch"><strong>{{ branch.name }}</strong> fell by {{ (branch.previous - branch.revenue) | currency }} on last month.</p>
+    {%- endfor %}
+  </aside>
+
+  <h2 class="new-page">Products sold</h2>
+  <p class="lead">Every line that sold more than {{ floor | number(0) }} shillings in the month, by revenue. The heading row repeats on each page.</p>
+  <table class="products">
+    <thead>
+      <tr><th class="n">#</th><th>Product</th><th>Category</th><th class="n">Units</th><th class="n">Revenue</th><th class="n">Share</th></tr>
+    </thead>
+    <tbody>
+      {%- for product in products | selectattr("revenue", "gt", floor) | sort(attribute="revenue", reverse=true) %}
+      <tr{% if loop.index <= 3 %} class="top"{% endif %}>
+        <td class="n">{{ loop.index }}</td>
+        <td>{{ product.name }}</td>
+        <td><span class="tag {{ product.category | lower | replace(' ', '-') }}">{{ product.category }}</span></td>
+        <td class="n">{{ product.units | number(0) }}</td>
+        <td class="n">{{ product.revenue | number(0) }}</td>
+        <td class="n">{{ (product.revenue / revenue * 100) | round(2) | number(2) }}%</td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+
+  <footer class="sign-off">
+    <p>Prepared by {{ prepared_by }} on {{ prepared_on | date("%d %B %Y") }}. Figures are in Kenya shillings and include VAT.</p>
+  </footer>
+</body>
+</html>

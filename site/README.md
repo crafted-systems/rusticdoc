@@ -22,8 +22,8 @@ npm run build
 | `src/plans.ts` | The cloud's plans, as the cloud defines them. Change both together |
 | `src/components/SignupSource.astro` | On every page: notes the website a visitor came from and adds it to the links to the dashboard, so a sign-up is counted to its channel. The Privacy Policy describes it, so change both together |
 | `samples/` | The invoice shown across the site, and how to rebuild it |
-| `samples/gallery/` | The scripts that write the template gallery's Word files, render them and check what they cover. See [the template gallery](#the-template-gallery) |
-| `public/samples/gallery/` | The gallery's templates, data, partials and PDFs, as visitors download them |
+| `samples/gallery/` | The scripts that write the template gallery's Word and Excel files, render every template and check what they cover. See [the template gallery](#the-template-gallery) |
+| `public/samples/gallery/` | The gallery's templates, data, partials, fonts, assets and results, as visitors download them |
 | `src/assets/gallery/` | The picture of each gallery template's first page |
 | `src/content/docs/docs/gallery/` | The gallery's pages: `index.mdx` and one page per template |
 
@@ -57,27 +57,45 @@ The home page, About, Cloud, Pricing, Open source, the 404 page and the menus an
 | `form.pdf` | A PDF with text fields `name` and `date` and a checkbox `agree` |
 | `brand-fonts.zip`, `font.ttf` | A ZIP holding one TrueType font, and that font |
 | `logo.png` | A small PNG |
-| `receipt.docx`, `receipt.json`, `payslip.money.txt` and the rest | Every template, data file and partial of the [template gallery](#the-template-gallery), under its own name |
+| `receipt.docx`, `receipt.json`, `payslip.money.txt` and the rest | Every template, data file, partial, asset and font of the [template gallery](#the-template-gallery), under its own name. Results, such as the PDFs, are left out |
 
 Blocks run under `bash -euo pipefail`, one block per shell, with `curl` set to fail on an HTTP error, so a block has to make its own state. `KEY` is set; the service ignores it because it has no credentials configured. Add `test=fail` to a block that must fail, to show an error response.
 
 ## The template gallery
 
-`/docs/gallery/` lists twelve Word templates. The invoice is the sample the rest of the site uses. The other eleven are written by a Python module each in `samples/gallery/`, such as `receipt.py`, with `kit.py` holding what they share: the page, the styles, tables with fixed column widths, and custom document properties. A template's data is `public/samples/gallery/<name>.json`, and a partial it imports is `<name>.<partial>.txt` beside it.
+`/docs/gallery/` lists nineteen templates. The invoice is the sample the rest of the site uses. The others are in `samples/gallery/` and `public/samples/gallery/`:
 
-To change a template, edit its module or its data, then rebuild everything with a service running:
+- **Word templates** are written by a Python module each, such as `receipt.py`, with `kit.py` holding what they share: the page, the styles, tables with fixed column widths, and custom document properties. The three e-invoices share `einvoice.py`.
+- **The Excel template** is written by `timesheet.py`, with openpyxl.
+- **HTML and XML templates** are written by hand and kept in `public/samples/gallery/`: `sales-report.html` with its stylesheet and pictures, `order-confirmation.html`, and the XML template of each e-invoice, `<name>.xml`.
+
+A template's data is `public/samples/gallery/<name>.json`, a partial it imports is `<name>.<partial>.txt`, and a font library it needs is `<name>.fonts.zip`.
+
+The fonts are unchanged files from the [Google Fonts repository](https://github.com/google/fonts) (`ofl/dmserifdisplay`, `ofl/titilliumweb`, `ofl/arvo`, `ofl/atkinsonhyperlegible`), all under the SIL Open Font License 1.1. Each family's licence text is kept with it: inside `gift-voucher.fonts.zip`, and as `Arvo-OFL.txt` and `AtkinsonHyperlegible-OFL.txt`. `order-confirmation-logo.png` was drawn by the service from an SVG and isn't rebuilt.
+
+To change a template, edit its module, its file or its data, then rebuild everything with a service running:
 
 ```bash
-python3 -m pip install python-docx pymupdf
+python3 -m pip install python-docx openpyxl pymupdf
 SERVICE=http://localhost:9027 samples/gallery/make-gallery.sh
 ```
 
-Run it again after each release of the engine, with that release's image as the service, and look at what `git status` lists. It does four things:
+Run it again after each release of the engine, with that release's image as the service, and look at what `git status` lists. It does five things:
 
-1. Writes the `.docx` files. The same module always gives the same bytes.
-2. Validates each template against its data, and stops if one has a finding, a missing font or a substituted font. The templates use Liberation Sans and Liberation Serif, which the image carries.
-3. Renders each to PDF, and replaces a PDF and the picture of its first page in `src/assets/gallery/` only where a page looks different from the one kept, so an unchanged template leaves no diff.
-4. Checks with `coverage.py` that every part of the template language a Word file can use is in at least one template, and rewrites the table under "Find a template by what it uses" in `index.mdx`. A feature added to the engine goes in that script's `FEATURES` and in a template.
+1. Writes the `.docx` and `.xlsx` files. The same module always gives the same bytes.
+2. Validates each of them against its data, and stops if one has a finding, a missing font or a substituted font. The templates use Liberation Sans and Liberation Serif, which the image carries. The gift voucher uses the fonts in its ZIP, which goes with its requests as `fontLibrary`.
+3. Renders each template to what its page shows: a PDF for most, a Factur-X PDF, XML, a workbook or an email for the others. A result named `<name>.filled.<ext>` has the template's own extension.
+4. Replaces a result, and the picture of its first page in `src/assets/gallery/`, only where it differs from the one kept: a page that looks different, or other text in the XML or the email. An unchanged template leaves no diff.
+5. Checks with `coverage.py` that every part of the template language is in at least one template, and rewrites the table under "Find a template by what it uses" in `index.mdx`. A feature added to the engine goes in that script's `FEATURES` and in a template.
+
+The e-invoices are checked too, when the tools are there. Start the service with the validator from `deploy/einvoice-validator` and `RUSTICDOC_EINVOICE_VALIDATOR_URL`, and the script stops at an invoice that fails EN 16931. Set `TOOLS_IMAGE` to an image with veraPDF, as `test/einvoice/check.sh` does, and it stops at a PDF that isn't PDF/A-3b:
+
+```bash
+TOOLS_IMAGE=gotenberg/integration-tools:latest \
+  SERVICE=http://localhost:9027 samples/gallery/make-gallery.sh
+```
+
+Without them it prints which checks it left out. Run both before you commit a changed e-invoice.
 
 The pages' own text is written by hand. When a template's tags change, change the tags quoted on its page too.
 

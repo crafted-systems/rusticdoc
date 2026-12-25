@@ -307,7 +307,7 @@
         },
         "sdk": {
           "q": "¿Hay un SDK?",
-          "a": "Todavía no. Sirve cualquier cliente HTTP, porque cada solicitud es un único formulario multipart. La descripción OpenAPI está disponible si quieres generar un cliente."
+          "a": "Sí, para TypeScript, Rust y Go, publicados con cada versión. También sirve cualquier cliente HTTP, porque cada solicitud es un único formulario multipart."
         }
       }
     },

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Checks that the gallery's templates, between them, use every part of the
-template language a Word document can use, and writes the table of which
-template shows what into the gallery's index page.
+template language a Word document can use and the parts only a workbook or a
+text template has, and writes the table of which template shows what into the
+gallery's index page.
 
     coverage.py <gallery folder> <invoice template> <index page>
 
@@ -18,13 +19,14 @@ from pathlib import Path
 from lxml import etree  # python-docx brings lxml
 
 sys.path.insert(0, str(Path(__file__).parent))
-from build import NAMES  # noqa: E402
+from build import NAMES, PAGES, WORKBOOKS  # noqa: E402
 
 # The files read are the ones build.py has just written. Entities and the
 # network stay off all the same.
 PARSER = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False)
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+S = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 TAG = re.compile(r"\{\{.*?\}\}|\{%.*?%\}|\{#.*?#\}", re.S)
 BLOCK = re.compile(r"\{%-?\s*(for|if|elif|else|endfor|endif)\b(.*?)%\}", re.S)
 HEADING = "## Find a template by what it uses"
@@ -160,6 +162,16 @@ FEATURES = {
         ("Alt text for a picture or a code", RICH + "#alt-text", r"\balt="),
         ("Tags in the page footer", OFFICE + "#docx", "footer"),
     ],
+    "Workbooks and text templates": [
+        ("A row for each item in a sheet", OFFICE + "#xlsx", "sheet:rows"),
+        ("A column for each item: `{% col for %}`", OFFICE + "#repeating-columns", r"\{% col for "),
+        ("A sheet for each item: `{% sheet for %}`", OFFICE + "#repeating-a-sheet", r"\{% sheet for "),
+        ("A formula whose range grows with the rows", OFFICE + "#xlsx", "sheet:formula"),
+        ("A real date in a cell: `excel_date`", FILTERS + "#excel_date", r"\| excel_date\b"),
+        ("A macro written in the template: `{% macro %}`", SYNTAX + "#tags", r"\{%-? macro "),
+        ("`{% break %}`, `{% continue %}`", SYNTAX + "#loops", r"\{%-? (break|continue) "),
+        ("Space trimmed around a tag: `{%- … -%}`", SYNTAX + "#whitespace", r"\{%-|-%\}"),
+    ],
 }
 
 
@@ -237,13 +249,40 @@ def read(template, partials=()):
     return "\n".join(text), names
 
 
+def read_workbook(template):
+    """A workbook's tags as one text, with `sheet:rows` and `sheet:formula` when it has them."""
+    names, words = set(), []
+    with zipfile.ZipFile(template) as package:
+        for part in package.namelist():
+            if part == "xl/workbook.xml":
+                words += [sheet.get("name") for sheet in etree.fromstring(package.read(part), PARSER).iter(S + "sheet")]
+            elif re.fullmatch(r"xl/(sharedStrings|worksheets/sheet\d+)\.xml", part):
+                root = etree.fromstring(package.read(part), PARSER)
+                words += [node.text or "" for node in root.iter(S + "t")]
+                if root.find(f".//{S}f") is not None:
+                    names.add("sheet:formula")
+    text = "\n".join(TAG.findall("\n".join(words)))
+    if re.search(r"\{% for ", text):
+        names.add("sheet:rows")
+    return text, names
+
+
 def main(folder, invoice, page):
     folder, page = Path(folder), Path(page)
     titles = {"invoice": "Invoice"}
     templates = {"invoice": read(invoice)}
     for name in NAMES:
         titles[name] = importlib.import_module(name.replace("-", "_")).TITLE
-        templates[name] = read(folder / f"{name}.docx", sorted(folder.glob(f"{name}.*.txt")))
+        # What travels with a Word template: its partials, and the XML template of an e-invoice.
+        beside = sorted(folder.glob(f"{name}.*.txt")) + sorted(folder.glob(f"{name}.xml"))
+        templates[name] = read(folder / f"{name}.docx", beside)
+    for name in WORKBOOKS:
+        module = importlib.import_module(name.replace("-", "_"))
+        titles[name] = module.TITLE
+        templates[name] = read_workbook(folder / module.FILE)
+    for name, title in PAGES.items():
+        titles[name] = title
+        templates[name] = "\n".join(TAG.findall((folder / f"{name}.html").read_text())), set()
 
     lines, unused = [], []
     for group, features in FEATURES.items():

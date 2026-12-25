@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120" width="240" height="120">
+  <!-- A pattern of leaves for the cover band. The stylesheet names it in a background. -->
+  <g fill="#fff" opacity="0.09">
+    <path d="M30 96c4-30 26-48 58-50-4 30-26 48-58 50z"/>
+    <path d="M96 44c2-22 16-36 40-40-2 22-16 36-40 40z"/>
+    <path d="M118 116c6-28 28-44 60-44-6 28-28 44-60 44z"/>
+    <path d="M176 62c2-26 20-42 48-46-2 26-20 42-48 46z"/>
+    <path d="M6 40C8 22 20 10 40 8 38 26 26 38 6 40z"/>
+  </g>
+</svg>

@@ -1,0 +1,22 @@
+{
+  "shop": {
+    "name": "Mlima Tea Co.",
+    "phone": "+254 700 000 731",
+    "address": "Example Road, Kericho"
+  },
+  "customer": { "name": "Naliaka Wekesa" },
+  "vat_percent": 16,
+  "order": {
+    "number": "MT-20418",
+    "placed_at": "2026-11-27T09:14:00+03:00",
+    "track_url": "https://mlimatea.example/orders/MT-20418",
+    "delivery_fee": 350,
+    "delivery": { "method": "courier", "town": "Kisumu", "days": 3 },
+    "items": [
+      { "name": "Highland black tea, loose leaf, 500 g", "qty": 2, "price": 980 },
+      { "name": "Purple tea, 50 tea bags", "qty": 1, "price": 1250, "note": "Gift wrapped" },
+      { "name": "Tea infuser, stainless steel", "qty": 1, "price": 640 }
+    ]
+  },
+  "payment": { "method": "mpesa", "reference": "TKR7SAMPLE" }
+}

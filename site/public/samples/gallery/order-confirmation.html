@@ -1,0 +1,96 @@
+<!doctype html>
+{#- An order confirmation to send by email. It is laid out with tables and
+    styles on each element, which every mail client reads. The title becomes
+    the subject, and the logo travels inside the message. -#}
+{%- settings lang="en-ke" currency="KES" -%}
+{%- set goods = namespace(total=0) -%}
+{%- for item in order.items %}{% set goods.total = goods.total + item.qty * item.price %}{% endfor -%}
+{%- set total = goods.total + order.delivery_fee -%}
+{%- set first_name = customer.name.split(" ") | first -%}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your order {{ order.number }} is confirmed</title>
+</head>
+<body style="margin:0; padding:0; background:#f3f1ec; font-family:Arial, Helvetica, sans-serif; color:#1f2a2a;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f1ec;">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px; max-width:100%; background:#ffffff; border-radius:8px;">
+          <tr>
+            <td style="padding:28px 32px 8px;">
+              <img src="order-confirmation-logo.png" alt="{{ shop.name }}" width="180" height="52" style="display:block; border:0;">
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 32px 0;">
+              <h1 style="margin:0; font-size:22px; line-height:1.3; color:#0f3d3e;">Thank you, {{ first_name }}. Your order is confirmed.</h1>
+              <p style="margin:12px 0 0; font-size:15px; line-height:1.55;">
+                We received order <strong>{{ order.number }}</strong> on {{ order.placed_at | date("%A %d %B") }}
+                {%- if order.delivery.method == "pickup" %}
+                and will have it ready at {{ order.delivery.point }} by {{ order.placed_at | date_add(1) | date("%A %d %B") }}.
+                {%- else %}
+                and will deliver it to {{ order.delivery.town }} by {{ order.placed_at | date_add(order.delivery.days) | date("%A %d %B") }}.
+                {%- endif %}
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 32px 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px; line-height:1.45;">
+                <tr>
+                  <th align="left" style="padding:0 0 8px; border-bottom:2px solid #0f3d3e; font-size:12px; color:#5f6b64;">Item</th>
+                  <th align="right" style="padding:0 0 8px; border-bottom:2px solid #0f3d3e; font-size:12px; color:#5f6b64;">Qty</th>
+                  <th align="right" style="padding:0 0 8px; border-bottom:2px solid #0f3d3e; font-size:12px; color:#5f6b64;">Amount</th>
+                </tr>
+                {%- for item in order.items %}
+                <tr>
+                  <td style="padding:10px 0; border-bottom:1px solid #e5e2da;">{{ item.name }}{% if item.note is defined %}<br><span style="font-size:12px; color:#5f6b64;">{{ item.note }}</span>{% endif %}</td>
+                  <td align="right" style="padding:10px 0; border-bottom:1px solid #e5e2da;">{{ item.qty }}</td>
+                  <td align="right" style="padding:10px 0; border-bottom:1px solid #e5e2da; white-space:nowrap;">{{ (item.qty * item.price) | number(2) }}</td>
+                </tr>
+                {%- endfor %}
+                <tr>
+                  <td colspan="2" align="right" style="padding:10px 12px 2px 0; color:#5f6b64;">Delivery</td>
+                  <td align="right" style="padding:10px 0 2px;">{{ "Free" if order.delivery_fee == 0 else order.delivery_fee | number(2) }}</td>
+                </tr>
+                <tr>
+                  <td colspan="2" align="right" style="padding:4px 12px 0 0; font-weight:bold;">Total paid</td>
+                  <td align="right" style="padding:4px 0 0; font-weight:bold; white-space:nowrap;">{{ total | currency }}</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 32px 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef4f1; border-radius:6px;">
+                <tr>
+                  <td style="padding:14px 16px; font-size:14px; line-height:1.5;">
+                    {%- if payment.method == "mpesa" %}
+                    Paid by M-PESA, transaction <strong>{{ payment.reference }}</strong>.
+                    {%- else %}
+                    Paid by card ending {{ payment.last4 }}.
+                    {%- endif %}
+                    The total includes {{ (total - total / (1 + vat_percent / 100)) | round(2) | currency }} of VAT at {{ vat_percent }}%.
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:24px 32px 0;">
+              <a href="{{ order.track_url }}" style="display:inline-block; padding:12px 26px; border-radius:6px; background:#0f3d3e; color:#ffffff; font-size:15px; font-weight:bold; text-decoration:none;">Follow your order</a>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px 32px 28px; font-size:12px; line-height:1.55; color:#5f6b64;">
+              Questions? Reply to this email or call {{ shop.phone }}. {{ shop.name }}, {{ shop.address }}.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
