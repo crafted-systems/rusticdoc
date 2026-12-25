@@ -65,9 +65,12 @@ cpSync(join(root, 'public/samples/e-invoice.json'), join(fixtures, 'e-invoice.js
 cpSync(join(root, 'public/samples/e-invoice-ubl.xml'), join(fixtures, 'e-invoice-ubl.xml'));
 cpSync(join(root, 'public/samples/e-order.xml'), join(fixtures, 'e-order.xml'));
 cpSync(join(root, 'public/samples/e-order.json'), join(fixtures, 'e-order.json'));
-// The gallery's templates, their data and their partials, under the names their pages use.
+// The gallery's templates, their data, their partials and what else a request
+// sends with them, under the names their pages use. Results stay behind.
 for (const name of readdirSync(join(root, 'public/samples/gallery'))) {
-  if (/\.(docx|json|txt)$/.test(name)) cpSync(join(root, 'public/samples/gallery', name), join(fixtures, name));
+  if (/\.(docx|xlsx|html|xml|json|txt|css|svg|png|ttf|zip)$/.test(name) && !name.includes('.filled.')) {
+    cpSync(join(root, 'public/samples/gallery', name), join(fixtures, name));
+  }
 }
 const container = process.env.CONTAINER ?? NAME;
 const fontPath = docker('exec', container, 'sh', '-c', 'find / -name "Caladea-Regular.ttf" 2>/dev/null | head -1').trim();

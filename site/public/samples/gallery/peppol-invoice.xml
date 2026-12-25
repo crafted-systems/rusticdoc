@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+{#- Each line is rounded to cents, the lines are added and the tax is rounded once, as EN 16931 asks. #}
+{%- set sum = namespace(net=0) %}
+{%- for item in items %}{% set sum.net = sum.net + (item.qty * item.price) | round(2) %}{% endfor %}
+{%- set tax = (sum.net * vat_rate / 100) | round(2) %}
+{%- macro money(amount) %}{{ "%.2f" | format(amount) }}{% endmacro %}
+{%- macro party(who) %}
+      <cbc:EndpointID schemeID="{{ who.peppol.scheme }}">{{ who.peppol.id }}</cbc:EndpointID>
+      <cac:PartyName>
+        <cbc:Name>{{ who.name }}</cbc:Name>
+      </cac:PartyName>
+      <cac:PostalAddress>
+        <cbc:StreetName>{{ who.street }}</cbc:StreetName>
+        <cbc:CityName>{{ who.city }}</cbc:CityName>
+        <cbc:PostalZone>{{ who.postcode }}</cbc:PostalZone>
+        <cac:Country>
+          <cbc:IdentificationCode>{{ who.country }}</cbc:IdentificationCode>
+        </cac:Country>
+      </cac:PostalAddress>
+      <cac:PartyTaxScheme>
+        <cbc:CompanyID>{{ who.vat_id }}</cbc:CompanyID>
+        <cac:TaxScheme>
+          <cbc:ID>VAT</cbc:ID>
+        </cac:TaxScheme>
+      </cac:PartyTaxScheme>
+      <cac:PartyLegalEntity>
+        <cbc:RegistrationName>{{ who.name }}</cbc:RegistrationName>
+        <cbc:CompanyID schemeID="{{ who.peppol.scheme }}">{{ who.peppol.id }}</cbc:CompanyID>
+      </cac:PartyLegalEntity>
+{%- if who.contact is defined %}
+      <cac:Contact>
+        <cbc:Name>{{ who.contact.name }}</cbc:Name>
+        <cbc:Telephone>{{ who.contact.phone }}</cbc:Telephone>
+        <cbc:ElectronicMail>{{ who.contact.email }}</cbc:ElectronicMail>
+      </cac:Contact>
+{%- endif %}
+{%- endmacro %}
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+  xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+  xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  <cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0</cbc:CustomizationID>
+  <cbc:ProfileID>urn:fdc:peppol.eu:2017:poacc:billing:01:1.0</cbc:ProfileID>
+  <cbc:ID>{{ number }}</cbc:ID>
+  <cbc:IssueDate>{{ issued }}</cbc:IssueDate>
+  <cbc:DueDate>{{ due }}</cbc:DueDate>
+  <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>
+  <cbc:DocumentCurrencyCode>{{ currency }}</cbc:DocumentCurrencyCode>
+  <cbc:BuyerReference>{{ buyer_reference }}</cbc:BuyerReference>
+  <cac:OrderReference>
+    <cbc:ID>{{ order_reference }}</cbc:ID>
+  </cac:OrderReference>
+  <cac:AccountingSupplierParty>
+    <cac:Party>{{ party(seller) }}
+    </cac:Party>
+  </cac:AccountingSupplierParty>
+  <cac:AccountingCustomerParty>
+    <cac:Party>{{ party(customer) }}
+    </cac:Party>
+  </cac:AccountingCustomerParty>
+  <cac:Delivery>
+    <cbc:ActualDeliveryDate>{{ delivered }}</cbc:ActualDeliveryDate>
+  </cac:Delivery>
+  <cac:PaymentMeans>
+    <cbc:PaymentMeansCode>58</cbc:PaymentMeansCode>
+    <cbc:PaymentID>{{ number }}</cbc:PaymentID>
+    <cac:PayeeFinancialAccount>
+      <cbc:ID>{{ seller.iban }}</cbc:ID>
+    </cac:PayeeFinancialAccount>
+  </cac:PaymentMeans>
+  <cac:PaymentTerms>
+    <cbc:Note>{{ payment_terms }}</cbc:Note>
+  </cac:PaymentTerms>
+  <cac:TaxTotal>
+    <cbc:TaxAmount currencyID="{{ currency }}">{{ money(tax) }}</cbc:TaxAmount>
+    <cac:TaxSubtotal>
+      <cbc:TaxableAmount currencyID="{{ currency }}">{{ money(sum.net) }}</cbc:TaxableAmount>
+      <cbc:TaxAmount currencyID="{{ currency }}">{{ money(tax) }}</cbc:TaxAmount>
+      <cac:TaxCategory>
+        <cbc:ID>S</cbc:ID>
+        <cbc:Percent>{{ vat_rate }}</cbc:Percent>
+        <cac:TaxScheme>
+          <cbc:ID>VAT</cbc:ID>
+        </cac:TaxScheme>
+      </cac:TaxCategory>
+    </cac:TaxSubtotal>
+  </cac:TaxTotal>
+  <cac:LegalMonetaryTotal>
+    <cbc:LineExtensionAmount currencyID="{{ currency }}">{{ money(sum.net) }}</cbc:LineExtensionAmount>
+    <cbc:TaxExclusiveAmount currencyID="{{ currency }}">{{ money(sum.net) }}</cbc:TaxExclusiveAmount>
+    <cbc:TaxInclusiveAmount currencyID="{{ currency }}">{{ money(sum.net + tax) }}</cbc:TaxInclusiveAmount>
+    <cbc:PayableAmount currencyID="{{ currency }}">{{ money(sum.net + tax) }}</cbc:PayableAmount>
+  </cac:LegalMonetaryTotal>
+{%- for item in items %}
+  <cac:InvoiceLine>
+    <cbc:ID>{{ loop.index }}</cbc:ID>
+    <cbc:InvoicedQuantity unitCode="{{ item.unit }}">{{ item.qty }}</cbc:InvoicedQuantity>
+    <cbc:LineExtensionAmount currencyID="{{ currency }}">{{ money((item.qty * item.price) | round(2)) }}</cbc:LineExtensionAmount>
+    <cac:Item>
+      <cbc:Name>{{ item.name }}</cbc:Name>
+      <cac:ClassifiedTaxCategory>
+        <cbc:ID>S</cbc:ID>
+        <cbc:Percent>{{ vat_rate }}</cbc:Percent>
+        <cac:TaxScheme>
+          <cbc:ID>VAT</cbc:ID>
+        </cac:TaxScheme>
+      </cac:ClassifiedTaxCategory>
+    </cac:Item>
+    <cac:Price>
+      <cbc:PriceAmount currencyID="{{ currency }}">{{ money(item.price) }}</cbc:PriceAmount>
+    </cac:Price>
+  </cac:InvoiceLine>
+{%- endfor %}
+</Invoice>

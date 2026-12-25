@@ -1,0 +1,57 @@
+{
+  "company": "Harbour Lane Design Ltd",
+  "client": "Oakmere Dental Group",
+  "currency": "GBP",
+  "week_start": "2026-11-16",
+  "days": ["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20"],
+  "note": "Hours are billed in half hours. Friday afternoon was the handover call, split between the three who joined.",
+  "people": [
+    {
+      "name": "Priya Nair",
+      "role": "Lead designer",
+      "rate": 68,
+      "entries": [
+        { "day": "2026-11-16", "project": "Booking site", "hours": 6.5, "note": "Wireframes for the appointment flow" },
+        { "day": "2026-11-17", "project": "Booking site", "hours": 7, "note": "Visual design, first round" },
+        { "day": "2026-11-18", "project": "Brand refresh", "hours": 4, "note": "Logo lock-ups and colour tests" },
+        { "day": "2026-11-18", "project": "Booking site", "hours": 3, "note": "Design review with the client" },
+        { "day": "2026-11-19", "project": "Booking site", "hours": 7.5, "note": "Second round after the review" },
+        { "day": "2026-11-20", "project": "Booking site", "hours": 1.5, "note": "Handover call" }
+      ]
+    },
+    {
+      "name": "Tomasz Zielinski",
+      "role": "Front-end developer",
+      "rate": 62,
+      "entries": [
+        { "day": "2026-11-16", "project": "Booking site", "hours": 7.5, "note": "Project set-up and page templates" },
+        { "day": "2026-11-17", "project": "Booking site", "hours": 7.5, "note": "Appointment form and validation" },
+        { "day": "2026-11-18", "project": "Booking site", "hours": 6, "note": "Calendar component" },
+        { "day": "2026-11-19", "project": "Booking site", "hours": 8, "note": "Accessibility fixes and tests" },
+        { "day": "2026-11-20", "project": "Booking site", "hours": 5.5, "note": "Release to staging" },
+        { "day": "2026-11-20", "project": "Booking site", "hours": 1.5, "note": "Handover call" }
+      ]
+    },
+    {
+      "name": "Amara Okafor",
+      "role": "Copywriter",
+      "rate": 48,
+      "entries": [
+        { "day": "2026-11-17", "project": "Brand refresh", "hours": 5, "note": "Tone of voice guide" },
+        { "day": "2026-11-18", "project": "Booking site", "hours": 6.5, "note": "Page copy and error messages" },
+        { "day": "2026-11-19", "project": "Booking site", "hours": 3, "note": "Edits after the review" }
+      ]
+    },
+    {
+      "name": "Leo Hartmann",
+      "role": "Project manager",
+      "rate": 55,
+      "entries": [
+        { "day": "2026-11-16", "project": "Booking site", "hours": 2, "note": "Kick-off and plan" },
+        { "day": "2026-11-18", "project": "Booking site", "hours": 1.5, "note": "Design review with the client" },
+        { "day": "2026-11-19", "project": "Brand refresh", "hours": 2, "note": "Supplier quotes for signage" },
+        { "day": "2026-11-20", "project": "Booking site", "hours": 1.5, "note": "Handover call" }
+      ]
+    }
+  ]
+}

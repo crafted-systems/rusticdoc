@@ -7,6 +7,12 @@
   Strict-Transport-Security: max-age=31536000
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 
+# The gallery's HTML templates are downloads with tags in them, not pages to find in a search.
+/samples/gallery/sales-report.html
+  X-Robots-Tag: noindex
+/samples/gallery/order-confirmation.html
+  X-Robots-Tag: noindex
+
 /.well-known/api-catalog
   Content-Type: application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"
   Link: </.well-known/api-catalog>; rel="api-catalog"

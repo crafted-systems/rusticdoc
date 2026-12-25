@@ -1,0 +1,54 @@
+{
+  "number": "RE-2026-0412",
+  "issued": "2026-11-20",
+  "delivered": "2026-11-17",
+  "due": "2026-12-20",
+  "currency": "EUR",
+  "vat_rate": 19,
+  "buyer_reference": "14999000-HBA01-35",
+  "order_reference": "B-2026-00871",
+  "payment_terms": "Zahlbar bis zum 20.12.2026 ohne Abzug.",
+  "seller": {
+    "name": "Brückner Gebäudetechnik GmbH",
+    "street": "Musterstraße 12",
+    "postcode": "04109",
+    "city": "Leipzig",
+    "country": "DE",
+    "vat_id": "DE000000000",
+    "iban": "DE89370400440532013000",
+    "email": "rechnung@brueckner-gt.example",
+    "contact": {
+      "name": "Jana Albrecht",
+      "phone": "+49 341 0000 0000",
+      "email": "buchhaltung@brueckner-gt.example"
+    }
+  },
+  "customer": {
+    "name": "Stadt Musterhausen, Hochbauamt",
+    "street": "Rathausplatz 1",
+    "postcode": "01234",
+    "city": "Musterhausen",
+    "country": "DE",
+    "email": "rechnungseingang@musterhausen.example"
+  },
+  "items": [
+    {
+      "name": "Wartung der Heizungsanlage im Rathaus, je Stunde",
+      "qty": 6,
+      "unit": "HUR",
+      "price": 78.0
+    },
+    {
+      "name": "Umwälzpumpe, geliefert und eingebaut",
+      "qty": 1,
+      "unit": "H87",
+      "price": 412.0
+    },
+    {
+      "name": "Anfahrtspauschale",
+      "qty": 2,
+      "unit": "C62",
+      "price": 45.0
+    }
+  ]
+}
