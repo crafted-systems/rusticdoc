@@ -118,6 +118,15 @@ for (const skill of Object.keys(REFERENCES)) {
   write(path, tagged(text.replace(/^( {2}version: )"[^"]*"$/m, `$1"${version}"`)));
 }
 
+// The Claude Code plugin in .claude-plugin/marketplace.json installs the skills
+// it lists and no others, so it has to list every skill folder.
+const market = JSON.parse(readFileSync(join(repo, '.claude-plugin/marketplace.json'), 'utf8'));
+const listed = (market.plugins.find((plugin) => plugin.name === 'rusticdoc')?.skills ?? []).toSorted();
+const wanted = Object.keys(REFERENCES).map((skill) => `./${skill}`).toSorted();
+if (listed.join() !== wanted.join()) {
+  throw new Error(`.claude-plugin/marketplace.json lists the skills ${listed.join(', ') || 'none'}; it should list ${wanted.join(', ')}`);
+}
+
 if (check && stale.length) {
   console.error(`Out of date, run make agent-docs:\n${stale.join('\n')}`);
   process.exit(1);

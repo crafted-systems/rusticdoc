@@ -1,0 +1,25 @@
+{
+  "name": "crafted-systems",
+  "description": "The rusticdoc skills for coding assistants, as one plugin.",
+  "owner": {
+    "name": "Crafted Systems",
+    "url": "https://rusticdoc.com"
+  },
+  "plugins": [
+    {
+      "name": "rusticdoc",
+      "source": "./skills",
+      "description": "Write, check and render rusticdoc templates, call a rusticdoc service of your own, and work with rusticdoc Cloud. Three skills: rusticdoc-templates, rusticdoc-api and rusticdoc-cloud.",
+      "author": {
+        "name": "Crafted Systems",
+        "url": "https://rusticdoc.com"
+      },
+      "homepage": "https://rusticdoc.com/docs/ai/skills/",
+      "repository": "https://github.com/crafted-systems/rusticdoc",
+      "license": "Apache-2.0",
+      "keywords": ["documents", "pdf", "docx", "xlsx", "templates", "invoices", "e-invoicing"],
+      "category": "development",
+      "skills": ["./rusticdoc-templates", "./rusticdoc-api", "./rusticdoc-cloud"]
+    }
+  ]
+}
