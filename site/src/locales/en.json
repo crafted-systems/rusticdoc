@@ -357,7 +357,7 @@
       "text": "Coding agents and chat apps can find your templates, check data against them, look at a page and render, with the permissions you give them.",
       "mcp": {
         "title": "MCP server",
-        "badge": "Cloud, on Pro and Scale",
+        "badge": "Cloud, on every plan",
         "text": "Claude, ChatGPT and Claude Code connect to rusticdoc Cloud as an MCP server. People sign in with OAuth and choose what the app may do; scripts use an API key.",
         "link": "Connect an agent"
       },

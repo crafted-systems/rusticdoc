@@ -374,7 +374,7 @@
       "text": "Coding-Agenten und Chat-Apps können Ihre Vorlagen finden, Daten gegen sie prüfen, eine Seite ansehen und rendern, mit den Berechtigungen, die Sie ihnen geben.",
       "mcp": {
         "title": "MCP-Server",
-        "badge": "Cloud, in Pro und Scale",
+        "badge": "Cloud, in jedem Tarif",
         "text": "Claude, ChatGPT und Claude Code verbinden sich mit rusticdoc Cloud als MCP-Server. Personen melden sich mit OAuth an und wählen, was die App darf; Skripte nutzen einen API-Schlüssel.",
         "link": "Einen Agenten verbinden"
       },

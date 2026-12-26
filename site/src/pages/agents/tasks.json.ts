@@ -35,7 +35,7 @@ export const GET = () => {
     openapi: SITE + '/openapi.json',
     cloud: { origin: CLOUD_API, authentication: 'Use a test key as a Bearer token in your application.', guide: SITE + '/docs/cloud/api-keys/' },
     selfHosted: { guide: SITE + '/docs/start/install/', authentication: SITE + '/docs/guides/authentication/' },
-    mcp: { endpoint: CLOUD_MCP, transport: 'Streamable HTTP', plans: ['Pro', 'Scale'], guide: SITE + '/docs/mcp/' },
+    mcp: { endpoint: CLOUD_MCP, transport: 'Streamable HTTP', plans: ['Free', 'Starter', 'Pro', 'Scale'], guide: SITE + '/docs/mcp/' },
     tasks,
   });
 };
