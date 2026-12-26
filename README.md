@@ -129,6 +129,8 @@ curl -F files=@report.docx http://localhost:9027/v1/convert -o report.pdf
 
 [Install](https://rusticdoc.com/docs/start/install/) covers Compose, building from source and the CLI downloads for Linux and macOS.
 
+Want it hosted instead? [rusticdoc Cloud](https://rusticdoc.com/cloud/) runs this engine behind the same `/v1` API, free for 50 documents a month.
+
 ## 🧩 Templates
 
 The text of a Word template might read:

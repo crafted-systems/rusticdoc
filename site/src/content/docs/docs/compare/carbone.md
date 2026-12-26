@@ -141,6 +141,13 @@ rusticdoc is the better fit when:
 - You want to fill, convert, sign, archive as PDF/A or embed Factur-X in one request.
 - You prefer a Jinja-style syntax with loops and conditions that open and close.
 
+## Two ways to start
+
+- **Run it yourself.** The engine is one container under Apache-2.0: [install](/docs/start/install/).
+- **Use rusticdoc Cloud.** The same engine and the same `/v1` API, run for you and free for 50 documents a month: [quickstart](/docs/start/quickstart/).
+
+[Cloud or self-hosted](/docs/start/cloud-or-self-hosted/) lists what each one has.
+
 ## Related pages
 
 - [Template syntax](/docs/templates/syntax/)
