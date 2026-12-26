@@ -132,6 +132,13 @@ rusticdoc is the better fit when:
 - You also fill ODT, ODS, ODP or PDF form templates.
 - You want a missing value to fail the render instead of printing `undefined`.
 
+## Two ways to start
+
+- **Run it yourself.** The engine is one container under Apache-2.0: [install](/docs/start/install/).
+- **Use rusticdoc Cloud.** The same engine and the same `/v1` API, run for you and free for 50 documents a month: [quickstart](/docs/start/quickstart/).
+
+[Cloud or self-hosted](/docs/start/cloud-or-self-hosted/) lists what each one has.
+
 ## Related pages
 
 - [Template syntax](/docs/templates/syntax/)

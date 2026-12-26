@@ -5,6 +5,10 @@ sidebar:
   order: 4
 ---
 
+:::note[rusticdoc Cloud]
+This page is for sizing a service you run. [rusticdoc Cloud](/docs/cloud/) runs and sizes the engine for you: your plan sets how many renders run at once and how long one may take. See [plans, limits and usage](/docs/cloud/limits/).
+:::
+
 These are the settings that decide capacity, the arithmetic behind the memory limit, and the figures from one load check. The check used one small document on one machine, so measure with your own documents.
 
 ## Workers

@@ -5,6 +5,10 @@ sidebar:
   order: 2
 ---
 
+:::note[rusticdoc Cloud]
+This page is for replicas you run. In [rusticdoc Cloud](/docs/cloud/) there's no store or replica to set up: templates, assets and fonts are kept by the cloud, per organisation.
+:::
+
 Replicas that get their templates in the request share nothing, so they don't need a store. You need one for stored templates, aliases, uploaded fonts and background jobs.
 
 ## Configure a store
