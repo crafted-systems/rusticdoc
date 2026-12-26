@@ -82,6 +82,8 @@ Tools that take a template accept its id, an alias such as `invoice@3`, or its f
 
 When a connection has both environments, a tool that works in one takes `environment`, `test` by default.
 
+Sample data is the one answer another AI model writes. `get_template_variables` returns it and `write_sample_data` asks for a new set. It is written by Meta's Llama 4 Scout, run by Cloudflare Workers AI, which is sent the template's file name and field names and nothing else: no template content and none of your data.
+
 ## Getting files back
 
 The MCP server follows the cloud's [zero data retention](/docs/cloud/#zero-data-retention): a file is handed over once and then deleted.
