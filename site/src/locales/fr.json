@@ -374,7 +374,7 @@
       "text": "Les agents de code et les applications de chat peuvent trouver vos modèles, vérifier des données par rapport à eux, afficher une page et générer, avec les permissions que vous leur donnez.",
       "mcp": {
         "title": "Serveur MCP",
-        "badge": "Cloud, avec Pro et Scale",
+        "badge": "Cloud, avec chaque offre",
         "text": "Claude, ChatGPT et Claude Code se connectent à rusticdoc Cloud comme serveur MCP. Les personnes se connectent avec OAuth et choisissent ce que l’application peut faire ; les scripts utilisent une clé API.",
         "link": "Connecter un agent"
       },

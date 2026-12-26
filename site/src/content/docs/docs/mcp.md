@@ -12,7 +12,7 @@ rusticdoc Cloud is an MCP server. An agent connected to it can list your templat
 |---|---|
 | Address | `https://mcp.rusticdoc.com/mcp` (also `/mcp` on `https://api.rusticdoc.com`) |
 | Transport | Streamable HTTP, stateless |
-| Plans | Pro and Scale. Free and Starter get `403 plan_required` |
+| Plans | Every plan, Free included |
 | Credentials | OAuth 2.1, signed in as yourself, or an API key |
 
 The MCP server runs in the cloud only. With a self-hosted engine, give your agent the [agent skills](/docs/ai/skills/) instead.
@@ -45,7 +45,7 @@ Any client that follows the MCP authorization spec can connect with OAuth: it di
 ## Signing in with OAuth
 
 1. The app registers itself and sends you to rusticdoc.
-2. You sign in to the dashboard if you aren't already, choose one organisation whose plan has MCP, and tick what the app may do. An app that asks for nothing in particular starts with reading templates and rendering.
+2. You sign in to the dashboard if you aren't already, choose one of your organisations, and tick what the app may do. An app that asks for nothing in particular starts with reading templates and rendering.
 3. The app gets a token that lasts an hour and a refresh token that lasts thirty days from its last use.
 
 The app then acts as you. On every request it may do only what both your role and the scopes you ticked allow: move to a smaller role and the app does less at once; leave the organisation and it stops working. It works in **test** unless you tick **live**, which is also needed to change what both environments share: webhooks, the signing secret, storage buckets and fonts.

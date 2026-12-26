@@ -26,7 +26,7 @@ Each plan has a monthly allowance of documents and limits on how fast and how la
 | Seats | 1 | 3 | 10 | 25 |
 | Background jobs and webhooks | | Yes | Yes | Yes |
 | Pipelines and buckets | | | Yes | Yes |
-| MCP server | | | Yes | Yes |
+| MCP server | Yes | Yes | Yes | Yes |
 | Extra documents, each | Not offered | $0.008 | $0.004 | $0.002 |
 
 An organisation that pays in Kenya shillings pays KSh 0.80, 0.50 and 0.25 for an extra document on Starter, Pro and Scale.

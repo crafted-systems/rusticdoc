@@ -95,7 +95,7 @@ Upload `rusticdoc-templates.skill`. In Claude, turn on code execution, then add 
 
 These apps run code in their own cloud sandbox, which can't reach a service on your network. There the skill writes templates and sample data for you to download and render yourself, and `rusticdoc-api` has nothing to call, so there's no need to upload it.
 
-With rusticdoc Cloud on Pro or Scale, add the [MCP server](/docs/mcp/) as a connector so these apps can render, and upload `rusticdoc-cloud.skill` alongside `rusticdoc-templates.skill`.
+With rusticdoc Cloud, on any plan, add the [MCP server](/docs/mcp/) as a connector so these apps can render, and upload `rusticdoc-cloud.skill` alongside `rusticdoc-templates.skill`.
 
 ## Check that it works
 
