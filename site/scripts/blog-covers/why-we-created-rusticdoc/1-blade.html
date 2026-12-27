@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- Source of src/assets/blog/why-we-created-rusticdoc-1.png. 880 by 440, rendered at twice that. -->
+<meta charset="utf-8">
+<link rel="stylesheet" href="art.css">
+<style>
+  html, body { height: 440px; }
+</style>
+
+<div class="card" style="left: 40px; top: 40px; width: 474px;">
+  <p class="bar"><i style="background: #e8920c"></i>demand_letter.blade.php</p>
+  <pre class="code"><span class="c">&lt;p&gt;</span>Dear <span class="k">{{ $customer->name }}</span>,<span class="c">&lt;/p&gt;</span>
+
+<span class="c">&lt;p&gt;</span>Your loan <span class="k">{{ $loan->number }}</span> went
+into arrears on
+<span class="k">{{ $loan->arrearsSince->format('d F Y') }}</span>.<span class="c">&lt;/p&gt;</span>
+
+<span class="n">@if ($daysOverdue > 60)</span>
+  <span class="c">&lt;p&gt;</span>Unless we receive payment within
+  7 days, we will refer this matter
+  to our advocates.<span class="c">&lt;/p&gt;</span>
+<span class="n">@endif</span></pre>
+</div>
+
+<div class="step" style="left: 574px; top: 40px; width: 266px;"><small>The client</small>“Can we reword the second paragraph?”</div>
+<span class="arrow down" style="left: 688px; top: 113px;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="square"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+<div class="step" style="left: 574px; top: 160px; width: 266px;"><small>Us</small>A ticket</div>
+<span class="arrow down" style="left: 688px; top: 214px;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="square"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+<div class="step" style="left: 574px; top: 261px; width: 266px;"><small>Us</small>A developer edits the view</div>
+<span class="arrow down" style="left: 688px; top: 315px;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="square"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+<div class="step" style="left: 574px; top: 362px; width: 266px;"><small>Us</small>A deploy</div>
+
+<span class="label amber" style="left: 40px; top: 378px;"><i></i>Every change to the letter is a change to our code</span>

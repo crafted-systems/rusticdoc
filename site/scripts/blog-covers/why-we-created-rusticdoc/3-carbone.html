@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- Source of src/assets/blog/why-we-created-rusticdoc-3.png. 880 by 396, rendered at twice that. -->
+<meta charset="utf-8">
+<link rel="stylesheet" href="art.css">
+<style>
+  html, body { height: 396px; }
+  .row { position: absolute; left: 40px; font: 600 10.5px 'Source Code Pro'; letter-spacing: 0.04em; text-transform: uppercase; color: #7b808a; }
+  .grid { display: grid; grid-template-rows: 62px 62px 86px; }
+  .grid p { display: flex; align-items: center; padding: 0 14px; border-top: 1px solid #efefec; }
+  .grid p:first-child { border-top: 0; }
+  .grid code { font: 500 11.5px/1.65 'Source Code Pro'; white-space: pre; }
+  .ne { position: absolute; left: 442px; z-index: 3; width: 30px; height: 30px; border-radius: 50%; background: #16181d; color: #fff; display: grid; place-items: center; font: 600 16px 'Space Grotesk'; }
+</style>
+
+<p class="row" style="top: 98px;">A field</p>
+<p class="row" style="top: 160px;">A condition</p>
+<p class="row" style="top: 234px;">A loop</p>
+
+<div class="card" style="left: 126px; top: 40px; width: 316px;">
+  <p class="bar"><i style="background: #1668f5"></i>SMS and email · Twig</p>
+  <div class="grid">
+    <p><code class="k">{{ customer.name }}</code></p>
+    <p><code><span class="k">{% if paid %}</span>Paid<span class="k">{% else %}</span>Due<span class="k">{% endif %}</span></code></p>
+    <p><code><span class="k">{% for p in payments %}</span>
+  <span class="k">{{ p.amount }}</span>
+<span class="k">{% endfor %}</span></code></p>
+  </div>
+</div>
+
+<span class="ne" style="top: 90px;">≠</span>
+<span class="ne" style="top: 152px;">≠</span>
+<span class="ne" style="top: 226px;">≠</span>
+
+<div class="card" style="left: 472px; top: 40px; width: 368px;">
+  <p class="bar"><i style="background: #e8920c"></i>Letters · Carbone</p>
+  <div class="grid">
+    <p><code class="n">{d.customer.name}</code></p>
+    <p><code class="n">{d.paid:ifEQ(true):show('Paid'):elseShow('Due')}</code></p>
+    <p><code class="n">{d.payments[i].amount}
+{d.payments[i+1].amount}</code></p>
+  </div>
+</div>
+
+<span class="label green" style="left: 40px; top: 322px;"><i></i>The client edits the letter in Word</span>
+<span class="label amber" style="left: 340px; top: 322px;"><i></i>Two tag languages in one product</span>
