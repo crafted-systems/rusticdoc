@@ -1,0 +1,81 @@
+<!doctype html>
+<!-- Source of src/assets/blog/why-we-created-rusticdoc.png, the post's cover. 1200 by 630, rendered at twice that. -->
+<meta charset="utf-8">
+<link rel="stylesheet" href="art.css">
+<style>
+  html, body { width: 1200px; height: 630px; }
+  .stop { width: 232px; height: 268px; top: 158px; }
+  .stop .code { font-size: 11.5px; line-height: 1.7; padding: 12px 13px; }
+  .stop .page { font-size: 12px; padding: 14px 15px; gap: 8px; }
+  .year { position: absolute; top: 100px; font: 600 15px 'Source Code Pro'; color: #7b808a; }
+  .name { position: absolute; top: 452px; font-size: 21px; font-weight: 650; letter-spacing: -0.01em; }
+  .what { position: absolute; top: 484px; width: 232px; font-size: 15px; line-height: 1.4; color: #4b4f58; }
+  .path { position: absolute; left: 64px; right: 64px; top: 128px; border-top: 2px dashed #c9c9c5; }
+  .dot { position: absolute; top: 122px; width: 14px; height: 14px; border-radius: 50%; background: #16181d; border: 3px solid #f1f1ef; }
+  .arrow { top: 273px; }
+  .last { border-color: #bcd3fb; box-shadow: 0 2px 4px rgb(20 20 30 / 0.06), 0 34px 60px -30px rgb(22 104 245 / 0.55); }
+</style>
+
+<span class="path"></span>
+
+<!-- 1. Blade -->
+<span class="dot" style="left: 64px;"></span>
+<p class="year" style="left: 88px;">2017</p>
+<div class="card stop" style="left: 64px;">
+  <p class="bar"><i style="background: #e8920c"></i>letter.blade.php</p>
+  <pre class="code"><span class="c">&lt;p&gt;</span>Dear <span class="k">{{ $name }}</span>,<span class="c">&lt;/p&gt;</span>
+
+<span class="n">@if ($overdue > 60)</span>
+  <span class="c">&lt;p&gt;</span>Unless we receive
+  payment within 7
+  days ...<span class="c">&lt;/p&gt;</span>
+<span class="n">@endif</span></pre>
+</div>
+<p class="name" style="left: 64px;">Blade</p>
+<p class="what" style="left: 64px;">The letter lives in our code.</p>
+
+<span class="arrow" style="left: 302px;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="square"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+
+<!-- 2. Word and Gotenberg -->
+<span class="dot" style="left: 344px;"></span>
+<div class="card stop" style="left: 344px;">
+  <p class="bar"><i style="background: #1668f5"></i>letter.docx</p>
+  <div class="page">
+    <p>Dear <span class="ph">{{Name}}</span>,</p>
+    <p>Your loan <span class="ph">{{LoanNo}}</span> is <span class="ph">{{Days}}</span> days in arrears.</p>
+    <p>The amount overdue is <span class="ph">{{Arrears}}</span>.</p>
+  </div>
+</div>
+<p class="name" style="left: 344px;">Word and Gotenberg</p>
+<p class="what" style="left: 344px;">A Word file. Our code fills it.</p>
+
+<span class="arrow" style="left: 582px;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="square"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+
+<!-- 3. Carbone -->
+<span class="dot" style="left: 624px;"></span>
+<div class="card stop" style="left: 624px;">
+  <p class="bar"><i style="background: #1668f5"></i>letter.docx</p>
+  <div class="page">
+    <p>Dear <span class="tc">{d.customer.name}</span>,</p>
+    <p>Your loan <span class="tc">{d.loan}</span> is <span class="tc">{d.daysOverdue}</span> days in arrears.</p>
+    <p>The amount overdue is <span class="tc">{d.arrears:formatC()}</span>.</p>
+  </div>
+</div>
+<p class="name" style="left: 624px;">Carbone</p>
+<p class="what" style="left: 624px;">The client edits it. Two tag languages.</p>
+
+<span class="arrow" style="left: 862px;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="square"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+
+<!-- 4. rusticdoc -->
+<span class="dot" style="left: 904px; background: #1668f5;"></span>
+<p class="year" style="left: 928px; color: #0f56d6;">2026</p>
+<div class="card stop last" style="left: 904px;">
+  <p class="bar"><i style="background: #1668f5"></i>letter.docx</p>
+  <div class="page">
+    <p>Dear <span class="t">{{ customer.name }}</span>,</p>
+    <p>Your loan <span class="t">{{ loan }}</span> is <span class="t">{{ days_overdue }}</span> days in arrears. The amount overdue is <span class="t">{{ arrears | words }}</span> shillings.</p>
+    <p><span class="t">{% if days_overdue > 60 %}</span> Unless we receive payment ... <span class="t">{% endif %}</span></p>
+  </div>
+</div>
+<p class="name" style="left: 904px; color: #0f56d6;">rusticdoc</p>
+<p class="what" style="left: 904px;">The client edits it. One tag language.</p>

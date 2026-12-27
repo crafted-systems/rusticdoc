@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Source of src/assets/blog/why-we-created-rusticdoc-4.png. 880 by 560, rendered at twice that. -->
+<meta charset="utf-8">
+<link rel="stylesheet" href="art.css">
+<style>
+  html, body { height: 560px; }
+  .page { gap: 10px; }
+  .fmt { position: absolute; top: 436px; font: 600 12px 'Source Code Pro'; color: #4b4f58; background: #fff; border: 1px solid #e2e2df; border-radius: 4px; padding: 5px 10px; }
+  .fmt-lead { position: absolute; left: 40px; top: 441px; font-size: 13px; font-weight: 500; color: #4b4f58; }
+</style>
+
+<div class="card" style="left: 40px; top: 40px; width: 446px; height: 370px;">
+  <p class="bar"><i style="background: #1668f5"></i>demand-letter.docx</p>
+  <div class="page">
+    <p>Dear <span class="t">{{ customer.name }}</span>,</p>
+    <p><strong>RE: <span class="t">{{ "FINAL DEMAND" if days_overdue > 60 else "REMINDER" }}</span><br>FOR <span class="t">{{ arrears | currency("KES") }}</span></strong></p>
+    <p>Your loan <span class="t">{{ loan }}</span> went into arrears on <span class="t">{{ arrears_since | date("%d %B %Y") }}</span>. The amount overdue is <span class="t">{{ arrears | currency("KES") }}</span> (<span class="t">{{ arrears | words }}</span> shillings).</p>
+    <p><span class="t">{% if days_overdue > 60 %}</span><br>Unless we receive payment within <span class="t">{{ notice_days }}</span> days, we will refer this matter to our advocates.<br><span class="t">{% else %}</span><br>Kindly settle this amount at your earliest convenience.<br><span class="t">{% endif %}</span></p>
+  </div>
+</div>
+
+<span class="arrow" style="left: 493px; top: 206px;"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="square"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+
+<div class="card" style="left: 538px; top: 40px; width: 302px; height: 370px; border-color: #cfd3da;">
+  <p class="bar"><i style="background: #18a058"></i>demand-letter.pdf</p>
+  <div class="page">
+    <p>Dear <strong>Amani Otieno</strong>,</p>
+    <p><strong>RE: FINAL DEMAND<br>FOR KES 36,300.00</strong></p>
+    <p>Your loan LN-2041 went into arrears on 06 October 2026. The amount overdue is KES 36,300.00 (thirty-six thousand three hundred shillings).</p>
+    <p>Unless we receive payment within 7 days, we will refer this matter to our advocates.</p>
+  </div>
+</div>
+
+<p class="fmt-lead">The same tags in</p>
+<span class="fmt" style="left: 172px;">.docx</span>
+<span class="fmt" style="left: 232px;">.xlsx</span>
+<span class="fmt" style="left: 292px;">.pptx</span>
+<span class="fmt" style="left: 352px;">.html</span>
+<span class="fmt" style="left: 412px;">.txt</span>
+
+<span class="label green" style="left: 40px; top: 490px;"><i></i>The client edits the letter in Word</span>
+<span class="label green" style="left: 340px; top: 490px;"><i></i>One tag language, with filters and conditions</span>

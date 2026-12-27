@@ -1,0 +1,57 @@
+/* Shared by the cover and the four pictures of "Why we created rusticdoc".
+   render.sh, beside this file, renders them. */
+@font-face { font-family: 'Space Grotesk'; src: url(../../../node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2); font-weight: 300 700; }
+@font-face { font-family: 'Source Code Pro'; src: url(../../../node_modules/@fontsource-variable/source-code-pro/files/source-code-pro-latin-wght-normal.woff2); font-weight: 200 900; }
+* { box-sizing: border-box; }
+html, body { margin: 0; overflow: hidden; }
+body {
+  width: 880px; font-family: 'Space Grotesk'; color: #16181d; position: relative;
+  background: radial-gradient(700px 480px at 85% -10%, #ffffff 0%, transparent 62%), #f1f1ef;
+}
+/* Faint grid, like the paper under a drawing. */
+body::before {
+  content: ''; position: absolute; inset: 0;
+  background-image: linear-gradient(#d7d7d366 1px, transparent 1px), linear-gradient(90deg, #d7d7d366 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(75% 75% at 50% 50%, #000 30%, transparent 90%);
+}
+p { margin: 0; }
+
+.card {
+  position: absolute; background: #fff; border: 1px solid #e2e2df; border-radius: 6px; overflow: hidden;
+  box-shadow: 0 2px 4px rgb(20 20 30 / 0.06), 0 30px 50px -30px rgb(20 20 30 / 0.35);
+}
+.bar {
+  display: flex; align-items: center; gap: 8px; padding: 8px 13px;
+  font: 600 12.5px 'Source Code Pro'; color: #4b4f58; background: #f7f7f5; border-bottom: 1px solid #e2e2df;
+}
+.bar i, .label i { width: 10px; height: 10px; border-radius: 2px; display: block; flex: none; }
+.code { margin: 0; padding: 13px 15px; font: 500 12.5px/1.68 'Source Code Pro'; color: #2b2e35; white-space: pre; }
+.k { color: #0f56d6; } .s { color: #0c7a40; } .n { color: #a84a08; } .c { color: #7b808a; }
+
+/* A page of a letter, as Word or a PDF viewer shows it. */
+.page { padding: 18px 20px; font-size: 12.5px; line-height: 1.55; color: #2b2e35; display: flex; flex-direction: column; gap: 9px; }
+.page strong { color: #16181d; }
+.page .soft { color: #6b707a; }
+/* Tags typed into a template: rusticdoc's in blue, Carbone's in amber, a bare placeholder in grey. */
+.t, .tc, .ph { font: 500 11.5px/1.5 'Source Code Pro'; padding: 0 3px; border-radius: 2px; white-space: nowrap; outline-offset: -1px; }
+.t { color: #0f56d6; background: #e8f0fe; outline: 1px dashed #bcd3fb; }
+.tc { color: #8a5300; background: #fdf0e2; outline: 1px dashed #f4d2ad; }
+.ph { color: #4b4f58; background: #ececea; outline: 1px dashed #c9c9c5; }
+
+.label {
+  position: absolute; display: inline-flex; align-items: center; gap: 9px;
+  font: 600 13.5px 'Space Grotesk'; background: #fff; border: 1px solid #e2e2df; border-radius: 4px; padding: 7px 13px;
+  box-shadow: 0 10px 22px -14px rgb(20 20 30 / 0.3); white-space: nowrap;
+}
+.amber { color: #8a5300; } .amber i { background: #e8920c; }
+.green { color: #0c7a40; } .green i { background: #18a058; }
+.blue { color: #0f56d6; } .blue i { background: #1668f5; }
+.grey { color: #4b4f58; } .grey i { background: #9a9ea8; }
+
+.arrow { position: absolute; z-index: 3; width: 38px; height: 38px; border-radius: 50%; background: #16181d; display: grid; place-items: center; box-shadow: 0 10px 20px -10px rgb(20 20 30 / 0.6); }
+.arrow svg { width: 18px; height: 18px; }
+.arrow.down svg { transform: rotate(90deg); }
+
+.step { position: absolute; background: #fff; border: 1px solid #e2e2df; border-radius: 6px; padding: 11px 14px; font-size: 13.5px; font-weight: 500; line-height: 1.35; box-shadow: 0 10px 22px -14px rgb(20 20 30 / 0.3); }
+.step small { display: block; font: 600 10.5px 'Source Code Pro'; letter-spacing: 0.04em; text-transform: uppercase; color: #7b808a; margin-bottom: 3px; }

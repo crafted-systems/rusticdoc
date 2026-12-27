@@ -126,3 +126,5 @@ A post's cover is shown on its card, at the top of the post and as its share ima
 ```bash
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --allow-file-access-from-files --force-device-scale-factor=2 --window-size=1200,630 --screenshot="$PWD/src/assets/blog/introducing-rusticdoc.png" "file://$PWD/scripts/blog-covers/introducing-rusticdoc.html"
 ```
+
+A post with pictures of its own keeps their sources in a folder beside its cover. `scripts/blog-covers/why-we-created-rusticdoc/` holds that post's cover, its four pictures and the stylesheet they share. `sh scripts/blog-covers/why-we-created-rusticdoc/render.sh` renders all five.
