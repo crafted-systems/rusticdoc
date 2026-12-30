@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated 23 December 2026.
+Last updated 30 December 2026.
 
 This policy says what personal data rusticdoc Cloud handles, why, for how long and who else handles it. The service is run by Crafted Systems Limited, of P.O. Box 750-00520, Nairobi, Kenya, with its office at Astrol Building, 4th Floor, Thika Road, Nairobi ("we", "us").
 
@@ -38,14 +38,15 @@ We do not read your templates, data or documents except where needed to run the 
 - To keep the service safe: sign-up checks, rate limits and the audit log.
 - To email you about your account: sign-in links, invitations and payment reminders. We send no marketing email.
 - To know which channels bring people to the service: where a sign-up came from.
+- To know how many people visit rusticdoc.com and the dashboard and how fast their pages load: the visit counts of section 7.
 
-Where the law asks for a legal basis, these are: the contract with you, our legal obligations and our legitimate interest in keeping the service secure and in knowing which channels bring people to it.
+Where the law asks for a legal basis, these are: the contract with you, our legal obligations and our legitimate interest in keeping the service secure, in knowing which channels bring people to it and in knowing how its pages are used.
 
 ## 5. Who else handles it
 
 We use these companies to run the service. Each handles only what its part needs.
 
-- **Cloudflare** hosts the service and its storage, sends our email, runs the check that tells people from robots at sign-in (Turnstile) and runs the model used in sign-up checks. That model is given the email address's domain, the organisation's name, the two countries and the findings of our own rules, and nothing else.
+- **Cloudflare** hosts the service and its storage, sends our email, counts visits to rusticdoc.com and the dashboard (Web Analytics, section 7), runs the check that tells people from robots at sign-in (Turnstile) and runs the model used in sign-up checks. That model is given the email address's domain, the organisation's name, the two countries and the findings of our own rules, and nothing else.
 - **Paddle** takes payment and handles tax for customers outside Kenya, as the merchant of record. We give it the payer's email address and the organisation's name, and you give it your payment and billing details in its payment window.
 - **Paystack** takes payment for customers in Kenya. We give it the payer's email address and the organisation's name, and you give it your card or M-PESA details on its payment page.
 - **Google, GitHub or Microsoft**, only if you choose to sign in with one of them.
@@ -63,6 +64,8 @@ What we keep is held by the providers named in section 5. They may handle data i
 The dashboard sets the cookies needed to keep you signed in and keeps a few settings in your browser's own storage, such as whether you are working in test or live.
 
 To know where a sign-up came from (section 2), rusticdoc.com notes the name of the website that sent you and any campaign labels on the link, in your browser's storage for that tab, and adds them to its links to the dashboard. The note goes when you close the tab. The dashboard keeps the same in your browser's storage for up to 30 days, or until you create an organisation, and sends it to us only then. No cookie is used for this and nothing follows you to other websites.
+
+To count visits and to see how fast pages load, rusticdoc.com and the dashboard run Cloudflare Web Analytics. It sets no cookie, keeps nothing in your browser's storage, does not follow you to other websites and is not tied to your account.
 
 Apart from that, there are no advertising or analytics cookies or scripts. Two parts come from others and may set their own cookies to do their work: the check at sign-in, run by Cloudflare Turnstile, and, outside Kenya, Paddle's payment window at checkout.
 
