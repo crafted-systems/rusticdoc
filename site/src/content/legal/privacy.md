@@ -65,7 +65,7 @@ The dashboard sets the cookies needed to keep you signed in and keeps a few sett
 
 To know where a sign-up came from (section 2), rusticdoc.com notes the name of the website that sent you and any campaign labels on the link, in your browser's storage for that tab, and adds them to its links to the dashboard. The note goes when you close the tab. The dashboard keeps the same in your browser's storage for up to 30 days, or until you create an organisation, and sends it to us only then. No cookie is used for this and nothing follows you to other websites.
 
-To count visits and to see how fast pages load, rusticdoc.com and the dashboard run Cloudflare Web Analytics. Its script tells Cloudflare the address of the page, the website that sent you, how long the page took to load and the kind of browser and device. Cloudflare adds the country the report came from and does not keep the network address. The script sets no cookie, keeps nothing in your browser's storage and does not follow you to other websites. The counts are not tied to your account.
+To count visits and to see how fast pages load, rusticdoc.com and the dashboard run Cloudflare Web Analytics. It sets no cookie, keeps nothing in your browser's storage, does not follow you to other websites and is not tied to your account.
 
 Apart from that, there are no advertising or analytics cookies or scripts. Two parts come from others and may set their own cookies to do their work: the check at sign-in, run by Cloudflare Turnstile, and, outside Kenya, Paddle's payment window at checkout.
 
