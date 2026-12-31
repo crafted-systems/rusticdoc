@@ -292,6 +292,7 @@ main { padding: 0; }
 .hero .lede { margin: 0; max-width: none; font-size: clamp(0.9rem, min(1.1vw, 2.1vh), 1.05rem); line-height: 1.55; }
 .hero .actions { margin-top: clamp(0.9rem, 2.6vh, 1.4rem); }
 .hero .actions .button { padding-inline: 1.1rem; }
+.hero .actions .way-link { margin-top: 0; }
 
 /* The row. Fixed gutters between the cards hold the dashed leads. */
 .pipe { flex: 1; min-height: 0; max-height: 38rem; display: flex; flex-direction: column; gap: 0.6rem; margin: 0; }

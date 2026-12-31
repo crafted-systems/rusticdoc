@@ -13,6 +13,7 @@
         "doesTitle": "Qué hace",
         "useTitle": "Dos formas de ejecutarlo",
         "howItWorks": { "title": "Cómo funciona", "text": "Entra una plantilla con JSON y sale un documento terminado" },
+        "tryIt": { "title": "Pruébalo", "text": "Rellena una plantilla de Word o Excel en tu navegador, sin registrarte" },
         "formats": { "title": "Formatos", "text": "Las plantillas que lee y los archivos que genera" },
         "madeFor": { "title": "Para qué sirve", "text": "Facturas, informes y formularios PDF" },
         "blocks": { "title": "Componentes", "text": "Plantillas, conversión y pasos PDF en una sola solicitud" },
@@ -327,6 +328,7 @@
       "cloudSecondary": "Guía rápida de la nube",
       "selfPrimary": "Lee la guía rápida",
       "selfSecondary": "Ver en GitHub",
+      "tryIt": "Pruébalo en el navegador",
       "terminalLabel": "La misma solicitud, en la nube o en tus servidores"
     },
     "twoWays": {

@@ -13,6 +13,7 @@
         "doesTitle": "Ce qu’il fait",
         "useTitle": "Deux façons de l’exécuter",
         "howItWorks": { "title": "Fonctionnement", "text": "Un modèle et du JSON en entrée, un document fini en sortie" },
+        "tryIt": { "title": "Essayer", "text": "Remplissez un modèle Word ou Excel dans votre navigateur, sans inscription" },
         "formats": { "title": "Formats", "text": "Les modèles qu’il lit et les fichiers qu’il produit" },
         "madeFor": { "title": "À quoi il sert", "text": "Factures, rapports et formulaires PDF" },
         "blocks": { "title": "Briques de base", "text": "Modèles, conversion et étapes PDF en une seule requête" },
@@ -324,6 +325,7 @@
       "cloudSecondary": "Démarrage rapide du cloud",
       "selfPrimary": "Lire le démarrage rapide",
       "selfSecondary": "Voir sur GitHub",
+      "tryIt": "Essayer dans le navigateur",
       "terminalLabel": "La même requête, dans le cloud ou sur vos serveurs"
     },
     "twoWays": {

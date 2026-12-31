@@ -13,6 +13,7 @@
         "doesTitle": "What it does",
         "useTitle": "Two ways to run it",
         "howItWorks": { "title": "How it works", "text": "A template and JSON in, a finished document out" },
+        "tryIt": { "title": "Try it", "text": "Fill a Word or Excel template in your browser, with no sign-up" },
         "formats": { "title": "Formats", "text": "The templates it reads and the files it writes" },
         "madeFor": { "title": "What it’s for", "text": "Invoices, reports and PDF forms" },
         "blocks": { "title": "Building blocks", "text": "Templates, conversion and PDF steps in one request" },
@@ -307,6 +308,7 @@
       "cloudSecondary": "Cloud quickstart",
       "selfPrimary": "Read the quickstart",
       "selfSecondary": "View on GitHub",
+      "tryIt": "Try it in your browser",
       "terminalLabel": "The same request, in the cloud or on your servers"
     },
     "twoWays": {

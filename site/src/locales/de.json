@@ -13,6 +13,7 @@
         "doesTitle": "Was es kann",
         "useTitle": "Zwei Wege, es zu betreiben",
         "howItWorks": { "title": "So funktioniert’s", "text": "Eine Vorlage und JSON hinein, ein fertiges Dokument heraus" },
+        "tryIt": { "title": "Ausprobieren", "text": "Eine Word- oder Excel-Vorlage im Browser füllen, ohne Registrierung" },
         "formats": { "title": "Formate", "text": "Welche Vorlagen es liest und welche Dateien es schreibt" },
         "madeFor": { "title": "Wofür es gedacht ist", "text": "Rechnungen, Berichte und PDF-Formulare" },
         "blocks": { "title": "Bausteine", "text": "Vorlagen, Konvertierung und PDF-Schritte in einer Anfrage" },
@@ -324,6 +325,7 @@
       "cloudSecondary": "Cloud-Schnellstart",
       "selfPrimary": "Zum Schnellstart",
       "selfSecondary": "Auf GitHub ansehen",
+      "tryIt": "Im Browser ausprobieren",
       "terminalLabel": "Dieselbe Anfrage, in der Cloud oder auf Ihren Servern"
     },
     "twoWays": {
