@@ -9,6 +9,11 @@ sidebar:
 
 rusticdoc follows [ZeroVer](https://0ver.org/), so its versions stay below 1.0. A new minor number, like 0.2.0, may change behaviour you rely on, and its entry here says what changed. A new patch number, like 0.1.1, fixes faults and may add features, without changing what works. Pin the exact version, and read the entry before you move to a new minor one.
 
+## Unreleased
+
+- `RUSTICDOC_ENGINE_MEMORY` no longer stops LibreOffice from working when it's set low. LibreOffice reserves much more address space than the memory it uses, and under a cap of `1GB` it could open no Word or Excel file, so every conversion answered `500 engine_failed`. Its workers are now capped at `2GB` at least. A lower value still applies to qpdf and pdfcpu, and the service says at start that LibreOffice got more. With no cap set, which is the default, nothing changes. See [configuration](/docs/reference/configuration/#engines-and-fonts).
+- When a conversion fails under a cap in a way that running out of address space causes, the log line names the cap and `RUSTICDOC_ENGINE_MEMORY`, so the cause can be found from the log.
+
 ## 0.10.3
 
 Released on 25 December 2026. The image is `ghcr.io/crafted-systems/rusticdoc:0.10.3`, for amd64 and arm64, and the same image is on Docker Hub as `craftedsystems/rusticdoc:0.10.3`.

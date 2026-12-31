@@ -206,6 +206,16 @@ pub fn startup_warnings(config: &rusticdoc_core::Config) -> Vec<String> {
         Some(names) => names.iter().any(|name| name == "pdfcpu"),
         None => config.qpdf_bin.is_none() && config.pdfcpu_bin.is_some(),
     };
+    let least = rusticdoc_core::convert::MIN_WORKER_MEMORY;
+    if config.libreoffice_bin.is_some() && config.engine_memory > 0 && config.engine_memory < least
+    {
+        warnings.push(format!(
+            "RUSTICDOC_ENGINE_MEMORY is {} MB, and LibreOffice opens no document in so little address space, so its workers are capped at {} MB; qpdf and pdfcpu keep {} MB",
+            config.engine_memory / (1024 * 1024),
+            least / (1024 * 1024),
+            config.engine_memory / (1024 * 1024),
+        ));
+    }
     if pdfcpu_encrypts {
         warnings.push(
             "pdfcpu may encrypt here, and it takes passwords as arguments that this user's other processes can read; use qpdf"
