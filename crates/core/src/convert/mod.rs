@@ -193,6 +193,48 @@ impl fmt::Debug for LibreOffice {
     }
 }
 
+/// The least address space a LibreOffice worker is capped at. LibreOffice
+/// reserves far more address space than the memory it uses: measured on the
+/// 0.10.3 image, it opens no Word file under about 1.3 GB and no spreadsheet
+/// with a chart under about 1.8 GB, so a lower cap made every conversion
+/// fail with nothing in the answer to say why.
+pub const MIN_WORKER_MEMORY: u64 = 2 * 1024 * 1024 * 1024;
+
+/// The cap a LibreOffice worker gets for a configured cap of `bytes`: none
+/// for 0, and never less than [`MIN_WORKER_MEMORY`]. qpdf and pdfcpu, which
+/// work in far less, keep the configured cap as it is.
+pub fn worker_memory(bytes: u64) -> u64 {
+    if bytes == 0 {
+        0
+    } else {
+        bytes.max(MIN_WORKER_MEMORY)
+    }
+}
+
+/// `message` with the workers' cap named after it, when one is set and the
+/// failure is one a worker out of address space gives: LibreOffice gone, a
+/// document it could not open, or a bridge that went away. The caller of the
+/// API is told none of this; it is for whoever reads the log.
+fn with_cap_named(message: String, memory: u64) -> String {
+    const OUT_OF_MEMORY_LOOKS_LIKE: [&str; 4] = [
+        "libreoffice gone",
+        "could not open the document",
+        "the bridge went away",
+        "the bridge exited",
+    ];
+    if memory == 0
+        || !OUT_OF_MEMORY_LOOKS_LIKE
+            .iter()
+            .any(|sign| message.starts_with(sign))
+    {
+        return message;
+    }
+    format!(
+        "{message}; each LibreOffice worker is capped at {} MB of address space (RUSTICDOC_ENGINE_MEMORY), and a conversion that needs more fails like this",
+        memory / (1024 * 1024)
+    )
+}
+
 impl LibreOffice {
     /// A pool of `workers` LibreOffice processes started from `bin`, each
     /// replaced after [`DEFAULT_MAX_JOBS`] jobs unless
@@ -273,9 +315,10 @@ impl LibreOffice {
 
     /// Caps each worker's address space at `bytes` (Linux `RLIMIT_AS`, applied
     /// to the python bridge and inherited by its soffice); 0 leaves it
-    /// uncapped.
+    /// uncapped. A cap under [`MIN_WORKER_MEMORY`] is raised to it: see
+    /// [`worker_memory`].
     pub fn with_memory(self, bytes: u64) -> Self {
-        self.rebuild(|s| s.memory = bytes)
+        self.rebuild(|s| s.memory = worker_memory(bytes))
     }
 
     /// Runs `script` as the bridge instead of the embedded one and skips
@@ -489,11 +532,20 @@ impl LibreOffice {
                 } else {
                     self.retire(worker, permit, &e.to_string());
                 }
-                return Err(e);
+                return Err(match e {
+                    Error::Engine { engine, message } => Error::Engine {
+                        engine,
+                        message: with_cap_named(message, self.inner.settings.memory),
+                    },
+                    other => other,
+                });
             }
             Ok(Some(Ok(resp))) if !resp.ok => Err(Error::Engine {
                 engine: "libreoffice",
-                message: resp.error.unwrap_or_else(|| "unknown error".into()),
+                message: with_cap_named(
+                    resp.error.unwrap_or_else(|| "unknown error".into()),
+                    self.inner.settings.memory,
+                ),
             }),
             Ok(Some(Ok(resp))) => {
                 tracing::debug!(
@@ -1032,6 +1084,34 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_worker_is_never_capped_below_what_libreoffice_opens_a_document_in() {
+        assert_eq!(worker_memory(0), 0, "no cap stays no cap");
+        assert_eq!(worker_memory(1), MIN_WORKER_MEMORY);
+        assert_eq!(worker_memory(1024 * 1024 * 1024), MIN_WORKER_MEMORY);
+        assert_eq!(worker_memory(MIN_WORKER_MEMORY), MIN_WORKER_MEMORY);
+        assert_eq!(worker_memory(MIN_WORKER_MEMORY + 1), MIN_WORKER_MEMORY + 1);
+    }
+
+    #[test]
+    fn a_failure_under_a_cap_names_the_cap_and_no_other_failure_does() {
+        let capped = 2 * 1024 * 1024 * 1024;
+        for gone in [
+            "libreoffice gone",
+            "could not open the document (wrong password, damaged or unsupported)",
+            "the bridge went away: broken pipe",
+            "the bridge exited during the conversion",
+        ] {
+            let said = with_cap_named(gone.to_string(), capped);
+            assert!(said.starts_with(gone), "{said}");
+            assert!(said.contains("2048 MB"), "{said}");
+            assert!(said.contains("RUSTICDOC_ENGINE_MEMORY"), "{said}");
+            assert_eq!(with_cap_named(gone.to_string(), 0), gone, "no cap, no hint");
+        }
+        let other = "the filter is not known".to_string();
+        assert_eq!(with_cap_named(other.clone(), capped), other);
+    }
 
     #[test]
     fn the_profile_sends_every_fetch_to_a_dead_proxy() {

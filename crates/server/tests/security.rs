@@ -378,6 +378,28 @@ fn every_start_warns_about_what_is_open() {
     assert!(!warnings.iter().any(|w| w.contains("WEBHOOK_SECRET")));
 }
 
+#[test]
+fn a_memory_cap_libreoffice_cannot_work_under_is_said_at_start() {
+    let low = |c: &Config| {
+        rusticdoc_server::startup_warnings(c)
+            .into_iter()
+            .find(|w| w.contains("RUSTICDOC_ENGINE_MEMORY"))
+    };
+    let mut c = config();
+    c.libreoffice_bin = Some("/usr/bin/soffice".into());
+    assert_eq!(low(&c), None, "no cap is nothing to warn of");
+    c.engine_memory = 1024 * 1024 * 1024;
+    let warning = low(&c).expect("1 GB is less than LibreOffice opens a document in");
+    assert!(warning.contains("is 1024 MB"), "{warning}");
+    assert!(warning.contains("capped at 2048 MB"), "{warning}");
+    c.engine_memory = rusticdoc_core::convert::MIN_WORKER_MEMORY;
+    assert_eq!(low(&c), None, "the least that works is enough");
+    // Without LibreOffice the cap is for qpdf and pdfcpu, which work in far less.
+    c.engine_memory = 256 * 1024 * 1024;
+    c.libreoffice_bin = None;
+    assert_eq!(low(&c), None);
+}
+
 fn guarded() -> Config {
     let mut c = config();
     c.api_key = Some("secret".into());
