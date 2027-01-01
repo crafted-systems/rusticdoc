@@ -12,4 +12,6 @@ export const CLOUD_SIGN_IN = `${CLOUD_APP}/sign-in`;
 export const CLOUD_SIGN_UP = `${CLOUD_APP}/sign-up`;
 export const CLOUD_API = 'https://api.rusticdoc.com';
 export const CLOUD_MCP = 'https://mcp.rusticdoc.com/mcp';
+// The try-it page: a template filled from the visitor's own JSON in the browser, with no sign-up.
+export const CLOUD_DEMO = 'https://demo.rusticdoc.com/';
 export const SUPPORT_EMAIL = 'support@rusticdoc.com';

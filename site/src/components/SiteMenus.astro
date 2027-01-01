@@ -5,6 +5,7 @@
 // With a mouse it also opens on hover; a small script does that, closes the
 // others, and closes on Escape or a click elsewhere.
 import { localize, words, type Lang } from '../i18n';
+import { CLOUD_DEMO } from '../site';
 
 interface Props {
   /** The page's English path, to mark the menu it belongs to. */
@@ -27,6 +28,7 @@ const menus = [
         title: p.doesTitle,
         items: [
           { href: home('#how-it-works'), ...p.howItWorks },
+          { href: CLOUD_DEMO, ...p.tryIt },
           { href: home('#formats'), ...p.formats },
           { href: home('#made-for'), ...p.madeFor },
           { href: home('#building-blocks'), ...p.blocks },

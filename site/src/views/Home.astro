@@ -5,7 +5,7 @@
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import Logo from '../components/Logo.astro';
-import { CLOUD_API, CLOUD_MCP, CLOUD_SIGN_UP, IMAGE, REPO } from '../site';
+import { CLOUD_API, CLOUD_DEMO, CLOUD_MCP, CLOUD_SIGN_UP, IMAGE, REPO } from '../site';
 import { faqPage, graph, organization, software, website } from '../seo';
 import { fill, localize, words, type Lang } from '../i18n';
 
@@ -163,10 +163,12 @@ const after = w.compare.after;
         <p class="actions only-cloud">
           <a class="button" href={CLOUD_SIGN_UP}>{d.cloudPrimary}</a>
           <a class="button secondary" href="/docs/start/quickstart/">{d.cloudSecondary}</a>
+          <a class="way-link" href={CLOUD_DEMO}>{d.tryIt} <Icon name="arrow" /></a>
         </p>
         <p class="actions only-self">
           <a class="button" href="/docs/start/quickstart/">{d.selfPrimary}</a>
           <a class="button secondary" href={REPO}>{d.selfSecondary}</a>
+          <a class="way-link" href={CLOUD_DEMO}>{d.tryIt} <Icon name="arrow" /></a>
         </p>
       </div>
     </div>
